@@ -28,7 +28,8 @@ fun SettingsScreen(
     onJumpToMatchDay: () -> Unit,
     onOpenTestCareerModal: () -> Unit,
     onOpenHallOfFame: () -> Unit,
-    onOpenRetirementModal: () -> Unit
+    onOpenRetirementModal: () -> Unit,
+    onDeleteCharacterClick: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -79,6 +80,12 @@ fun SettingsScreen(
                     text = "🎖️ 현역 은퇴 심사 & 2회차 감독/구단주",
                     modifier = Modifier.fillMaxWidth().testTag("settings_retirement_button"),
                     onClick = onOpenRetirementModal
+                )
+                Spacer(Modifier.height(10.dp))
+                SecondaryDarkButton(
+                    text = "🗑️ 현재 캐릭터 데이터 삭제",
+                    modifier = Modifier.fillMaxWidth().testTag("settings_delete_character_button"),
+                    onClick = onDeleteCharacterClick
                 )
             }
         }
@@ -133,7 +140,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "• 타이틀: THE ROOKIE 3D 야구 육성 시뮬레이션\n" +
-                        "• 엔진 버전: v14.0 (날씨/장소 배경 · 랜덤 버프 · 세부 능력치 8항목 · 전 리그 콜업 · 모달 상단 버튼)\n" +
+                        "• 엔진 버전: v15.0 (깔끔한 홈 뷰포트 · 정보 탭 세부능력치/로스터뎁스 · 연도별 기록실 · 동적 팬 목표 · 캐릭터 삭제)\n" +
                         "• 활성 선수: ${state.player.name} (${state.player.team} · ${state.player.pos} · 출신: ${state.almaMater})\n" +
                         "• 현재 모드: ${if (state.mode == "MANAGER") "👔 감독/구단주 2회차" else "⚾ 현역 선수 커리어"}\n" +
                         "• 자동 저장 상태: 기기 내 로컬 저장소 실시간 동기화 중",

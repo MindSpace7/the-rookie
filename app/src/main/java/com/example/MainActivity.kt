@@ -39,6 +39,7 @@ import com.example.engine.BaseballEngine
 import com.example.ui.components.ToastBanner
 import com.example.ui.modals.CareerNegotiationModal
 import com.example.ui.modals.CreatePlayerModal
+import com.example.ui.modals.DeleteCharacterConfirmModal
 import com.example.ui.modals.HallOfFameModal
 import com.example.ui.modals.LeagueSystemModal
 import com.example.ui.modals.RetirementModal
@@ -100,14 +101,18 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
     BackHandler(enabled = uiState.showLeagueModal) {
         viewModel.closeLeagueModal()
     }
-    BackHandler(enabled = uiState.showCreateModal) {
+    BackHandler(enabled = uiState.showDeleteConfirmModal) {
+        viewModel.closeDeleteConfirmModal()
+    }
+    BackHandler(enabled = uiState.showCreateModal && !uiState.showDeleteConfirmModal) {
         viewModel.closeCreateModal()
     }
     BackHandler(enabled = uiState.careerModalMode != null) {
         viewModel.closeCareerModal()
     }
     BackHandler(
-        enabled = !uiState.showCreateModal &&
+        enabled = !uiState.showDeleteConfirmModal &&
+            !uiState.showCreateModal &&
             !uiState.showNewsModal &&
             !uiState.showLeagueModal &&
             !uiState.showHallOfFameModal &&
@@ -224,7 +229,10 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onRunFanEvent = viewModel::runFanEvent,
                             onRunRomanceTraining = viewModel::runRomanceTrainingEvent,
                             onRunPartTimeJob = viewModel::runPartTimeJob,
-                            onInteractBond = viewModel::interactWithBond
+                            onInteractBond = viewModel::interactWithBond,
+                            onOpenCreateModal = viewModel::openCreateModal,
+                            onDeleteCharacterClick = viewModel::openDeleteConfirmModal,
+                            onRequestTrade = viewModel::requestTradeOrRelease
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             state = state,
@@ -235,7 +243,8 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onJumpToMatchDay = viewModel::jumpToMatchDay,
                             onOpenTestCareerModal = viewModel::openTestCareerModal,
                             onOpenHallOfFame = viewModel::openHallOfFameModal,
-                            onOpenRetirementModal = { viewModel.openRetirementModal(isManual = true) }
+                            onOpenRetirementModal = { viewModel.openRetirementModal(isManual = true) },
+                            onDeleteCharacterClick = viewModel::openDeleteConfirmModal
                         )
                     }
                 }
@@ -319,7 +328,8 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             activeSlotId = state.activeSlotId,
             onSelectSlot = viewModel::switchCharacterSlot,
             onDismiss = viewModel::closeCreateModal,
-            onCreatePlayer = viewModel::createNewPlayer
+            onCreatePlayer = viewModel::createNewPlayer,
+            onDeleteCharacterClick = viewModel::openDeleteConfirmModal
         )
     }
 
@@ -355,6 +365,14 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                 viewModel.openCreateModal()
             },
             onDismiss = viewModel::closeRetirementModal
+        )
+    }
+
+    if (uiState.showDeleteConfirmModal) {
+        DeleteCharacterConfirmModal(
+            playerName = state.player.name,
+            onConfirm = viewModel::deleteCurrentCharacter,
+            onDismiss = viewModel::closeDeleteConfirmModal
         )
     }
 }

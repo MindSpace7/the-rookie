@@ -5,8 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -59,7 +62,10 @@ fun InfoScreen(
     onRunFanEvent: (String) -> Unit,
     onRunRomanceTraining: () -> Unit,
     onRunPartTimeJob: (String) -> Unit,
-    onInteractBond: (String) -> Unit
+    onInteractBond: (String) -> Unit,
+    onOpenCreateModal: () -> Unit = {},
+    onDeleteCharacterClick: () -> Unit = {},
+    onRequestTrade: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -78,7 +84,12 @@ fun InfoScreen(
         )
 
         when (subTab) {
-            InfoSubTab.STATS -> StatsSubContent(state)
+            InfoSubTab.STATS -> StatsSubContent(
+                state = state,
+                onOpenCreateModal = onOpenCreateModal,
+                onDeleteCharacterClick = onDeleteCharacterClick,
+                onRequestTrade = onRequestTrade
+            )
             InfoSubTab.SKILLS -> SkillsSubContent(
                 state = state,
                 mode = skillSubMode,
@@ -118,17 +129,52 @@ fun InfoScreen(
 }
 
 @Composable
-private fun StatsSubContent(state: GameState) {
+private fun StatsSubContent(
+    state: GameState,
+    onOpenCreateModal: () -> Unit,
+    onDeleteCharacterClick: () -> Unit,
+    onRequestTrade: () -> Unit
+) {
     val p = state.player
-    val ovr = remember(state.stats, state.equippedItems, state.skills, p.role) {
+    val ovr = remember(state.stats, state.equippedItems, state.skills, p.role, state.activeBuffId) {
         BaseballEngine.calculateOVR(state)
     }
+    val subStats = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
+        BaseballEngine.computeSubStats(state)
+    }
+    val league = GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }
+    val leagueAvgOvr = BaseballEngine.getLeagueAverageOvr(p.leagueIdx)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // v15 캐릭터 관리 바 (새 유망주 생성 / 캐릭터 삭제)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onOpenCreateModal,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB), contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1.2f).heightIn(min = 44.dp).testTag("info_create_player_button")
+                ) {
+                    Text("✨ 새 유망주 생성", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Button(
+                    onClick = onDeleteCharacterClick,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626), contentColor = Color.White),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("info_delete_character_button")
+                ) {
+                    Text("🗑️ 캐릭터 삭제", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+
         item {
             SectionBox {
                 Text("기본 정보", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
@@ -247,6 +293,119 @@ private fun StatsSubContent(state: GameState) {
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // v15 세부 능력치 8항목 (홈화면에서 정보 탭으로 이동)
+        item {
+            val subItems = remember(subStats) {
+                listOf(
+                    "타구 속도" to subStats.exitVelo,
+                    "선구안" to subStats.eyeDiscipline,
+                    "직구 구속/위력" to subStats.fastballVelo,
+                    "변화구 커맨드" to subStats.breakingBall,
+                    "수비 범위" to subStats.rangeFactor,
+                    "어깨 송구력" to subStats.armStrength,
+                    "도루 센스" to subStats.stealSense,
+                    "승부처 집중력" to subStats.clutchFocus
+                )
+            }
+            SectionBox(borderColor = Color(0x5510B981)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("info_substats_card"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🔬 세부 능력치 (8항목 정밀 수치)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("실시간 반영", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF34D399))
+                }
+                Spacer(Modifier.height(8.dp))
+                subItems.chunked(2).forEachIndexed { idx, pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = if (idx < 3) 6.dp else 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { (label, value) ->
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(label, fontSize = 10.5.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        text = "$value",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        color = if (value >= 70) AccentLime else Color(0xFF34D399)
+                                    )
+                                }
+                                Spacer(Modifier.height(3.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(Color(0xFF0A0F1C))
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth((value / 99f).coerceIn(0.05f, 1f))
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(Brush.horizontalGradient(listOf(Color(0xFF10B981), AccentLime)))
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // v15 구단 포지션 뎁스 경쟁 & 트레이드 시장
+        item {
+            val rival1Ovr = maxOf(48, leagueAvgOvr - 2)
+            val rival2Ovr = maxOf(45, leagueAvgOvr - 6)
+            SectionBox(borderColor = AccentGold.copy(alpha = 0.55f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("info_roster_depth_card"),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("📋 구단 포지션 뎁스 & 트레이드", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Button(
+                        onClick = onRequestTrade,
+                        colors = ButtonDefaults.buttonColors(containerColor = AccentGold, contentColor = Color.Black),
+                        shape = RoundedCornerShape(7.dp),
+                        contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 32.dp).testTag("info_request_trade_button")
+                    ) {
+                        Text("🔄 트레이드", fontSize = 10.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    color = Color(0xFF0A0F1C),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("소속: ${p.team} (${league.name})", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = if (!state.isFuturesLeague) "1군 주전 확보" else "2군 콜업 경쟁중",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (!state.isFuturesLeague) AccentLime else AccentGold
+                            )
+                        }
+                        Text("1순위(주전): ${if (ovr >= rival1Ovr) p.name else "팀 베테랑 주전"} (OVR ${maxOf(ovr, rival1Ovr)})", fontSize = 11.sp, color = Color(0xFFE2E8F0))
+                        Text("2순위(백업): ${if (ovr >= rival1Ovr) "팀 백업 경쟁자" else p.name} (OVR ${minOf(ovr, rival1Ovr)})", fontSize = 11.sp, color = TextSecondary)
+                        Text("3순위(육성): 구단 신인 유망주 (OVR $rival2Ovr)", fontSize = 11.sp, color = TextSecondary)
                     }
                 }
             }

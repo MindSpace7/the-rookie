@@ -189,6 +189,53 @@ fun RecordsScreen(
                             }
                         }
                     }
+
+                    // v15 연도별 커리어 기록실 (Career Archive)
+                    item {
+                        SectionBox {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().testTag("records_career_archive_card"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("📚 연도별 커리어 기록실", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                Text("시즌별 누적", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            if (state.careerArchive.isEmpty()) {
+                                Text(
+                                    text = "아직 마감된 시즌 기록이 없습니다. 시즌을 완주하면 연도별 성적이 영구 보관됩니다.",
+                                    fontSize = 12.sp,
+                                    color = TextSecondary
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    state.careerArchive.reversed().forEach { rec ->
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(Color(0xFF0A0F1C))
+                                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = "${rec.year}년 (${rec.age}세) · ${rec.teamName} [${rec.leagueName}]",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = AccentGold
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = "${rec.games}G · 타율 ${rec.avg} · ${rec.hits}안타 · ${rec.hr}홈런 · ${rec.rbi}타점 · ERA ${rec.era}",
+                                                fontSize = 11.sp,
+                                                color = Color(0xFFE2E8F0),
+                                                fontFamily = JetBrainsMonoFamily
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 RecordSubTab.GAMES -> {

@@ -363,30 +363,8 @@ fun HomeScreen(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
-                    // v14 Random Weather/Venue & Active Buff Badges
+                    // v15 Clean active buff chip only (weather/venue popup removed for zero overlap)
                     val activeBuff = remember(state.activeBuffId) { BaseballEngine.getActiveBuff(state) }
-                    Surface(
-                        modifier = Modifier
-                            .widthIn(max = 212.dp)
-                            .testTag("home_env_badge")
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable {
-                                onToast("${state.weatherIcon} ${state.weatherName} · ${dowNames.getOrElse(d.dow) { "일" }}요일 · ${state.venue}")
-                            },
-                        color = Color(0xCC0D1824),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color(0x5594A3B8))
-                    ) {
-                        Text(
-                            text = "${state.weatherIcon} ${state.weatherName} · ${dowNames.getOrElse(d.dow) { "일" }}요일 · ${state.venue}",
-                            color = Color(0xFFE2E8F0),
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
                     if (activeBuff != null) {
                         Surface(
                             modifier = Modifier
@@ -400,7 +378,7 @@ fun HomeScreen(
                             border = BorderStroke(1.dp, AccentLime.copy(alpha = 0.65f))
                         ) {
                             Text(
-                                text = "✨ ${activeBuff.label}",
+                                text = "⚡ ${activeBuff.label}",
                                 color = AccentLime,
                                 fontSize = 8.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -520,59 +498,86 @@ fun HomeScreen(
             HorizontalDivider(color = BorderColor)
         }
 
-        // 2. v9 초슬림 3열 상태 스트립 (HP / 동기 / 컨디) & 회복 버튼
+        // 2. v15 선수 컨디션 리포트 (스카우팅 바 디자인 체력 / 동기 / 컨디션 & 회복)
         item {
-            Row(
+            val formLabel = when {
+                r.condition >= 80 && r.hp >= 60 -> "최상의 리듬"
+                r.hp < 35 -> "피로 누적 주의"
+                else -> "안정적 컨디션"
+            }
+            val formColor = when {
+                r.condition >= 80 && r.hp >= 60 -> Color(0xFF34D399)
+                r.hp < 35 -> Color(0xFFF87171)
+                else -> AccentCyan
+            }
+            Surface(
+                color = BgCard,
+                shape = RoundedCornerShape(11.dp),
+                border = BorderStroke(1.dp, BorderColor),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(BgMain)
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .testTag("home_status_strip")
             ) {
-                Surface(
-                    color = BgCard,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, BorderColor),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("home_status_strip")
-                ) {
+                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "🔋 선수 컨디션 리포트 (OVR $ovr)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Surface(
+                                color = formColor.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(5.dp),
+                                border = BorderStroke(1.dp, formColor.copy(alpha = 0.55f))
+                            ) {
+                                Text(
+                                    text = formLabel,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = formColor,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .testTag("recover_button")
+                                .clip(RoundedCornerShape(7.dp))
+                                .clickable(onClick = onRecoverClick),
+                            color = if (isMatchToday) Color(0xFF151821) else Color(0xFF1A2412),
+                            shape = RoundedCornerShape(7.dp),
+                            border = BorderStroke(1.dp, if (isMatchToday) BorderColor else AccentLime)
+                        ) {
+                            Text(
+                                text = if (isMatchToday) "잠금" else "회복",
+                                color = if (isMatchToday) TextSecondary else AccentLime,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(7.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        MiniStatusGauge("❤️HP", r.hp, r.maxHp, AccentLime, Modifier.weight(1f))
-                        MiniStatusGauge("🔥동기", r.motivation, 100, Color(0xFFF59E0B), Modifier.weight(1f))
-                        MiniStatusGauge("💚컨디", r.condition, 100, AccentCyan, Modifier.weight(1f))
-                    }
-                }
-
-                Surface(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("recover_button")
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onRecoverClick),
-                    color = if (isMatchToday) Color(0xFF151821) else Color(0xFF1A2412),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, if (isMatchToday) BorderColor else AccentLime)
-                ) {
-                    Box(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (isMatchToday) "잠금" else "회복",
-                            color = if (isMatchToday) TextSecondary else AccentLime,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        MiniStatusGauge("체력", r.hp, r.maxHp, if (r.hp < 35) Color(0xFFEF4444) else Color(0xFF10B981), Modifier.weight(1f))
+                        MiniStatusGauge("동기", r.motivation, 100, AccentGold, Modifier.weight(1f))
+                        MiniStatusGauge("컨디션", r.condition, 100, AccentCyan, Modifier.weight(1f))
                     }
                 }
             }
@@ -690,109 +695,6 @@ fun HomeScreen(
                             color = Color(0xFFC4B5FD),
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
-                    }
-                }
-            }
-        }
-
-        // 2.4. v14 세부 능력치 (스카우팅 리포트 · 8항목)
-        item {
-            val subStats = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
-                BaseballEngine.computeSubStats(state)
-            }
-            val subItems = remember(subStats) {
-                listOf(
-                    "타구속도" to subStats.exitVelo,
-                    "선구/인내" to subStats.eyeDiscipline,
-                    "패스트볼" to subStats.fastballVelo,
-                    "변화구/제구" to subStats.breakingBall,
-                    "수비범위" to subStats.rangeFactor,
-                    "송구강도" to subStats.armStrength,
-                    "도루센스" to subStats.stealSense,
-                    "클러치집중" to subStats.clutchFocus
-                )
-            }
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
-                    .testTag("home_substats_card"),
-                color = BgCard,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, BorderColor)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "🔬 세부 능력치 (스카우팅 리포트)",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                        Text(
-                            text = "8항목 실시간 반영",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentCyan
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    subItems.chunked(2).forEachIndexed { rowIdx, pair ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = if (rowIdx < 3) 4.dp else 0.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            pair.forEach { (label, value) ->
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            fontSize = 9.5.sp,
-                                            color = TextSecondary,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "$value",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFamily = JetBrainsMonoFamily,
-                                            color = if (value >= 70) AccentLime else if (value >= 50) AccentCyan else Color.White
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(4.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(Color(0xFF1A2230))
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth((value / 99f).coerceIn(0.05f, 1f))
-                                                .fillMaxHeight()
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(
-                                                    Brush.horizontalGradient(
-                                                        listOf(Color(0xFF10B981), AccentLime)
-                                                    )
-                                                )
-                                        )
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }

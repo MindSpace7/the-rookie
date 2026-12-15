@@ -62,7 +62,9 @@ data class GameState(
     val weatherName: String = "맑음",
     val weatherIcon: String = "☀️",
     val venue: String = "구장 메인 그라운드",
-    val activeBuffId: String? = "sharp_eye"
+    val activeBuffId: String? = "sharp_eye",
+    val careerArchive: List<SeasonArchiveEntry> = emptyList(),
+    val fanGoalLevel: Int = 1
 )
 
 @JsonClass(generateAdapter = true)
@@ -332,6 +334,20 @@ data class GameLogEntry(
     val opponent: String,
     val result: String,
     val summary: String
+)
+
+@JsonClass(generateAdapter = true)
+data class SeasonArchiveEntry(
+    val year: Int,
+    val age: Int,
+    val leagueName: String,
+    val teamName: String,
+    val games: Int,
+    val avg: String,
+    val hits: Int,
+    val hr: Int,
+    val rbi: Int,
+    val era: String
 )
 
 @JsonClass(generateAdapter = true)

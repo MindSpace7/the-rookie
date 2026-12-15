@@ -460,7 +460,8 @@ fun CreatePlayerModal(
     activeSlotId: String,
     onSelectSlot: (String) -> Unit,
     onDismiss: () -> Unit,
-    onCreatePlayer: (name: String, role: String, pos: String, school: String, trait: String, jerseyNumber: Int) -> Unit
+    onCreatePlayer: (name: String, role: String, pos: String, school: String, trait: String, jerseyNumber: Int) -> Unit,
+    onDeleteCharacterClick: () -> Unit = {}
 ) {
     var name by remember { mutableStateOf("이제한") }
     var jerseyInput by remember { mutableStateOf("7") }
@@ -519,7 +520,20 @@ fun CreatePlayerModal(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(
+                            onClick = onDeleteCharacterClick,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.7f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color(0xFF281216),
+                                contentColor = AccentRed
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 36.dp).testTag("create_player_top_delete")
+                        ) {
+                            Text("🗑️ 삭제", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                         Button(
                             onClick = {
                                 val jerseyNum = jerseyInput.toIntOrNull()?.coerceIn(1, 99) ?: 7
@@ -821,3 +835,69 @@ fun CreatePlayerModal(
         }
     }
 }
+
+@Composable
+fun DeleteCharacterConfirmModal(
+    playerName: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = Color(0xFF10141D),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.6f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "🗑️ 캐릭터 삭제 확인",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black,
+                    color = AccentRed
+                )
+                Text(
+                    text = "'$playerName' 캐릭터 슬롯과 모든 커리어 기록을 영구적으로 삭제하시겠습니까?\n삭제된 데이터는 복구할 수 없습니다.",
+                    fontSize = 12.5.sp,
+                    color = TextPrimary,
+                    lineHeight = 18.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SecondaryDarkButton(
+                        text = "취소",
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("delete_character_cancel_button"),
+                        onClick = onDismiss
+                    )
+                    Button(
+                        onClick = onConfirm,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AccentRed,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("delete_character_confirm_button")
+                    ) {
+                        Text(
+                            text = "영구 삭제",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

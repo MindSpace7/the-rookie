@@ -785,7 +785,10 @@ class BaseballEngineTest {
             finished = true
         )
         val (afterMatch, _) = BaseballEngine.finalizeMatch(base, winSim, rng)
-        assertTrue("Expected match win & HR to increase fans", afterMatch.fans > base.fans + 1000)
+        assertTrue(
+            "Expected HS match win & HR to yield realistic fan gain in 1..18, got ${afterMatch.fans - base.fans}",
+            afterMatch.fans in (base.fans + 1)..(base.fans + 18)
+        )
     }
 
     @Test
@@ -1295,6 +1298,94 @@ class BaseballEngineTest {
         assertTrue(migrated.weatherIcon.isNotBlank())
         assertTrue(migrated.venue.isNotBlank())
         assertTrue(migrated.activeBuffId == null || GameCatalog.RANDOM_BUFFS_BY_ID.containsKey(migrated.activeBuffId))
+    }
+
+    @Test
+    fun dynamicFanMilestoneLevelsUpAndAwardsBonus() {
+        assertEquals(1_000, BaseballEngine.getFanGoalTarget(1))
+        assertEquals(3_000, BaseballEngine.getFanGoalTarget(2))
+        assertEquals(5_000, BaseballEngine.getFanGoalTarget(3))
+        assertEquals(10_000, BaseballEngine.getFanGoalTarget(4))
+        assertEquals(1_000_000, BaseballEngine.getFanGoalTarget(12))
+        assertEquals(1_500_000, BaseballEngine.getFanGoalTarget(13))
+
+        val base = BaseballEngine.createDefaultState(random = Random(51)).let {
+            it.copy(
+                fanGoalLevel = 1,
+                fans = 3_200,
+                resources = it.resources.copy(money = 10_000L, motivation = 50)
+            )
+        }
+        val (updated, notice) = BaseballEngine.checkDynamicFanMilestone(base)
+        assertEquals(3, updated.fanGoalLevel)
+        assertNotNull(notice)
+        val expectedBonus = (1_000L * 150L) + (3_000L * 150L)
+        assertEquals(base.resources.money + expectedBonus, updated.resources.money)
+        assertEquals(70, updated.resources.motivation)
+    }
+
+    @Test
+    fun realisticFanGainScalesByLeagueAndRosterTier() {
+        val hs = BaseballEngine.calcRealisticFanGain(leagueIdx = 0, isFutures = false, hits = 5, hr = 3, rbi = 8, so = 10)
+        val univ = BaseballEngine.calcRealisticFanGain(leagueIdx = 3, isFutures = false, hits = 5, hr = 3, rbi = 8, so = 10)
+        val kbo = BaseballEngine.calcRealisticFanGain(leagueIdx = 4, isFutures = false, hits = 3, hr = 1, rbi = 3)
+        val npb = BaseballEngine.calcRealisticFanGain(leagueIdx = 5, isFutures = false, hits = 3, hr = 1, rbi = 3)
+        val mlb = BaseballEngine.calcRealisticFanGain(leagueIdx = 7, isFutures = false, hits = 3, hr = 1, rbi = 3)
+        val kboFutures = BaseballEngine.calcRealisticFanGain(leagueIdx = 4, isFutures = true, hits = 3, hr = 1, rbi = 3)
+
+        assertTrue("HS gain must be capped at 18, got $hs", hs in 1..18)
+        assertTrue("UNIV gain must be capped at 45, got $univ", univ in 1..45)
+        assertTrue("Expected KBO < NPB < MLB ($kbo, $npb, $mlb)", kbo < npb && npb < mlb)
+        assertTrue("Expected KBO futures < 1군 ($kboFutures vs $kbo)", kboFutures < kbo)
+    }
+
+    @Test
+    fun seasonArchiveEntryBuildsAndPersistsOnYearRollover() {
+        val empty = BaseballEngine.createDefaultState(random = Random(61))
+        assertNull(BaseballEngine.buildSeasonArchiveEntry(empty))
+
+        val played = empty.copy(
+            seasonStats = empty.seasonStats.copy(
+                games = 10, ab = 40, hits = 14, hr = 3, rbi = 9, ipOuts = 9, er = 2
+            ),
+            date = empty.date.copy(year = 2026, month = 12, day = 30, timeSlot = "야간")
+        )
+        val entry = BaseballEngine.buildSeasonArchiveEntry(played)
+        assertNotNull(entry)
+        assertEquals(2026, entry!!.year)
+        assertEquals(".350", entry.avg)
+        assertEquals("6.00", entry.era)
+
+        val adv = BaseballEngine.advanceTimeSlot(played, Random(62))
+        assertEquals(2027, adv.state.date.year)
+        assertEquals(1, adv.state.careerArchive.size)
+        assertEquals(2026, adv.state.careerArchive.first().year)
+        assertEquals(14, adv.state.careerArchive.first().hits)
+    }
+
+    @Test
+    fun migrateToV2NormalizesV15FanGoalLevel() {
+        val archived = listOf(
+            com.example.data.SeasonArchiveEntry(
+                year = 2026,
+                age = 17,
+                leagueName = "고교야구",
+                teamName = "서울고",
+                games = 8,
+                avg = ".320",
+                hits = 8,
+                hr = 2,
+                rbi = 6,
+                era = "0.00"
+            )
+        )
+        val raw = BaseballEngine.createDefaultState(random = Random(71)).copy(
+            fanGoalLevel = 0,
+            careerArchive = archived
+        )
+        val migrated = SaveRepository.migrateToV2(raw)
+        assertEquals(1, migrated.fanGoalLevel)
+        assertEquals(archived, migrated.careerArchive)
     }
 }
 

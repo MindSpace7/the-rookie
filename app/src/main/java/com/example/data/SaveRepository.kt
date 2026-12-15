@@ -119,6 +119,24 @@ class SaveRepository(private val context: Context) {
         }
     }
 
+    suspend fun deleteSlotState(slotId: String): List<CharacterSlot> = withContext(Dispatchers.IO) {
+        try {
+            val f = slotFile(slotId)
+            if (f.exists()) f.delete()
+        } catch (_: Exception) {
+        }
+        val current = try {
+            if (slotsIndexFile.exists()) {
+                slotListAdapter.fromJson(slotsIndexFile.readText(Charsets.UTF_8)).orEmpty()
+            } else emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val updated = current.filterNot { it.slotId == slotId }
+        saveSlotsIndexInternal(updated)
+        updated
+    }
+
     private fun writeSlotInternal(state: GameState) {
         try {
             val f = slotFile(state.activeSlotId.ifBlank { "slot_default" })
@@ -279,7 +297,9 @@ class SaveRepository(private val context: Context) {
                 weatherName = normalizedWeatherName,
                 weatherIcon = normalizedWeatherIcon,
                 venue = normalizedVenue,
-                activeBuffId = normalizedBuffId
+                activeBuffId = normalizedBuffId,
+                careerArchive = state.careerArchive,
+                fanGoalLevel = state.fanGoalLevel.coerceAtLeast(1)
             )
         }
     }

@@ -48,6 +48,7 @@ data class RookieV1UiState(
     val showHallOfFameModal: Boolean = false,
     val showGachaModal: Boolean = false,
     val showRetirementModal: Boolean = false,
+    val showDeleteConfirmModal: Boolean = false,
     val retirementIsManual: Boolean = false,
     val retirementFinalized: Boolean = false,
     val lastGachaDrawn: List<OwnedSkill> = emptyList(),
@@ -860,8 +861,10 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun finalizeRetirement() {
         val current = _uiState.value.gameState
+        val archived = BaseballEngine.buildSeasonArchiveEntry(current)
+        val nextArchive = if (archived != null) (current.careerArchive + archived).takeLast(30) else current.careerArchive
         val inducted = BaseballEngine.calcHofInductionScore(current) >= 300
-        val next = current.copy(hofInducted = inducted)
+        val next = current.copy(hofInducted = inducted, careerArchive = nextArchive)
         soundEngine.playLevelUp()
         _uiState.update {
             it.copy(
@@ -871,6 +874,61 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         }
         showToast(if (inducted) "👑 명예의 전당(HOF) 영구 헌액 확정!" else "🎖️ 위대한 현역 커리어 정산 완료!")
         persist(next)
+    }
+
+    fun openDeleteConfirmModal() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showDeleteConfirmModal = true) }
+    }
+
+    fun closeDeleteConfirmModal() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showDeleteConfirmModal = false) }
+    }
+
+    fun deleteCurrentCharacter() {
+        val prev = _uiState.value.gameState
+        val deletedSlotId = prev.activeSlotId
+        val preservedSound = prev.soundEnabled
+        val freshSlotId = "slot_${System.currentTimeMillis()}"
+        val freshState = BaseballEngine.createDefaultState(slotId = freshSlotId).copy(soundEnabled = preservedSound)
+        soundEngine.playClick()
+        _uiState.update {
+            it.copy(
+                gameState = freshState,
+                showDeleteConfirmModal = false,
+                showCreateModal = true,
+                matchSim = null,
+                careerModalMode = null,
+                selectedCombineUids = emptyList(),
+                activeTab = MainTab.HOME
+            )
+        }
+        showToast("🗑️ '${prev.player.name}' 캐릭터가 삭제되었습니다. 새 유망주를 생성하세요.")
+        viewModelScope.launch {
+            val remaining = repository.deleteSlotState(deletedSlotId)
+            repository.saveGame(freshState)
+            _uiState.update { it.copy(characterSlots = remaining) }
+        }
+    }
+
+    fun requestTradeOrRelease() {
+        val current = _uiState.value.gameState
+        soundEngine.playClick()
+        if (current.player.leagueIdx < 4) {
+            showToast("고교/대학 아마추어 리그는 시즌 종료 후 드래프트를 통해 프로 이적이 진행됩니다.")
+            return
+        }
+        val offers = BaseballEngine.buildFreeAgentOffers(current)
+        _uiState.update {
+            it.copy(
+                careerModalMode = "FA",
+                careerModalForceOpen = true,
+                activeOffers = offers,
+                lastClauseProposal = null
+            )
+        }
+        showToast("🔄 구단 프런트에 트레이드 및 이적 시장 개방을 공식 요청했습니다!")
     }
 
     fun startManagerMode() {

@@ -203,6 +203,82 @@ fun GoalsScreen(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            // v15 동적 무한 성장 팬 확보 마일스톤 (STAGE N)
+            item {
+                val lv = state.fanGoalLevel.coerceAtLeast(1)
+                val target = BaseballEngine.getFanGoalTarget(lv)
+                val prevTarget = if (lv <= 1) 0 else BaseballEngine.getFanGoalTarget(lv - 1)
+                val pct = if (target > prevTarget) {
+                    (((state.fans - prevTarget).toFloat() / (target - prevTarget).toFloat()) * 100f).toInt().coerceIn(0, 100)
+                } else 100
+                val rewardMoney = kotlin.math.max(100_000L, target * 150L)
+
+                Surface(
+                    color = Color(0xFF0C1422),
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                        .testTag("goals_fan_milestone_card")
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "📣 팬 확보 마일스톤 (STAGE $lv)",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentCyan
+                            )
+                            Text(
+                                text = "${GameCatalog.formatNumber(state.fans)} / ${GameCatalog.formatNumber(target)}명 ($pct%)",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentLime,
+                                fontFamily = JetBrainsMonoFamily
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(Color(0xFF05080F))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth((pct / 100f).coerceIn(0.03f, 1f))
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(AccentCyan)
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "보상: +${GameCatalog.formatNumber(rewardMoney)}원 · 동기 +10%",
+                                fontSize = 9.5.sp,
+                                color = AccentGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "달성 시 다음 단계 자동 갱신",
+                                fontSize = 9.5.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
             // v12 커리어 마일스톤 & 특전 (실시간 달성 현황)
             item {
                 val playerOvr = remember(state.stats, state.equippedItems, state.skills, state.player.role) {

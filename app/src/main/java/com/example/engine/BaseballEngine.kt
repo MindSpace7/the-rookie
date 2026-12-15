@@ -233,6 +233,100 @@ object BaseballEngine {
         )
     }
 
+    fun getFanGoalTarget(level: Int): Int {
+        val presets = listOf(
+            1_000, 3_000, 5_000, 10_000, 20_000, 30_000, 50_000,
+            100_000, 200_000, 300_000, 500_000, 1_000_000
+        )
+        val lv = max(1, level)
+        return if (lv <= presets.size) presets[lv - 1] else 1_000_000 + (lv - presets.size) * 500_000
+    }
+
+    fun checkDynamicFanMilestone(state: GameState): Pair<GameState, String?> {
+        var curLevel = state.fanGoalLevel.coerceAtLeast(1)
+        var curMoney = state.resources.money
+        var curMot = state.resources.motivation
+        var curNews = state.newsArchive
+        var headline = state.newsHeadline
+        var notice: String? = null
+        var clearedCount = 0
+
+        while (state.fans >= getFanGoalTarget(curLevel) && clearedCount < 10) {
+            val clearedTarget = getFanGoalTarget(curLevel)
+            val bonusMoney = max(100_000L, clearedTarget * 150L)
+            curMoney += bonusMoney
+            curMot = (curMot + 10).coerceAtMost(100)
+            curLevel++
+            clearedCount++
+            val nextTarget = getFanGoalTarget(curLevel)
+            val msg = "🎉 [팬 목표 달성!] 팬 ${GameCatalog.formatNumber(clearedTarget)}명 돌파! (+${GameCatalog.formatNumber(bonusMoney)}원 · 다음 목표 ${GameCatalog.formatNumber(nextTarget)}명)"
+            headline = msg
+            curNews = (listOf(NewsArticle("팬 마일스톤", msg, "팬덤 성장 보상으로 보너스 및 동기부여(+10%)가 지급되었습니다.", "${state.date.month}/${state.date.day}")) + curNews).take(25)
+            notice = msg
+        }
+
+        return if (clearedCount > 0) {
+            state.copy(
+                fanGoalLevel = curLevel,
+                resources = state.resources.copy(money = curMoney, motivation = curMot),
+                newsHeadline = headline,
+                newsArchive = curNews
+            ) to notice
+        } else {
+            state to null
+        }
+    }
+
+    fun calcRealisticFanGain(
+        leagueIdx: Int,
+        isFutures: Boolean,
+        hits: Int = 0,
+        hr: Int = 0,
+        rbi: Int = 0,
+        so: Int = 0,
+        isChamp: Boolean = false,
+        isIntl: Boolean = false
+    ): Int {
+        val baseMult = when {
+            leagueIdx <= 2 -> 0.03
+            leagueIdx == 3 -> 0.08
+            leagueIdx == 4 -> 0.45
+            leagueIdx in 5..6 -> 0.75
+            else -> 1.4
+        }
+        val tierMult = if (isFutures) 0.25 else 1.0
+        var rawPoints = (hits * 14) + (hr * 65) + (rbi * 12) + (so * 10)
+        if (isChamp) rawPoints += 400
+        if (isIntl) rawPoints += 250
+        val gained = (rawPoints * baseMult * tierMult).toInt()
+        val capped = when {
+            leagueIdx <= 2 -> gained.coerceAtMost(if (isIntl || isChamp) 120 else 18)
+            leagueIdx == 3 -> gained.coerceAtMost(if (isIntl || isChamp) 250 else 45)
+            else -> gained
+        }
+        return max(0, capped)
+    }
+
+    fun buildSeasonArchiveEntry(state: GameState): SeasonArchiveEntry? {
+        val s = state.seasonStats
+        if (s.games <= 0) return null
+        val leagueName = GameCatalog.LEAGUES.getOrElse(state.player.leagueIdx) { GameCatalog.LEAGUES[0] }.name
+        val avg = if (s.ab > 0) String.format(java.util.Locale.US, "%.3f", s.hits.toDouble() / s.ab).removePrefix("0") else ".000"
+        val era = if (s.ipOuts > 0) String.format(java.util.Locale.US, "%.2f", (s.er * 27.0) / s.ipOuts) else "0.00"
+        return SeasonArchiveEntry(
+            year = state.date.year,
+            age = state.player.age,
+            leagueName = leagueName,
+            teamName = state.player.team,
+            games = s.games,
+            avg = avg,
+            hits = s.hits,
+            hr = s.hr,
+            rbi = s.rbi,
+            era = era
+        )
+    }
+
     fun calculateOVR(state: GameState): Int {
         val keys = if (state.player.role == "batter") {
             listOf("contact", "power", "eye", "speed", "handling", "throwAcc", "clutch")
@@ -533,6 +627,7 @@ object BaseballEngine {
         var nextFans = state.fans
         var nextMoney = state.resources.money
         var nextProspectOvr = state.managerProspectOvr
+        var nextCareerArchive = state.careerArchive
         var nextInjuryWeeks = state.injuryWeeks
         var nextIntlEvent = state.activeIntlEvent
         var nextNewsArchive = state.newsArchive
@@ -574,6 +669,15 @@ object BaseballEngine {
             nextMissions = generateMonthlyAndSeasonMissions()
 
             if (nextMonth > 12) {
+                buildSeasonArchiveEntry(
+                    state.copy(
+                        player = nextPlayer,
+                        date = d.copy(year = nextYear, month = 12, day = 30),
+                        seasonStats = nextSeasonStats
+                    )
+                )?.let { archived ->
+                    nextCareerArchive = (nextCareerArchive + archived).takeLast(30)
+                }
                 nextMonth = 1
                 nextYear++
                 nextRivalOvr = (state.rivalOvr + random.nextInt(2, 4)).coerceAtMost(96)
@@ -658,10 +762,12 @@ object BaseballEngine {
             managerProspectOvr = nextProspectOvr,
             activeIntlEvent = nextIntlEvent,
             newsHeadline = nextNewsHeadline,
-            newsArchive = nextNewsArchive
+            newsArchive = nextNewsArchive,
+            careerArchive = nextCareerArchive
         )
         val rolled = rollRandomEnvironmentAndBuff(updated, random)
-        return TimeAdvanceOutcome(rolled, triggerDraft, triggerFA, notice, triggerRetirement)
+        val (milestoneChecked, milestoneNotice) = checkDynamicFanMilestone(rolled)
+        return TimeAdvanceOutcome(milestoneChecked, triggerDraft, triggerFA, notice ?: milestoneNotice, triggerRetirement)
     }
 
     fun getRequiredStatExp(level: Int): Int {

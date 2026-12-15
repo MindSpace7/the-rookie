@@ -1052,10 +1052,16 @@ object MatchEngine {
         }
         val latestHeadline = newsList.firstOrNull()?.title ?: matchTitle
 
-        val fanDelta = (if (isWin) 400 else 80) +
-            (if (p.role == "batter") h.hits * 180 + h.hr * 650 + h.rbi * 150 + h.walks * 40 else h.so * 90) +
-            (if (wasPostseason != null && isWin) 15000 else 0) +
-            (if (wasIntl) 5000 else 0)
+        val fanDelta = BaseballEngine.calcRealisticFanGain(
+            leagueIdx = p.leagueIdx,
+            isFutures = state.isFuturesLeague,
+            hits = if (p.role == "batter") h.hits else 0,
+            hr = if (p.role == "batter") h.hr else 0,
+            rbi = if (p.role == "batter") h.rbi else 0,
+            so = if (p.role == "pitcher") h.so else 0,
+            isChamp = wasPostseason != null && isWin,
+            isIntl = wasIntl
+        )
 
         var nextFutures = state.isFuturesLeague
         var nextSlump = state.slumpScore
@@ -1163,6 +1169,8 @@ object MatchEngine {
         )
 
         nextState = BaseballEngine.updateMissionProgress(nextState, "hits", h.hits)
+        val (fanChecked, _) = BaseballEngine.checkDynamicFanMilestone(nextState)
+        nextState = fanChecked
         nextState = BaseballEngine.updateMissionProgress(nextState, "games", 1)
         nextState = BaseballEngine.updateMissionProgress(nextState, "power_or_k", if (p.role == "batter") h.hr else h.so / 5)
 
