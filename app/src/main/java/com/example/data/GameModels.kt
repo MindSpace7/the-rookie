@@ -1,0 +1,402 @@
+package com.example.data
+
+import com.example.audio.MatchSoundCue
+import com.squareup.moshi.JsonClass
+
+@JsonClass(generateAdapter = true)
+data class GameState(
+    val version: String = "2.0",
+    val soundEnabled: Boolean = true,
+    val player: PlayerProfile = PlayerProfile(),
+    val date: GameDate = GameDate(),
+    val resources: Resources = Resources(),
+    val stats: Map<String, Int> = emptyMap(),
+    val statExp: Map<String, Int> = emptyMap(),
+    val pitches: List<PitchType> = emptyList(),
+    val skills: List<OwnedSkill> = emptyList(),
+    val equippedItems: Map<String, String?> = emptyMap(),
+    val ownedItems: List<String> = emptyList(),
+    val ownedFacilities: List<String> = emptyList(),
+    val bonds: List<BondPerson> = emptyList(),
+    val trophies: List<TrophyItem> = emptyList(),
+    val claimedQuestIds: List<Int> = emptyList(),
+    val bonusQuests: List<QuestDefinition> = emptyList(),
+    val missions: List<MissionItem> = emptyList(),
+    val seasonStats: PlayerSeasonStats = PlayerSeasonStats(),
+    val careerStats: PlayerSeasonStats = PlayerSeasonStats(),
+    val gameLogs: List<GameLogEntry> = emptyList(),
+    val newsHeadline: String = "전국 고교야구 주말리그 개막 임박!",
+    val newsArchive: List<NewsArticle> = emptyList(),
+    val currentTrainings: List<TrainingOption> = emptyList(),
+    val teamStandings: List<TeamStanding> = emptyList(),
+    val draftedYear: Int? = null,
+    val lastFaProcessedYear: Int? = null,
+    val activeIntlEvent: String? = null,
+    val activePostseasonStage: String? = null,
+    val goldMedals: Int = 0,
+    val hofScore: Int = 0,
+    val titles: List<String> = emptyList(),
+    val activeSlotId: String = "slot_default"
+)
+
+@JsonClass(generateAdapter = true)
+data class CharacterSlot(
+    val slotId: String,
+    val name: String,
+    val role: String,
+    val pos: String,
+    val team: String,
+    val ovr: Int,
+    val leagueName: String = "고교 1학년 주말리그",
+    val updatedAt: Long = 0L
+)
+
+@JsonClass(generateAdapter = true)
+data class NewsArticle(
+    val category: String,
+    val title: String,
+    val body: String,
+    val dateStr: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class PlayerProfile(
+    val name: String = "이제한",
+    val role: String = "batter", // "batter" | "pitcher"
+    val pos: String = "1B",
+    val school: String = "덕상고",
+    val team: String = "덕상고",
+    val gradeYear: Int = 1,
+    val age: Int = 17,
+    val height: Int = 178,
+    val weight: Int = 73,
+    val fameRank: String = "야구부 막내",
+    val famePoints: Int = 10,
+    val academic: String = "F",
+    val injuryRisk: String = "정상",
+    val outlook: String = "기회가 오는 날에 나간다",
+    val leagueIdx: Int = 0,
+    val contractYears: Int = 3,
+    val salary: Long = 0L,
+    val contractOptions: List<String> = emptyList()
+)
+
+@JsonClass(generateAdapter = true)
+data class GameDate(
+    val year: Int = 2026,
+    val month: Int = 3,
+    val day: Int = 8,
+    val dow: Int = 0,
+    val timeSlot: String = "야간", // "주간" | "야간"
+    val draftDday: Int = 926,
+    val daysToNextMatch: Int = 7,
+    val nextMatchDateStr: String = "3/15 · 2경기",
+    val nextOpponent: String = "휘문고"
+)
+
+@JsonClass(generateAdapter = true)
+data class Resources(
+    val money: Long = 35000L,
+    val dia: Int = 10,
+    val hp: Int = 75,
+    val maxHp: Int = 100,
+    val motivation: Int = 100,
+    val condition: Int = 99,
+    val rerollLeft: Int = 2
+)
+
+@JsonClass(generateAdapter = true)
+data class PitchType(
+    val name: String,
+    val tag: String,
+    val grade: String,
+    val mastery: Int
+)
+
+@JsonClass(generateAdapter = true)
+data class OwnedSkill(
+    val id: String,
+    val name: String,
+    val grade: String,
+    val type: String, // "action" | "income" | "train"
+    val stat: String,
+    val value: Int,
+    val condition: String,
+    val uid: String,
+    val icon: String = "bat_hit",
+    val equipped: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class BondPerson(
+    val id: String,
+    val name: String,
+    val role: String,
+    val aff: Int,
+    val maxAff: Int = 100,
+    val bonusDesc: String
+)
+
+@JsonClass(generateAdapter = true)
+data class TrophyItem(
+    val id: String,
+    val name: String,
+    val desc: String,
+    val exp: Int,
+    val unlocked: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class MissionItem(
+    val id: String,
+    val type: String,
+    val title: String,
+    val key: String,
+    val target: Int,
+    val current: Int = 0,
+    val exp: Int,
+    val card: Boolean = false,
+    val claimed: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class QuestDefinition(
+    val id: Int,
+    val title: String,
+    val statKey: String,
+    val target: Int,
+    val exp: Int,
+    val cardReward: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
+data class PlayerSeasonStats(
+    val games: Int = 0,
+    val pa: Int = 0,
+    val ab: Int = 0,
+    val hits: Int = 0,
+    val doubles: Int = 0,
+    val triples: Int = 0,
+    val hr: Int = 0,
+    val rbi: Int = 0,
+    val runs: Int = 0,
+    val bb: Int = 0,
+    val soBat: Int = 0,
+    val sb: Int = 0,
+    val sf: Int = 0,
+    // 투수 기록
+    val wins: Int = 0,
+    val losses: Int = 0,
+    val saves: Int = 0,
+    val ipOuts: Int = 0,
+    val ha: Int = 0,
+    val hra: Int = 0,
+    val er: Int = 0,
+    val bbPit: Int = 0,
+    val soPit: Int = 0,
+    val pitchesThrown: Int = 0,
+    // 누적 메타
+    val trains: Int = 0,
+    val moneyEarned: Long = 0L
+)
+
+@JsonClass(generateAdapter = true)
+data class GameLogEntry(
+    val date: String,
+    val opponent: String,
+    val result: String,
+    val summary: String
+)
+
+@JsonClass(generateAdapter = true)
+data class TrainingOption(
+    val title: String,
+    val desc: String,
+    val stats: List<String> = emptyList(),
+    val hpDelta: Int = 0,
+    val mot: Int = 0,
+    val cond: Int = 0,
+    val lv: Int = 0,
+    val prog: Int = 0,
+    val money: Long = 0L,
+    val isEvent: Boolean = false,
+    val bondId: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class TeamStanding(
+    val teamName: String,
+    val wins: Int = 0,
+    val losses: Int = 0
+)
+
+data class LeagueDefinition(
+    val id: String,
+    val name: String,
+    val tier: Int,
+    val country: String,
+    val salary: Long,
+    val teams: List<String>
+)
+
+data class StatDefinition(
+    val key: String,
+    val name: String
+)
+
+data class FacilityDefinition(
+    val id: String,
+    val name: String,
+    val price: Long,
+    val bonusExp: Int,
+    val target: String,
+    val desc: String
+)
+
+data class EquipmentDefinition(
+    val id: String,
+    val slot: String,
+    val role: String, // "batter" | "pitcher" | "all"
+    val name: String,
+    val grade: String,
+    val price: Long,
+    val bonus: Map<String, Int>
+)
+
+data class SkillCardTemplate(
+    val id: String,
+    val name: String,
+    val grade: String,
+    val type: String,
+    val stat: String,
+    val value: Int,
+    val condition: String,
+    val icon: String = "bat_hit"
+)
+
+data class RadarAxis(
+    val label: String,
+    val value: Int
+)
+
+data class TeamBrand(
+    val icon: String,
+    val accentHex: Long,
+    val secondaryHex: Long = 0xFF0F172AL,
+    val code: String = "PRO"
+)
+
+data class TournamentStageInfo(
+    val stage: String,
+    val name: String,
+    val period: String,
+    val desc: String
+)
+
+data class ContractOffer(
+    val id: String,
+    val leagueIdx: Int,
+    val team: String,
+    val round: String,
+    val bonus: Long,
+    val salary: Long,
+    val options: List<String>,
+    val emblem: String = "⚾",
+    val accentHex: Long = 0xFF2563EBL,
+    val secondaryHex: Long = 0xFF0F172AL,
+    val clubCode: String = "PRO"
+)
+
+data class HeroMatchState(
+    val pitches: Int = 0,
+    val stamina: Float = 100f,
+    val condition: Int = 99,
+    val so: Int = 0,
+    val bb: Int = 0,
+    val ha: Int = 0,
+    val hra: Int = 0,
+    val er: Int = 0,
+    val ipOuts: Int = 0,
+    val pa: Int = 0,
+    val ab: Int = 0,
+    val hits: Int = 0,
+    val doubles: Int = 0,
+    val hr: Int = 0,
+    val rbi: Int = 0,
+    val walks: Int = 0,
+    val soBat: Int = 0,
+    val lastResult: String = "대기 중"
+)
+
+data class MatchPlayLog(
+    val text: String,
+    val kind: String = "" // "" | "hero-event" | "score-event"
+)
+
+data class LineupPlayer(
+    val pos: String,
+    val name: String,
+    val yr: String,
+    val avg: Double,
+    val lastTag: String = "0-0",
+    val isHero: Boolean = false
+)
+
+data class PlateHistoryPill(
+    val label: String,
+    val type: String = "" // "" | "hr" | "hit" | "bb" | "out"
+)
+
+data class MatchSimState(
+    val inning: Int = 1,
+    val isBottom: Boolean = false,
+    val balls: Int = 0,
+    val strikes: Int = 0,
+    val outs: Int = 0,
+    val bases: List<Boolean> = listOf(false, false, false),
+    val myScore: Int = 0,
+    val oppScore: Int = 0,
+    val myHits: Int = 0,
+    val oppHits: Int = 0,
+    val myErrors: Int = 0,
+    val oppErrors: Int = 0,
+    val myWalks: Int = 0,
+    val oppWalks: Int = 0,
+    val awayInnings: List<Int> = List(9) { 0 },
+    val homeInnings: List<Int> = List(9) { 0 },
+    val awayLineup: List<LineupPlayer> = emptyList(),
+    val homeLineup: List<LineupPlayer> = emptyList(),
+    val awayBatterIdx: Int = 0,
+    val homeBatterIdx: Int = 0,
+    val recentPills: List<PlateHistoryPill> = emptyList(),
+    val myTodayBadges: List<PlateHistoryPill> = emptyList(),
+    val lastPlayBanner: String = "경기 준비 완료",
+    val autoPlay: Boolean = true,
+    val finished: Boolean = false,
+    val hero: HeroMatchState = HeroMatchState(),
+    val myTeam: String = "",
+    val oppTeam: String = "",
+    val myTeamOvr: Int = 50,
+    val oppTeamOvr: Int = 50,
+    val leagueName: String = "",
+    val oppPitcherName: String = "상대 에이스",
+    val oppPitcherVel: Int = 62,
+    val oppPitcherCtrl: Int = 60,
+    val oppPitcherEra: String = "3.10",
+    val myStaffOuts: Int = 0,
+    val myStaffPitches: Int = 0,
+    val myStaffSo: Int = 0,
+    val oppPitcherOuts: Int = 0,
+    val oppPitcherPitches: Int = 0,
+    val oppPitcherSo: Int = 0,
+    val batterLog: String = "타석 준비 완료: 노림수를 설정하고 투구를 기다립니다.",
+    val pitcherLog: String = "투구 분석: 포심 패스트볼과 변화구 위주 배합",
+    val ballAnimActive: Boolean = false,
+    val ballAnimType: String = "hit", // "pitch" | "hit" | "hr" | "strike" | "out"
+    val lastSoundCue: MatchSoundCue? = null,
+    val logs: List<MatchPlayLog> = emptyList(),
+    val summaryStr: String = "",
+    val expGained: Int = 0,
+    val raisedStats: List<String> = emptyList(),
+    val matchPay: Long = 0L
+)

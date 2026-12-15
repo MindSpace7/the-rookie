@@ -1,0 +1,442 @@
+package com.example.data
+
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+object GameCatalog {
+
+    val LEAGUES: List<LeagueDefinition> = listOf(
+        LeagueDefinition(
+            id = "HS_1",
+            name = "고교 1학년 주말리그",
+            tier = 1,
+            country = "KR",
+            salary = 0L,
+            teams = listOf("덕상고", "휘문고", "신일고", "충암고", "배명고", "장충고", "서울고", "경기고")
+        ),
+        LeagueDefinition(
+            id = "HS_2",
+            name = "고교 2학년 황금사자기",
+            tier = 1,
+            country = "KR",
+            salary = 0L,
+            teams = listOf("덕상고", "북일고", "경남고", "광주일고", "유신고", "마산용마고", "강릉고", "인천고")
+        ),
+        LeagueDefinition(
+            id = "HS_3",
+            name = "고교 3학년 청룡기·드래프트",
+            tier = 1,
+            country = "KR",
+            salary = 0L,
+            teams = listOf("덕상고", "휘문고", "경북고", "부산고", "제물포고", "전주고", "세광고", "대구고")
+        ),
+        LeagueDefinition(
+            id = "KBO_2",
+            name = "KBO 퓨처스리그 (2군)",
+            tier = 2,
+            country = "KR",
+            salary = 30_000_000L,
+            teams = listOf("두산 베어스", "LG 트윈스", "SSG 랜더스", "키움 히어로즈", "KT 위즈", "KIA 타이거즈", "삼성 라이온즈", "롯데 자이언츠", "한화 이글스", "NC 다이노스")
+        ),
+        LeagueDefinition(
+            id = "KBO_1",
+            name = "KBO 리그 (1군)",
+            tier = 3,
+            country = "KR",
+            salary = 85_000_000L,
+            teams = listOf("두산 베어스", "LG 트윈스", "SSG 랜더스", "키움 히어로즈", "KT 위즈", "KIA 타이거즈", "삼성 라이온즈", "롯데 자이언츠", "한화 이글스", "NC 다이노스")
+        ),
+        LeagueDefinition(
+            id = "NPB",
+            name = "일본 프로야구 (NPB)",
+            tier = 4,
+            country = "JP",
+            salary = 450_000_000L,
+            teams = listOf("요미우리 자이언츠", "한신 타이거스", "소프트뱅크 호크스", "오릭스 버팔로즈", "야쿠르트 스왈로즈", "지바 롯데 마린스", "니혼햄 파이터스", "히로시마 카프")
+        ),
+        LeagueDefinition(
+            id = "MLB_AAA",
+            name = "MiLB 트리플A",
+            tier = 4,
+            country = "US",
+            salary = 180_000_000L,
+            teams = listOf("오클라호마시티", "스크랜턴", "더럼 불스", "리노 에이시스", "내슈빌 사운즈", "타코마 레이니어스")
+        ),
+        LeagueDefinition(
+            id = "MLB",
+            name = "메이저리그 (MLB)",
+            tier = 5,
+            country = "US",
+            salary = 2_500_000_000L,
+            teams = listOf("LA 다저스", "뉴욕 양키스", "애틀랜타 브레이브스", "휴스턴 애스트로스", "샌디에이고 파드리스", "샌프란시스코 자이언츠", "텍사스 레인저스", "보스턴 레드삭스")
+        )
+    )
+
+    val BATTER_BATTING_STATS = listOf(
+        StatDefinition("contact", "컨택"),
+        StatDefinition("power", "파워"),
+        StatDefinition("patience", "참을성"),
+        StatDefinition("eye", "선구안"),
+        StatDefinition("launchAngle", "타구각도"),
+        StatDefinition("speed", "주력")
+    )
+
+    val BATTER_PASSIVE_STATS = listOf(
+        StatDefinition("momentum", "기세"),
+        StatDefinition("vsRHP", "우투대응"),
+        StatDefinition("vsLHP", "좌투대응"),
+        StatDefinition("clutch", "클러치"),
+        StatDefinition("mental", "멘탈"),
+        StatDefinition("stamina", "기초체력")
+    )
+
+    val BATTER_FIELDING_STATS = listOf(
+        StatDefinition("reaction", "반응속도"),
+        StatDefinition("range", "수비범위"),
+        StatDefinition("handling", "볼핸들링"),
+        StatDefinition("throwAcc", "송구정확도"),
+        StatDefinition("arm", "어깨"),
+        StatDefinition("teamwork", "팀워크")
+    )
+
+    val PITCHER_PITCHING_STATS = listOf(
+        StatDefinition("velocity", "구속"),
+        StatDefinition("control", "제구력"),
+        StatDefinition("movement", "무브먼트"),
+        StatDefinition("breaking", "브레이킹"),
+        StatDefinition("pitchMix", "구종다양성"),
+        StatDefinition("pitchCtrl", "구종제구"),
+        StatDefinition("kRate", "삼진유도"),
+        StatDefinition("gbRate", "땅볼유도"),
+        StatDefinition("hrSuppress", "피홈런억제"),
+        StatDefinition("hitSuppress", "피안타억제")
+    )
+
+    val PITCHER_PASSIVE_STATS = listOf(
+        StatDefinition("pitchStamina", "투구체력"),
+        StatDefinition("mental", "멘탈"),
+        StatDefinition("vsLHB", "좌타대응"),
+        StatDefinition("vsRHB", "우타대응"),
+        StatDefinition("clutch", "클러치"),
+        StatDefinition("stamina", "기초체력")
+    )
+
+    val ALL_STAT_DEFINITIONS: List<StatDefinition> = (
+        BATTER_BATTING_STATS + BATTER_PASSIVE_STATS + BATTER_FIELDING_STATS +
+            PITCHER_PITCHING_STATS + PITCHER_PASSIVE_STATS
+        ).distinctBy { it.key }
+
+    val FACILITIES_DB: List<FacilityDefinition> = listOf(
+        FacilityDefinition("fac_01", "학교 실내 배팅케이지", 15_000L, 8, "타격/투구 기본", "야간 자율훈련 효율 상승 (경험치 +8%)"),
+        FacilityDefinition("fac_02", "고급 피칭머신 (변화구형)", 35_000L, 12, "선구안/컨택/구종", "150km/h 및 슬라이더 대응 훈련 (경험치 +12%)"),
+        FacilityDefinition("fac_03", "전신 웨이트 트레이닝 랙", 60_000L, 15, "파워/구속/체력", "근력 및 폭발력 강화 (경험치 +15%)"),
+        FacilityDefinition("fac_04", "스포츠 테이핑 & 아이싱실", 90_000L, 18, "기초체력/회복", "피로 누적 감소 및 훈련 집중도 상승 (경험치 +18%)"),
+        FacilityDefinition("fac_05", "스피드 측정 레이더 건", 140_000L, 22, "구속/타구속도", "투구·타격 메커니즘 즉시 피드백 (경험치 +22%)"),
+        FacilityDefinition("fac_06", "고속 카메라 폼 분석실", 220_000L, 26, "제구/타구각도", "초당 1000프레임 릴리스·스윙 궤적 교정 (경험치 +26%)"),
+        FacilityDefinition("fac_07", "전용 인조잔디 내야 필드", 320_000L, 30, "수비/주력", "불규칙 바운드 및 주루 스타트 특화 (경험치 +30%)"),
+        FacilityDefinition("fac_08", "멘탈 케어 & VR 시뮬레이터", 480_000L, 35, "멘탈/클러치", "만루 위기 가상 체험 훈련 (경험치 +35%)"),
+        FacilityDefinition("fac_09", "랩소도(Rapsodo) 트래킹 시스템", 700_000L, 40, "무브먼트/타구각도", "회전수·회전축 정밀 데이터 분석 (경험치 +40%)"),
+        FacilityDefinition("fac_10", "전담 영양사 식단 프로그램", 1_000_000L, 45, "전 능력치", "벌크업과 체지방 관리 최적화 (경험치 +45%)"),
+        FacilityDefinition("fac_11", "산소 캡슐 고압 회복실", 1_500_000L, 52, "투구체력/기초체력", "세포 회복 속도 2배 가속 (경험치 +52%)"),
+        FacilityDefinition("fac_12", "개인 전담 트레이너 고용", 2_200_000L, 60, "전 능력치", "1:1 맞춤형 루틴 관리 (경험치 +60%)"),
+        FacilityDefinition("fac_13", "드라이브라인 플라이오볼 센터", 3_200_000L, 68, "구속/어깨/파워", "가중볼 트레이닝으로 한계 돌파 (경험치 +68%)"),
+        FacilityDefinition("fac_14", "트랙맨(TrackMan) 프로 스튜디오", 4_500_000L, 76, "전 능력치", "메이저리그 구단 표준 3D 레이더 분석 (경험치 +76%)"),
+        FacilityDefinition("fac_15", "생체역학 모션캡처 랩", 6_500_000L, 85, "전 능력치", "관절 각도 및 지면 반력 정밀 교정 (경험치 +85%)"),
+        FacilityDefinition("fac_16", "프라이빗 실내 돔 구장", 9_500_000L, 95, "전 능력치", "날씨와 시간에 구애받지 않는 실전 훈련 (경험치 +95%)"),
+        FacilityDefinition("fac_17", "인공지능 투구·타격 예측 엔진", 14_000_000L, 110, "선구안/구종제구", "상대 투수·타자 패턴 빅데이터 학습 (경험치 +110%)"),
+        FacilityDefinition("fac_18", "미국 애리조나 동계 캠프 빌라", 20_000_000L, 125, "전 능력치", "비시즌 최상위 메이저리거 합동 훈련 (경험치 +125%)"),
+        FacilityDefinition("fac_19", "초정밀 유전자·근섬유 맞춤 랩", 30_000_000L, 145, "전 능력치", "선수 개인 신체 특화 바이오 메디컬 케어 (경험치 +145%)"),
+        FacilityDefinition("fac_20", "월드 클래스 야구 아카데미 본부", 50_000_000L, 175, "전 능력치", "전 세계 최고 시설 통합 소유 (경험치 +175%)")
+    )
+
+    val EQUIPMENT_SLOTS = listOf("배트", "글러브", "고글", "스파이크", "배팅글러브", "투수용품", "특수장비")
+
+    val EQUIPMENT_DB: List<EquipmentDefinition> = listOf(
+        EquipmentDefinition("eq_bat_1", "배트", "batter", "알루미늄 연습 배트", "C", 8_000L, mapOf("contact" to 2, "power" to 1)),
+        EquipmentDefinition("eq_bat_2", "배트", "batter", "북미산 하드 메이플 배트", "B", 45_000L, mapOf("contact" to 4, "power" to 5, "launchAngle" to 3)),
+        EquipmentDefinition("eq_bat_3", "배트", "batter", "커스텀 밸런스 애쉬 배트", "A", 180_000L, mapOf("contact" to 7, "power" to 8, "clutch" to 5)),
+        EquipmentDefinition("eq_bat_4", "배트", "batter", "빅리거 시그니처 어뢰 배트", "S", 850_000L, mapOf("contact" to 11, "power" to 14, "launchAngle" to 8)),
+        EquipmentDefinition("eq_bat_5", "배트", "batter", "전설의 골든 슬러거 배트", "SS", 4_200_000L, mapOf("contact" to 16, "power" to 20, "clutch" to 14)),
+
+        EquipmentDefinition("eq_glv_1", "글러브", "all", "보급형 소가죽 글러브", "C", 10_000L, mapOf("handling" to 2, "control" to 2)),
+        EquipmentDefinition("eq_glv_2", "글러브", "all", "일본산 킵레더 수제 글러브", "B", 55_000L, mapOf("handling" to 5, "range" to 4, "control" to 5, "movement" to 4)),
+        EquipmentDefinition("eq_glv_3", "글러브", "all", "프로 오더 웹 커스텀 글러브", "A", 220_000L, mapOf("handling" to 8, "reaction" to 7, "pitchCtrl" to 8, "breaking" to 7)),
+        EquipmentDefinition("eq_glv_4", "글러브", "all", "골드글러브 에디션 플래티넘", "S", 950_000L, mapOf("handling" to 13, "range" to 12, "control" to 13, "movement" to 11)),
+        EquipmentDefinition("eq_glv_5", "글러브", "all", "마스터피스 장인 오더 글러브", "SS", 4_800_000L, mapOf("handling" to 18, "reaction" to 16, "control" to 18, "kRate" to 15)),
+
+        EquipmentDefinition("eq_gog_1", "고글", "all", "기본 자외선 차단 스포츠 고글", "C", 7_000L, mapOf("eye" to 2, "reaction" to 2, "vsLHB" to 2)),
+        EquipmentDefinition("eq_gog_2", "고글", "all", "편광 프리즘 렌즈 고글", "B", 40_000L, mapOf("eye" to 5, "patience" to 4, "pitchCtrl" to 4)),
+        EquipmentDefinition("eq_gog_3", "고글", "all", "야간 조명 반사 억제 고글", "A", 160_000L, mapOf("eye" to 8, "vsRHP" to 7, "vsLHP" to 7, "hrSuppress" to 7)),
+        EquipmentDefinition("eq_gog_4", "고글", "all", "초고대비 트래킹 프로 고글", "S", 780_000L, mapOf("eye" to 13, "contact" to 10, "control" to 12)),
+
+        EquipmentDefinition("eq_spk_1", "스파이크", "all", "인조잔디용 포인트화", "C", 9_000L, mapOf("speed" to 2, "stamina" to 2, "pitchStamina" to 2)),
+        EquipmentDefinition("eq_spk_2", "스파이크", "all", "경량 카본 징 스파이크", "B", 48_000L, mapOf("speed" to 5, "range" to 4, "velocity" to 4)),
+        EquipmentDefinition("eq_spk_3", "스파이크", "all", "지면반력 극대화 프로 스파이크", "A", 200_000L, mapOf("speed" to 9, "power" to 6, "velocity" to 8, "pitchStamina" to 7)),
+        EquipmentDefinition("eq_spk_4", "스파이크", "all", "에어쿠션 제로그래비티 스파이크", "S", 900_000L, mapOf("speed" to 14, "reaction" to 11, "velocity" to 13, "stamina" to 12)),
+
+        EquipmentDefinition("eq_bgl_1", "배팅글러브", "batter", "양피 그립 배팅장갑", "B", 32_000L, mapOf("contact" to 4, "patience" to 4)),
+        EquipmentDefinition("eq_bgl_2", "배팅글러브", "batter", "충격흡수 젤 프로 배팅장갑", "S", 650_000L, mapOf("power" to 11, "contact" to 10, "momentum" to 9)),
+
+        EquipmentDefinition("eq_ros_1", "투수용품", "pitcher", "고점도 천연 송진 로진백", "B", 35_000L, mapOf("movement" to 5, "breaking" to 4)),
+        EquipmentDefinition("eq_ros_2", "투수용품", "pitcher", "프로 투수 전용 암슬리브 & 로진", "S", 720_000L, mapOf("velocity" to 10, "pitchStamina" to 12, "movement" to 11)),
+
+        EquipmentDefinition("eq_spc_1", "특수장비", "all", "자석 혈액순환 파워 목걸이", "A", 250_000L, mapOf("stamina" to 8, "mental" to 8, "clutch" to 7)),
+        EquipmentDefinition("eq_spc_2", "특수장비", "all", "생체리듬 스마트 암밴드", "S", 1_100_000L, mapOf("mental" to 13, "clutch" to 12, "momentum" to 12)),
+        EquipmentDefinition("eq_spc_3", "특수장비", "all", "명예의 전당 유산 링", "SS", 6_000_000L, mapOf("clutch" to 18, "mental" to 18, "power" to 14, "velocity" to 14))
+    )
+
+    private data class SkillCore(
+        val name: String,
+        val type: String,
+        val icon: String,
+        val stat: String,
+        val desc: String
+    )
+
+    // 절차적 500종 스킬카드 (25 prefixes x 20 cores, 카테고리 아이콘 포함)
+    val SKILL_CARDS_DB: List<SkillCardTemplate> by lazy {
+        val prefixes = listOf(
+            "불굴의", "냉철한", "폭발적인", "타고난", "집요한", "전광석화", "강철의", "황금빛", "승부사", "침착한",
+            "야수같은", "정밀한", "무결점", "광속의", "철벽의", "지배자", "신성의", "노련한", "투혼의", "완벽한",
+            "고수익", "알바왕", "스폰서", "인기스타", "대박"
+        )
+        val cores = listOf(
+            SkillCore("직구 승부", "action", "fireball", "velocity", "직구 구속 및 구위 보너스"),
+            SkillCore("칼날 제구", "action", "target", "control", "보더라인 투구 제구력 상승"),
+            SkillCore("배럴 타구", "action", "bat_hit", "power", "정타 시 장타·홈런 확률 증가"),
+            SkillCore("선구안 마스터", "action", "eye", "eye", "유인구 판별 및 출루율 증가"),
+            SkillCore("클러치 히터", "action", "clutch", "clutch", "득점권 찬스 타격 능력 증폭"),
+            SkillCore("위기 탈출", "action", "shield", "mental", "득점권 위기 투구 집중력 상승"),
+            SkillCore("도루 스페셜", "action", "bolt", "speed", "도루 성공률 및 주루 센스 증가"),
+            SkillCore("그물망 수비", "action", "glove", "range", "타구 판단 속도 및 수비 범위 확장"),
+            SkillCore("마구 연마", "action", "curve", "breaking", "결정구 변화 각도 및 헛스윙 증가"),
+            SkillCore("이닝 이터", "action", "heart", "pitchStamina", "투구수 증가 시 체력 저하 완화"),
+            SkillCore("알바 수익 극대화", "income", "coin", "incomePct", "아르바이트 및 부수입 획득량 증가"),
+            SkillCore("명성 스폰서십", "income", "crown", "fameIncomePct", "명성 등급 비례 경기 수당 증가"),
+            SkillCore("연봉 협상가", "income", "contract", "salaryPct", "구단 연봉 및 승리 수당 보너스"),
+            SkillCore("훈련 효율 극대화", "train", "up", "expPct", "모든 훈련 획득 경험치 보너스"),
+            SkillCore("강철 회복력", "train", "heart", "hpSave", "훈련 및 경기 소모 HP 감소"),
+            SkillCore("기세 몰이", "action", "flame", "momentum", "연속 안타/삼진 시 컨디션 상승"),
+            SkillCore("좌완 킬러", "action", "target", "vsLHP", "좌완 상대 핵심 능력 보너스"),
+            SkillCore("우완 킬러", "action", "target", "vsRHP", "우완 상대 핵심 능력 보너스"),
+            SkillCore("땅볼 유도자", "action", "glove", "gbRate", "병살타 및 내야 땅볼 유도율 상승"),
+            SkillCore("배트 컨트롤", "action", "bat_hit", "contact", "2스트라이크 컨택 및 파울 커트")
+        )
+        val grades = listOf("C" to 1.0, "B" to 2.0, "A" to 3.5, "S" to 6.0, "SS" to 10.0)
+        val list = ArrayList<SkillCardTemplate>(500)
+        var idCounter = 1
+        for (p in prefixes.indices) {
+            for (c in cores.indices) {
+                val (g, mult) = grades[(p + c) % grades.size]
+                val core = cores[c]
+                val value = max(2, ((2 + ((p * 3 + c) % 4)) * mult).roundToInt())
+                val cond = if (core.type == "income") {
+                    "수익 +$value% 향상"
+                } else {
+                    "${core.desc} (+$value)"
+                }
+                list.add(
+                    SkillCardTemplate(
+                        id = "sk_${idCounter.toString().padStart(3, '0')}",
+                        name = "${prefixes[p]} ${core.name}",
+                        grade = g,
+                        type = core.type,
+                        stat = core.stat,
+                        value = value,
+                        condition = cond,
+                        icon = core.icon
+                    )
+                )
+                idCounter++
+            }
+        }
+        list
+    }
+
+    val INITIAL_BONDS: List<BondPerson> = listOf(
+        BondPerson("b_coach", "김성근수 감독", "감독", 15, 100, "출전 기회 & 훈련 경험치 +5%"),
+        BondPerson("b_friend1", "강태양 (포수)", "학교 친구", 25, 100, "배터리 호흡 & 멘탈 경험치 +8%"),
+        BondPerson("b_friend2", "박지훈 (유격수)", "학교 친구", 20, 100, "수비·주력 합동 훈련 경험치 +8%"),
+        BondPerson("b_manager", "한서연 (매니저)", "학교 친구", 18, 100, "훈련 후 체력 회복량 +8 보너스"),
+        BondPerson("b_scout", "최진우 스카우터", "외부 인물", 5, 100, "드래프트 지명 순위·계약금 유리"),
+        BondPerson("b_trainer", "이도현 재활코치", "외부 인물", 10, 100, "부상 방지 & 기초체력 경험치 +10%"),
+        BondPerson("b_agent", "제이슨 킴 (에이전트)", "외부 인물", 0, 100, "FA·해외 이적 계약금 협상력 +15%"),
+        BondPerson("b_legend", "박찬호프 (전설 선배)", "외부 인물", 5, 100, "S/SS급 스킬 발동 & 멘탈 +12%")
+    )
+
+    val TROPHIES_DB: List<TrophyItem> = listOf(
+        TrophyItem("tr_hs_win", "전국고교야구대회 우승", "고교 리그 시즌 1위 달성", 500, false),
+        TrophyItem("tr_draft_1", "신인 드래프트 1라운드 지명", "고교 졸업 후 1라운드로 프로 입단", 800, false),
+        TrophyItem("tr_kbo_rookie", "KBO 신인왕", "KBO 1군 데뷔 시즌 신인왕 수상", 1200, false),
+        TrophyItem("tr_kbo_mvp", "KBO 정규시즌 MVP", "KBO 리그 최고 선수 등극", 2000, false),
+        TrophyItem("tr_gold_glove", "골든글러브 수상 (3회)", "포지션별 최고 수비·타격상 3회 달성", 2500, false),
+        TrophyItem("tr_npb_champ", "일본 시리즈(NPB) 제패", "NPB 리그 진출 후 우승 달성", 3000, false),
+        TrophyItem("tr_mlb_allstar", "MLB 올스타 선정", "메이저리그 올스타전 출전", 4000, false),
+        TrophyItem("tr_mlb_mvp", "MLB MVP / 사이영상", "세계 최고 무대 메이저리그 MVP 또는 사이영상 수상", 6000, false),
+        TrophyItem("tr_ws_ring", "월드시리즈 챔피언 반지", "MLB 월드시리즈 우승 달성", 8000, false),
+        TrophyItem("tr_hof", "세계 야구 명예의 전당", "통산 누적 기록 레전드 기준 돌파", 15000, false)
+    )
+
+    private data class QuestTemplate(val key: String, val label: String, val unit: String, val step: Int)
+
+    // 1,000개 퀘스트 절차적 생성기
+    val QUESTS_DB: List<QuestDefinition> by lazy {
+        val templates = listOf(
+            QuestTemplate("hits", "통산 안타", "안타", 5),
+            QuestTemplate("hr", "통산 홈런", "홈런", 2),
+            QuestTemplate("sb", "통산 도루", "도루", 3),
+            QuestTemplate("rbi", "통산 타점", "타점", 5),
+            QuestTemplate("so", "통산 탈삼진", "삼진", 5),
+            QuestTemplate("wins", "통산 선발/구원 승", "승", 1),
+            QuestTemplate("games", "통산 경기 출장", "경기", 3),
+            QuestTemplate("trains", "누적 훈련 완료", "회", 5),
+            QuestTemplate("moneyEarned", "누적 수익 달성", "원", 50_000)
+        )
+        val list = ArrayList<QuestDefinition>(1000)
+        var qId = 1
+        while (list.size < 1000) {
+            for (t in templates) {
+                if (list.size >= 1000) break
+                val tier = (list.size / templates.size) + 1
+                val target = t.step * tier
+                val expReward = 80 + tier * 25
+                val giveCard = (tier % 5 == 0)
+                list.add(
+                    QuestDefinition(
+                        id = qId++,
+                        title = "${t.label} ${formatNumber(target)}${t.unit} 달성",
+                        statKey = t.key,
+                        target = target,
+                        exp = expReward,
+                        cardReward = giveCard
+                    )
+                )
+            }
+        }
+        list
+    }
+
+    val BATTER_POSITIONS = listOf(
+        "1B" to "1루수 (1B)",
+        "2B" to "2루수 (2B)",
+        "3B" to "3루수 (3B)",
+        "SS" to "유격수 (SS)",
+        "C" to "포수 (C)",
+        "LF" to "좌익수 (LF)",
+        "CF" to "중견수 (CF)",
+        "RF" to "우익수 (RF)",
+        "DH" to "지명타자 (DH)"
+    )
+
+    val PITCHER_POSITIONS = listOf(
+        "우완 오버" to "우완 오버핸드 (SP)",
+        "좌완 오버" to "좌완 오버핸드 (SP)",
+        "우완 쓰리쿼터" to "우완 쓰리쿼터 (SP/RP)",
+        "사이드암" to "우완 사이드암 (RP)",
+        "언더핸드" to "언더핸드 잠수함 (RP)"
+    )
+
+    val SCHOOLS = listOf(
+        "덕상고" to "덕상고 (서울)",
+        "휘문고" to "휘문고 (서울)",
+        "북일고" to "북일고 (충청)",
+        "경남고" to "경남고 (부산)",
+        "광주일고" to "광주일고 (전라)",
+        "대구상원고" to "대구상원고 (경북)"
+    )
+
+    val TRAIT_ORIGINS = listOf(
+        "balanced" to "야구부 막내 (밸런스형)",
+        "power" to "거포 기대주 (파워/구속 특화)",
+        "tech" to "천재 테크니션 (컨택/제구 특화)",
+        "workhorse" to "강철 체력 (체력/멘탈 특화)"
+    )
+
+    val CONTRACT_CLAUSE_OPTIONS = listOf(
+        "전 구단 트레이드 거부권",
+        "옵트아웃 (FA 조기선언)",
+        "옵션 / 인센티브 (+20%)",
+        "7시즌 후 MLB 포스팅 허용"
+    )
+
+    val DEFAULT_NEWS_ARCHIVE = listOf(
+        NewsArticle(
+            category = "리그 개막",
+            title = "전국 고교야구 주말리그 개막 임박!",
+            body = "전국 고교 야구 주말리그가 일제히 개막합니다. 스카우트 팀장들이 현장을 찾아 1~3학년 유망주들의 투구폼과 타격 메커니즘을 집중 분석하고 있으며, 활약도에 따라 KBO 신인 드래프트 및 해외 진출 기회가 열립니다.",
+            dateStr = "3/8"
+        ),
+        NewsArticle(
+            category = "국제 이적",
+            title = "KBO·NPB 출신 슈퍼스타들의 MLB 포스팅 열풍 지속",
+            body = "국내외 프로 리그에서 뛰어난 성적과 OVR을 쌓은 선수들이 FA 시장과 포스팅 시스템을 통해 다년 대형 계약을 체결하고 있습니다.",
+            dateStr = "시즌 리포트"
+        )
+    )
+
+    val KOREAN_TOURNAMENTS: List<TournamentStageInfo> = listOf(
+        TournamentStageInfo("HIGH", "고교야구 주말리그", "1~4경기", "권역별 예선 및 황금사자기·청룡기 출전권 확보"),
+        TournamentStageInfo("HIGH", "청룡기·황금사자기 전국대회", "5~10경기", "전국 고교 토너먼트 (KBO 스카우트 집중 관찰)"),
+        TournamentStageInfo("HIGH", "WBSC U-18 야구월드컵", "6경기~", "고교 최정상급 성적 시 청소년 국가대표 발탁!"),
+        TournamentStageInfo("PRO", "아시아 프로야구 챔피언십 (APBC)", "만 24세 이하", "KBO·NPB·CPBL 유망주 국가대항전"),
+        TournamentStageInfo("PRO", "아시안게임 야구 대표팀", "프로 정규 8경기", "대한민국 야구 국가대표 소집 및 메달 도전"),
+        TournamentStageInfo("PRO", "WBSC 프리미어12 & WBC", "프로 정규 16경기", "세계 최고 권위 야구 국제대회 및 명성 대폭 상승"),
+        TournamentStageInfo("PRO", "KBO 포스트시즌 & 한국시리즈", "프로 정규 종료 후", "와일드카드·준플레이오프·플레이오프·한국시리즈 단기전!")
+    )
+
+    private val TEAM_BRAND_MAP = mapOf(
+        "덕상고" to TeamBrand("🦅", 0xFF1E3A8AL, 0xFFEAB308L, "DS"),
+        "휘문고" to TeamBrand("🐯", 0xFFB91C1CL, 0xFFFCA5A5L, "HM"),
+        "북일고" to TeamBrand("🦊", 0xFFEA580CL, 0xFFFDBA74L, "BI"),
+        "경남고" to TeamBrand("🐉", 0xFF047857L, 0xFFA7F3D0L, "GN"),
+        "광주일고" to TeamBrand("🦁", 0xFFD97706L, 0xFFFDE68AL, "GJ"),
+        "대구상원고" to TeamBrand("🦅", 0xFF2563EBL, 0xFF93C5FDL, "SG"),
+        "충암고" to TeamBrand("🐺", 0xFF475569L, 0xFFCBD5E1L, "CA"),
+        "서울고" to TeamBrand("⚜️", 0xFF1E3A8AL, 0xFFF8FAFCL, "SO"),
+        "신일고" to TeamBrand("🔴", 0xFFDC2626L, 0xFFF8FAFCL, "SI"),
+        "군산상인고" to TeamBrand("🌊", 0xFF991B1BL, 0xFFF8FAFCL, "GS"),
+        "연세대" to TeamBrand("🦅", 0xFF1D4ED8L, 0xFFFFFFFFL, "YU"),
+        "두산 베어스" to TeamBrand("🐻", 0xFF131230L, 0xFFED1C24L, "OB"),
+        "LG 트윈스" to TeamBrand("👯", 0xFFC30452L, 0xFF111827L, "LG"),
+        "SSG 랜더스" to TeamBrand("🛸", 0xFFCE0E2DL, 0xFFFFB81CL, "SSG"),
+        "키움 히어로즈" to TeamBrand("🦸", 0xFF820024L, 0xFFB07F4AL, "KW"),
+        "KT 위즈" to TeamBrand("🧙", 0xFF1E293BL, 0xFFEB1C24L, "KT"),
+        "KIA 타이거즈" to TeamBrand("🐯", 0xFFEA0029L, 0xFF06141FL, "KIA"),
+        "삼성 라이온즈" to TeamBrand("🦁", 0xFF074CA1L, 0xFFC0C0C0L, "SS"),
+        "롯데 자이언츠" to TeamBrand("🕊️", 0xFF041E42L, 0xFFD00F31L, "LT"),
+        "한화 이글스" to TeamBrand("🦅", 0xFFFF6600L, 0xFF07111FL, "HH"),
+        "NC 다이노스" to TeamBrand("🦖", 0xFF315288L, 0xFFC69214L, "NC"),
+        "요미우리 자이언츠" to TeamBrand("🧡", 0xFFEA580CL, 0xFF111827L, "YG"),
+        "한신 타이거스" to TeamBrand("🐯", 0xFFEAB308L, 0xFF111827L, "HT"),
+        "소프트뱅크 호크스" to TeamBrand("🦅", 0xFFCA8A04L, 0xFF1E293BL, "SH"),
+        "오릭스 버팔로즈" to TeamBrand("🐃", 0xFF1E3A8AL, 0xFFD4AF37L, "OB"),
+        "야쿠르트 스왈로즈" to TeamBrand("🐧", 0xFF15803DL, 0xFF1E3A8AL, "YS"),
+        "지바 롯데 마린스" to TeamBrand("⚓", 0xFF334155L, 0xFFF8FAFCL, "CLM"),
+        "니혼햄 파이터스" to TeamBrand("🦊", 0xFF0284C7L, 0xFFE2E8F0L, "NH"),
+        "히로시마 카프" to TeamBrand("🎏", 0xFFDC2626L, 0xFFF8FAFCL, "HC"),
+        "LA 다저스" to TeamBrand("💙", 0xFF005A9CL, 0xFFEF3E42L, "LA"),
+        "뉴욕 양키스" to TeamBrand("🎩", 0xFF0C2340L, 0xFFC4CED4L, "NYY"),
+        "애틀랜타 브레이브스" to TeamBrand("🪓", 0xFFCE1141L, 0xFF13274FL, "ATL"),
+        "휴스턴 애스트로스" to TeamBrand("⭐", 0xFFEB6E1FL, 0xFF002D62L, "HOU"),
+        "샌디에이고 파드리스" to TeamBrand("🤎", 0xFF2F241DL, 0xFFFFC425L, "SD"),
+        "샌프란시스코 자이언츠" to TeamBrand("🌉", 0xFFFD5A1EL, 0xFF27251FL, "SF"),
+        "샌프란시스코" to TeamBrand("🌉", 0xFFFD5A1EL, 0xFF27251FL, "SF"),
+        "텍사스 레인저스" to TeamBrand("🤠", 0xFF003278L, 0xFFC0111FL, "TEX"),
+        "보스턴 레드삭스" to TeamBrand("🧦", 0xFFBD3039L, 0xFF0C2340L, "BOS"),
+        "대한민국 대표팀" to TeamBrand("🇰🇷", 0xFF003478L, 0xFFC60C30L, "KOR"),
+        "일본 대표팀" to TeamBrand("🇯🇵", 0xFF1E293BL, 0xFFDC2626L, "JPN"),
+        "미국 대표팀" to TeamBrand("🇺🇸", 0xFF1D4ED8L, 0xFFDC2626L, "USA"),
+        "대만 대표팀" to TeamBrand("🇹🇼", 0xFF002868L, 0xFFEF4444L, "TPE")
+    )
+
+    fun getTeamBrand(teamName: String): TeamBrand =
+        TEAM_BRAND_MAP[teamName] ?: TeamBrand("⚾", 0xFF2563EBL, 0xFF94A3B8L, teamName.take(2).uppercase())
+
+    fun getStatKoreanName(key: String): String =
+        ALL_STAT_DEFINITIONS.find { it.key == key }?.name ?: key
+
+    fun formatNumber(value: Number): String =
+        NumberFormat.getNumberInstance(Locale.KOREA).format(value)
+}

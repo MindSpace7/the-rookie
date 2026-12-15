@@ -1,0 +1,216 @@
+package com.example.data
+
+import android.content.Context
+import com.example.engine.BaseballEngine
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.Types
+import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+
+class SaveRepository(private val context: Context) {
+
+    private val moshi: Moshi = Moshi.Builder()
+        .addLast(KotlinJsonAdapterFactory())
+        .build()
+
+    private val adapter = moshi.adapter(GameState::class.java).indent("  ")
+    private val slotListType = Types.newParameterizedType(List::class.java, CharacterSlot::class.java)
+    private val slotListAdapter = moshi.adapter<List<CharacterSlot>>(slotListType).indent("  ")
+
+    private val saveFileV2: File
+        get() = File(context.filesDir, "the_rookie_v2_save.json")
+
+    private val saveFileV1: File
+        get() = File(context.filesDir, "the_rookie_v1_save.json")
+
+    private val slotsIndexFile: File
+        get() = File(context.filesDir, "the_rookie_character_slots.json")
+
+    private fun slotFile(slotId: String): File {
+        val safeId = slotId.replace(Regex("[^A-Za-z0-9_\\-]"), "_")
+        return File(context.filesDir, "the_rookie_slot_$safeId.json")
+    }
+
+    suspend fun loadGame(): GameState? = withContext(Dispatchers.IO) {
+        try {
+            val target = when {
+                saveFileV2.exists() -> saveFileV2
+                saveFileV1.exists() -> saveFileV1
+                else -> return@withContext null
+            }
+            val raw = target.readText(Charsets.UTF_8)
+            val parsed = adapter.fromJson(raw)
+            if (parsed != null && parsed.stats.isNotEmpty()) {
+                migrateToV2(parsed)
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    suspend fun saveGame(state: GameState) = withContext(Dispatchers.IO) {
+        try {
+            val json = adapter.toJson(state)
+            writeAtomically(saveFileV2, json)
+        } catch (_: Exception) {
+        }
+    }
+
+    suspend fun loadCharacterSlots(activeFallback: GameState? = null): List<CharacterSlot> =
+        withContext(Dispatchers.IO) {
+            try {
+                if (slotsIndexFile.exists()) {
+                    val raw = slotsIndexFile.readText(Charsets.UTF_8)
+                    val parsed = slotListAdapter.fromJson(raw)
+                    if (!parsed.isNullOrEmpty()) {
+                        return@withContext parsed
+                    }
+                }
+            } catch (_: Exception) {
+            }
+            if (activeFallback != null) {
+                val initialSlot = buildSlotSummary(activeFallback)
+                writeSlotInternal(activeFallback)
+                saveSlotsIndexInternal(listOf(initialSlot))
+                listOf(initialSlot)
+            } else {
+                emptyList()
+            }
+        }
+
+    suspend fun saveSlotState(state: GameState): List<CharacterSlot> = withContext(Dispatchers.IO) {
+        val normalized = if (state.activeSlotId.isBlank()) {
+            state.copy(activeSlotId = "slot_default")
+        } else {
+            state
+        }
+        writeSlotInternal(normalized)
+        val summary = buildSlotSummary(normalized)
+        val current = try {
+            if (slotsIndexFile.exists()) {
+                slotListAdapter.fromJson(slotsIndexFile.readText(Charsets.UTF_8)).orEmpty()
+            } else emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val updated = (listOf(summary) + current.filterNot { it.slotId == summary.slotId })
+            .sortedByDescending { it.updatedAt }
+            .take(12)
+        saveSlotsIndexInternal(updated)
+        updated
+    }
+
+    suspend fun loadSlotState(slotId: String): GameState? = withContext(Dispatchers.IO) {
+        try {
+            val f = slotFile(slotId)
+            if (!f.exists()) return@withContext null
+            val parsed = adapter.fromJson(f.readText(Charsets.UTF_8))
+            if (parsed != null && parsed.stats.isNotEmpty()) {
+                migrateToV2(parsed).copy(activeSlotId = slotId)
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeSlotInternal(state: GameState) {
+        try {
+            val f = slotFile(state.activeSlotId.ifBlank { "slot_default" })
+            writeAtomically(f, adapter.toJson(state))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun saveSlotsIndexInternal(slots: List<CharacterSlot>) {
+        try {
+            writeAtomically(slotsIndexFile, slotListAdapter.toJson(slots))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun writeAtomically(target: File, content: String) {
+        val tmp = File(context.filesDir, "${target.name}.tmp")
+        tmp.writeText(content, Charsets.UTF_8)
+        if (!tmp.renameTo(target)) {
+            target.writeText(content, Charsets.UTF_8)
+            tmp.delete()
+        }
+    }
+
+    private fun buildSlotSummary(state: GameState): CharacterSlot {
+        val leagueName = GameCatalog.LEAGUES.getOrElse(state.player.leagueIdx) { GameCatalog.LEAGUES[0] }.name
+        return CharacterSlot(
+            slotId = state.activeSlotId.ifBlank { "slot_default" },
+            name = state.player.name,
+            role = state.player.role,
+            pos = state.player.pos,
+            team = state.player.team,
+            ovr = BaseballEngine.calculateOVR(state),
+            leagueName = leagueName,
+            updatedAt = System.currentTimeMillis()
+        )
+    }
+
+    suspend fun exportToStream(state: GameState, outputStream: OutputStream): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                outputStream.use { os ->
+                    os.write(adapter.toJson(state).toByteArray(Charsets.UTF_8))
+                }
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+    suspend fun importFromStream(inputStream: InputStream): GameState? =
+        withContext(Dispatchers.IO) {
+            try {
+                val raw = inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+                val parsed = adapter.fromJson(raw)
+                if (parsed != null && parsed.stats.isNotEmpty()) {
+                    val migrated = migrateToV2(parsed)
+                    saveGame(migrated)
+                    saveSlotState(migrated)
+                    migrated
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    companion object {
+        fun migrateToV2(state: GameState): GameState {
+            val skillById = GameCatalog.SKILL_CARDS_DB.associateBy { it.id }
+            val upgradedSkills = state.skills.map { sk ->
+                val refIcon = skillById[sk.id]?.icon ?: sk.icon
+                if (sk.icon != refIcon) sk.copy(icon = refIcon) else sk
+            }
+            val standings = state.teamStandings.ifEmpty {
+                BaseballEngine.buildInitialStandings(state.player.leagueIdx, state.player.team)
+            }
+            val trainings = state.currentTrainings.ifEmpty {
+                BaseballEngine.generate4Trainings(state)
+            }
+            val archive = state.newsArchive.ifEmpty {
+                GameCatalog.DEFAULT_NEWS_ARCHIVE
+            }
+            return state.copy(
+                version = "2.0",
+                skills = upgradedSkills,
+                teamStandings = standings,
+                currentTrainings = trainings,
+                newsArchive = archive,
+                activeSlotId = state.activeSlotId.ifBlank { "slot_default" }
+            )
+        }
+    }
+}

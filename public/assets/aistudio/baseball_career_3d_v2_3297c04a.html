@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D 야구 선수 육성 시뮬레이터 (Baseball Career 3D Pro)</title>
+<style>
+  :root {
+    --bg-dark: #0b0f19;
+    --panel-bg: rgba(18, 25, 43, 0.92);
+    --card-bg: rgba(28, 38, 64, 0.85);
+    --accent: #3b82f6;
+    --accent-glow: rgba(59, 130, 246, 0.5);
+    --gold: #f59e0b;
+    --green: #10b981;
+    --red: #ef4444;
+    --text-main: #f1f5f9;
+    --text-sub: #94a3b8;
+    --border: rgba(255, 255, 255, 0.12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
+  body { background: var(--bg-dark); color: var(--text-main); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* 상단 헤더 & 뉴스 티커 */
+  header {
+    height: 52px; background: #0f172a; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; padding: 0 16px; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -0.5px; }
+  .league-badge {
+    padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    background: linear-gradient(135deg, #2563eb, #1d4ed8); box-shadow: 0 2px 8px var(--accent-glow);
+  }
+  .news-ticker {
+    flex: 1; max-width: 520px; margin: 0 16px; background: rgba(0,0,0,0.4); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 14px; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 8px;
+    transition: all 0.2s; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .news-ticker:hover { border-color: var(--gold); background: rgba(245, 158, 11, 0.1); }
+  .news-tag { background: var(--red); color: #fff; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 4px; }
+  .header-stats { display: flex; gap: 14px; font-size: 12px; font-weight: 600; align-items: center; }
+  .stat-pill { background: var(--card-bg); padding: 4px 10px; border-radius: 8px; border: 1px solid var(--border); }
+
+  /* 메인 레이아웃 */
+  .main-container { flex: 1; display: grid; grid-template-columns: 270px 1fr 310px; gap: 10px; padding: 10px; overflow: hidden; }
+
+  /* 좌측: 선수 프로필 & 3D 구단 엠블럼 */
+  .panel { background: var(--panel-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; overflow-y: auto; }
+  .panel-title { font-size: 13px; font-weight: 700; color: var(--text-sub); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+
+  /* 3D 구단 엠블럼 카드 */
+  .team-3d-card {
+    perspective: 800px; margin-bottom: 12px; cursor: pointer;
+  }
+  .team-3d-inner {
+    background: linear-gradient(145deg, #1e293b, #0f172a); border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 12px;
+    transform-style: preserve-3d; transition: transform 0.3s ease, box-shadow 0.3s ease;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.5), inset 0 1px 1px rgba(255,255,255,0.2);
+  }
+  .team-3d-card:hover .team-3d-inner {
+    transform: rotateY(8deg) rotateX(4deg) translateY(-2px);
+    box-shadow: 0 12px 24px rgba(59, 130, 246, 0.3);
+  }
+  .emblem-3d {
+    width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    font-size: 28px; position: relative; transform: translateZ(20px);
+    box-shadow: 0 6px 12px rgba(0,0,0,0.6), inset 0 2px 4px rgba(255,255,255,0.4);
+  }
+  .team-meta h3 { font-size: 15px; font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+  .team-meta p { font-size: 11px; color: var(--text-sub); margin-top: 2px; }
+
+  /* 능력치 바 */
+  .stat-row { margin-bottom: 8px; }
+  .stat-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 3px; font-weight: 600; }
+  .bar-bg { height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+
+  /* 중앙: 3D 경기 뷰포트 + 하단 좌우 분할 매치 패널 */
+  .center-col { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .stadium-viewport {
+    flex: 1.15; background: radial-gradient(circle at 50% 30%, #1e3a5f 0%, #091526 70%, #050a14 100%);
+    border: 1px solid var(--border); border-radius: 12px; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  canvas#game3dCanvas { width: 100%; height: 100%; display: block; }
+  .hud-overlay {
+    position: absolute; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; pointer-events: none;
+  }
+  .scoreboard {
+    background: rgba(10, 15, 28, 0.85); backdrop-filter: blur(6px); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 12px; display: flex; gap: 14px; align-items: center; font-size: 12px; font-weight: 700;
+  }
+  .bso-lights { display: flex; gap: 8px; font-size: 11px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #334155; margin-left: 2px; }
+  .dot.b.on { background: #10b981; box-shadow: 0 0 6px #10b981; }
+  .dot.s.on { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+  .dot.o.on { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+
+  .play-controls {
+    position: absolute; bottom: 10px; right: 10px; display: flex; gap: 6px;
+  }
+  .btn {
+    background: var(--accent); color: #fff; border: none; padding: 6px 12px; border-radius: 7px;
+    font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.2s; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .btn:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); }
+  .btn-green { background: linear-gradient(135deg, #10b981, #059669); }
+  .btn-dark { background: #1e293b; border: 1px solid var(--border); }
+
+  /* 하단 좌우 반 분할: 출전 선수 타석/타율 vs 투수 투구 정보 */
+  .match-split-panel {
+    flex: 0.85; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 175px;
+  }
+  .split-card {
+    background: var(--panel-bg); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .split-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 5px; margin-bottom: 6px; }
+  .role-badge { font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 4px; }
+  .batter-badge { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
+  .pitcher-badge { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+  .player-match-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
+  .mini-stat { background: rgba(0,0,0,0.3); padding: 5px; border-radius: 6px; }
+  .mini-stat span { display: block; font-size: 10px; color: var(--text-sub); }
+  .mini-stat strong { font-size: 13px; color: #fff; }
+  .match-log-strip { font-size: 11px; color: #cbd5e1; background: rgba(0,0,0,0.35); padding: 5px 8px; border-radius: 6px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 우측: 컴팩트 시안성 강화 3D UI 탭 (교우관계 / 훈련 / 아이템 / 스킬 / 목표) */
+  .tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; }
+  .tab-btn {
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text-sub);
+    padding: 5px 2px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; text-align: center;
+  }
+  .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* 컴팩트 3D 카드 그리드 (작고 시안성 높은 UI) */
+  .compact-grid { display: grid; grid-template-columns: 1fr; gap: 6px; overflow-y: auto; padding-right: 2px; }
+  .card-3d-compact {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 7px 9px;
+    display: flex; align-items: center; gap: 9px; transition: transform 0.2s, border-color 0.2s;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.15);
+    cursor: pointer;
+  }
+  .card-3d-compact:hover { transform: translateY(-2px) scale(1.01); border-color: var(--accent); }
+  .avatar-3d-mini {
+    width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; position: relative;
+    background: radial-gradient(circle at 30% 30%, #475569, #1e293b);
+    box-shadow: 0 3px 6px rgba(0,0,0,0.5), inset 0 2px 3px rgba(255,255,255,0.35);
+  }
+  .card-info { flex: 1; min-width: 0; }
+  .card-info-top { display: flex; justify-content: space-between; align-items: center; }
+  .card-name { font-size: 12px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-tag { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(59,130,246,0.2); color: #93c5fd; font-weight: 700; }
+  .card-desc { font-size: 10.5px; color: var(--text-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* 목표/트로피/퀘스트 축소 뷰포트 박스 */
+  .compact-quest-box {
+    max-height: 290px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+  }
+  .quest-mini-item {
+    background: rgba(15, 23, 42, 0.8); border-left: 3px solid var(--gold); border-radius: 5px;
+    padding: 5px 8px; font-size: 11px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .quest-mini-item.done { border-left-color: var(--green); opacity: 0.75; }
+
+  /* 모달 (뉴스 상세, FA/이적 다중 구단 협상, 드래프트/포스팅) */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    background: #111827; border: 1px solid rgba(255,255,255,0.18); border-radius: 14px;
+    width: 92%; max-width: 640px; max-height: 85vh; overflow-y: auto; padding: 18px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+  }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+  .close-btn { background: none; border: none; color: var(--text-sub); font-size: 20px; cursor: pointer; }
+  .offer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .offer-card {
+    background: #1e293b; border: 1px solid var(--border); border-radius: 10px; padding: 10px; cursor: pointer; transition: 0.2s;
+  }
+  .offer-card.selected { border-color: var(--gold); background: rgba(245, 158, 11, 0.12); }
+  .contract-controls { background: rgba(0,0,0,0.35); padding: 12px; border-radius: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; }
+  .contract-controls label { display: flex; flex-direction: column; gap: 4px; }
+  .contract-controls select, .contract-controls input {
+    background: #0f172a; border: 1px solid var(--border); color: #fff; padding: 5px; border-radius: 5px; font-size: 12px;
+  }
+  .checkbox-row { grid-column: span 2; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+  .checkbox-row label { flex-direction: row; align-items: center; gap: 5px; cursor: pointer; }
+
+  @media (max-width: 1024px) {
+    .main-container { grid-template-columns: 230px 1fr 260px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>⚾ BASEBALL 3D PRO</span>
+    <span class="league-badge" id="leagueStageBadge">고교리그 (주말리그)</span>
+  </div>
+  <div class="news-ticker" id="newsTickerBtn" title="클릭하여 전체 뉴스 상세 보기">
+    <span class="news-tag">속보</span>
+    <span id="latestNewsText">고교 야구 주말리그 개막! 스카우트들의 시선이 집중됩니다.</span>
+  </div>
+  <div class="header-stats">
+    <div class="stat-pill">📅 <span id="seasonText">고1 · 1/16경기</span></div>
+    <div class="stat-pill">💰 <span id="moneyText">500만 원</span></div>
+    <div class="stat-pill">⚡ 체력 <span id="staminaText">100</span>%</div>
+  </div>
+</header>
+
+<div class="main-container">
+  <!-- 좌측: 3D 구단 그래픽 & 선수 능력치 -->
+  <aside class="panel">
+    <div class="panel-title">
+      <span>소속 구단 & 리그</span>
+      <button class="btn btn-dark" style="padding:2px 7px;font-size:10px;" onclick="openLeagueModal()">세계리그표</button>
+    </div>
+    <div class="team-3d-card" onclick="openLeagueModal()">
+      <div class="team-3d-inner" id="teamCard3D">
+        <div class="emblem-3d" id="teamEmblem3D" style="background:linear-gradient(135deg,#2563eb,#1e40af);">🦅</div>
+        <div class="team-meta">
+          <h3 id="teamNameText">서울 덕수고 야구부</h3>
+          <p id="teamLeagueDetail">고교리그 · 시즌 16경기 체제</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-title">
+      <span>선수 능력치 (투타 반영)</span>
+      <span id="ovrBadge" style="color:var(--gold);">OVR 62</span>
+    </div>
+    <div id="statsContainer"></div>
+
+    <div style="margin-top:auto; display:flex; flex-direction:column; gap:6px; padding-top:8px;">
+      <button class="btn btn-gold" id="contractActionBtn" onclick="openContractModal()">📝 FA / 이적 / 다중구단 협상</button>
+      <button class="btn btn-dark" onclick="restPlayer()">🛌 휴식 및 컨디션 회복 (+35%)</button>
+    </div>
+  </aside>
+
+  <!-- 중앙: 상단 3D 경기 화면 + 하단 좌우 분할 출전 선수/투수 정보 -->
+  <main class="center-col">
+    <section class="stadium-viewport">
+      <canvas id="game3dCanvas"></canvas>
+      <div class="hud-overlay">
+        <div class="scoreboard">
+          <span id="inningDisplay">1회초</span>
+          <span>우리팀 <strong id="myScore" style="color:#60a5fa;">0</strong> : <strong id="oppScore" style="color:#f87171;">0</strong> 상대팀</span>
+          <div class="bso-lights">
+            <span>B<i class="dot b" id="b1"></i><i class="dot b" id="b2"></i><i class="dot b" id="b3"></i></span>
+            <span>S<i class="dot s" id="s1"></i><i class="dot s" id="s2"></i></span>
+            <span>O<i class="dot o" id="o1"></i><i class="dot o" id="o2"></i></span>
+          </div>
+        </div>
+        <div class="scoreboard" style="font-size:11px;">
+          <span>주자: <strong id="basesDisplay">주자없음</strong></span>
+        </div>
+      </div>
+      <div class="play-controls">
+        <button class="btn btn-green" id="pitchBtn" onclick="simulatePitch()">⚾ 투구 / 타격 진행</button>
+        <button class="btn" id="atBatBtn" onclick="simulateAtBat()">⚡ 이번 타석 결과</button>
+        <button class="btn btn-dark" id="fastGameBtn" onclick="simulateFullGame()">⏩ 경기 자동 완료</button>
+      </div>
+    </section>
+
+    <!-- 하단 좌우 반 분할: 좌(타자 정보/타석/타율) | 우(투수 정보/투구/구속) -->
+    <section class="match-split-panel">
+      <div class="split-card">
+        <div class="split-header">
+          <div>
+            <span class="role-badge batter-badge">타석 타자 (BATTER)</span>
+            <strong id="batterName" style="font-size:13px; margin-left:5px;">주인공 (4번 타자)</strong>
+          </div>
+          <span id="batterHand" style="font-size:11px; color:var(--text-sub);">우투우타</span>
+        </div>
+        <div class="player-match-grid">
+          <div class="mini-stat"><span>시즌 타율</span><strong id="batterAvg">.312</strong></div>
+          <div class="mini-stat"><span>오늘 타석</span><strong id="batterToday">0타수 0안타</strong></div>
+          <div class="mini-stat"><span>파워/컨택</span><strong id="batterPowCon">64 / 66</strong></div>
+        </div>
+        <div class="match-log-strip" id="batterLog">타석 준비 완료: 노림수를 설정하고 스윙을 기다립니다.</div>
+      </div>
+
+      <div class="split-card">
+        <div class="split-header">
+          <div>
+            <span class="role-badge pitcher-badge">마운드 투수 (PITCHER)</span>
+            <strong id="pitcherName" style="font-size:13px; margin-left:5px;">상대 에이스 김민수</strong>
+          </div>
+          <span id="pitcherHand" style="font-size:11px; color:var(--text-sub);">우완 오버핸드</span>
+        </div>
+        <div class="player-match-grid">
+          <div class="mini-stat"><span>평균자책(ERA)</span><strong id="pitcherEra">2.85</strong></div>
+          <div class="mini-stat"><span>투구수 / 구속</span><strong id="pitcherCountVel">14구 / 146km</strong></div>
+          <div class="mini-stat"><span>구위/제구</span><strong id="pitcherStuCon">65 / 62</strong></div>
+        </div>
+        <div class="match-log-strip" id="pitcherLog">투구 분석: 포심 패스트볼과 슬라이더 위주 배합</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 우측: 컴팩트 3D 그래픽 탭 UI -->
+  <aside class="panel">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('friends', this)">교우3D</button>
+      <button class="tab-btn" onclick="switchTab('training', this)">훈련3D</button>
+      <button class="tab-btn" onclick="switchTab('items', this)">아이템</button>
+      <button class="tab-btn" onclick="switchTab('skills', this)">스킬3D</button>
+      <button class="tab-btn" onclick="switchTab('quests', this)">목표/업적</button>
+    </div>
+    <div id="rightTabContent" class="compact-grid"></div>
+  </aside>
+</div>
+
+<!-- 뉴스 상세 팝업 모달 -->
+<div class="modal-backdrop" id="newsModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>📰 스포츠 헤드라인 & 아카이브 뉴스</h3>
+      <button class="close-btn" onclick="closeModal('newsModal')">✕</button>
+    </div>
+    <div id="newsDetailBox" style="background:#1e293b;padding:12px;border-radius:10px;margin-bottom:12px;">
+      <span class="news-tag" id="modalNewsCategory">리그 소식</span>
+      <h4 id="modalNewsTitle" style="margin:6px 0;font-size:16px;"></h4>
+      <p id="modalNewsBody" style="font-size:13px;line-height:1.55;color:#cbd5e1;"></p>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;">이전 뉴스 목록 (클릭하여 상세 열람)</div>
+    <div id="newsArchiveList" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- 세계 리그 구조 & 구단 목록 모달 -->
+<div class="modal-backdrop" id="leagueModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>🌍 현실 세계 야구 리그 체계 & 구단 3D 엠블럼</h3>
+      <button class="close-btn" onclick="closeModal('leagueModal')">✕</button>
+    </div>
+    <div id="leagueOverviewContent" style="display:flex;flex-direction:column;gap:10px;font-size:12px;"></div>
+  </div>
+</div>
+
+<!-- 드래프트 / 포스팅 / FA 다중구단 협상 모달 -->
+<div class="modal-backdrop" id="contractModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="contractModalTitle">🤝 다중 구단 이적 · FA · 드래프트/포스팅 협상실</h3>
+      <button class="close-btn" onclick="closeModal('contractModal')">✕</button>
+    </div>
+    <p style="font-size:12px;color:var(--text-sub);margin-bottom:10px;" id="contractModalSubtitle">
+      여러 구단의 오퍼를 비교하고 연봉, 계약기간, 옵션을 직접 조율하여 협상하세요.
+    </p>
+    <div class="offer-grid" id="multiTeamOffers"></div>
+    <div class="contract-controls">
+      <label>계약 기간 (년)
+        <select id="optYears">
+          <option value="1">1년 단기 계약</option>
+          <option value="3">3년 중기 계약</option>
+          <option value="4" selected>4년 프랜차이즈 계약</option>
+          <option value="6">6년 장기 대형 계약</option>
+        </select>
+      </label>
+      <label>희망 연봉 / 계약금 (만 원)
+        <input type="number" id="optSalary" value="15000" step="1000">
+      </label>
+      <div class="checkbox-row">
+        <label><input type="checkbox" id="optNoTrade" checked> 전 구단 트레이드 거부권</label>
+        <label><input type="checkbox" id="optPlayerOpt"> 선수 옵트아웃(FA 조기선언)</label>
+        <label><input type="checkbox" id="optIncentive" checked> 성적 인센티브 (+25%)</label>
+        <label><input type="checkbox" id="optPosting"> MLB 포스팅 보장 조항</label>
+      </div>
+    </div>
+    <div style="margin-top:12px;display:flex;justify-content:flex-end;gap:8px;">
+      <button class="btn btn-dark" onclick="closeModal('contractModal')">보류</button>
+      <button class="btn btn-gold" onclick="submitNegotiation()">✍️ 선택 구단과 협상 타결</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 1. 현실 세계 야구 리그 데이터베이스 (고등 -> 대학 -> KBO -> NPB -> MLB)
+const WORLD_LEAGUES = [
+  {
+    id: 'HIGH', name: '대한민국 고교야구 (주말리그/황금사자기)', gamesPerSeason: 16,
+    teams: [
+      { name: '서울 덕수고', icon: '🦅', color: '#1d4ed8' },
+      { name: '서울 충암고', icon: '🐯', color: '#b91c1c' },
+      { name: '부산 경남고', icon: '🐉', color: '#047857' },
+      { name: '광주 제일고', icon: '🦁', color: '#d97706' }
+    ]
+  },
+  {
+    id: 'UNIV', name: '한국 대학야구 U-리그', gamesPerSeason: 20,
+    teams: [
+      { name: '연세대 이글스', icon: '🦅', color: '#1e3a8a' },
+      { name: '고려대 타이거즈', icon: '🐅', color: '#991b1b' },
+      { name: '동국대 코끼리', icon: '🐘', color: '#ea580c' },
+      { name: '성균관대 유생', icon: '🐉', color: '#065f46' }
+    ]
+  },
+  {
+    id: 'KBO', name: 'KBO 리그 (한국프로야구)', gamesPerSeason: 144,
+    teams: [
+      { name: 'KIA 타이거즈', icon: '🐯', color: '#dc2626' },
+      { name: '삼성 라이온즈', icon: '🦁', color: '#2563eb' },
+      { name: 'LG 트윈스', icon: '👯', color: '#be123c' },
+      { name: '두산 베어스', icon: '🐻', color: '#1e293b' },
+      { name: 'SSG 랜더스', icon: '🛸', color: '#b91c1c' },
+      { name: '한화 이글스', icon: '🦅', color: '#ea580c' },
+      { name: '롯데 자이언츠', icon: '🕊️', color: '#1d4ed8' },
+      { name: 'NC 다이노스', icon: '🦖', color: '#0f766e' },
+      { name: 'KT 위즈', icon: '🧙', color: '#334155' },
+      { name: '키움 히어로즈', icon: '🦸', color: '#7f1d1d' }
+    ]
+  },
+  {
+    id: 'NPB', name: 'NPB 일본프로야구 (센트럴/퍼시픽)', gamesPerSeason: 143,
+    teams: [
+      { name: '요미우리 자이언츠', icon: '巨人', color: '#ea580c' },
+      { name: '한신 타이거즈', icon: '🐯', color: '#eab308' },
+      { name: '소프트뱅크 호크스', icon: '🦅', color: '#ca8a04' },
+      { name: '오릭스 버팔로즈', icon: '🐃', color: '#1e3a8a' },
+      { name: '지바 롯데 마린스', icon: '⚓', color: '#334155' },
+      { name: '야쿠르트 스왈로즈', icon: '🐧', color: '#15803d' }
+    ]
+  },
+  {
+    id: 'MLB', name: 'MLB 메이저리그 (AL/NL)', gamesPerSeason: 162,
+    teams: [
+      { name: 'LA 다저스', icon: '💙', color: '#1d4ed8' },
+      { name: '뉴욕 양키스', icon: '🎩', color: '#1e293b' },
+      { name: '샌프란시스코 자이언츠', icon: '🌉', color: '#ea580c' },
+      { name: '애틀랜타 브레이브스', icon: '🪓', color: '#b91c1c' },
+      { name: '휴스턴 애스트로스', icon: '⭐', color: '#d97706' },
+      { name: '샌디에이고 파드리스', icon: '🤎', color: '#78350f' }
+    ]
+  }
+];
+
+// 2. 게임 상태
+const state = {
+  leagueIdx: 0,
+  team: WORLD_LEAGUES[0].teams[0],
+  yearInStage: 1,
+  gameNum: 1,
+  money: 500, // 만 원
+  stamina: 100,
+  stats: { contact: 64, power: 62, eye: 60, velocity: 63, control: 61, speed: 65 },
+  seasonRecord: { ab: 16, hits: 5, hr: 1, ip: 12, er: 4 },
+  match: {
+    inning: 1, isTop: true, myScore: 0, oppScore: 0,
+    balls: 0, strikes: 0, outs: 0, bases: [false, false, false],
+    todayAb: 0, todayHits: 0, pitchCount: 12,
+    oppPitcher: { name: '강속구 에이스 박준영', velocity: 65, control: 63, era: '2.85' }
+  },
+  friends: [
+    { name: '최강타 (포수)', avatar: '🧢', aff: 65, desc: '배터리 호흡 & 볼배합 조언 (+제구/선구안)' },
+    { name: '이수진 (매니저)', avatar: '📋', aff: 72, desc: '컨디션 회복 효율 +15% & 스카우트 평판 관리' },
+    { name: '박찬호 코치', avatar: '🕶️', aff: 55, desc: '프로/MLB 진출 노하우 전수 (+구속/파워)' },
+    { name: '한지민 (스포츠기자)', avatar: '🎙️', aff: 60, desc: '언론 노출 증가로 FA/포스팅 몸값 +20%' }
+  ],
+  training: [
+    { name: '3D 배팅 케이지 타격', icon: '🏏', cost: 15, desc: '컨택 +2, 파워 +2 (체력 -15)', stat: ['contact','power'] },
+    { name: '트랙맨 불펜 피칭', icon: '🔥', cost: 15, desc: '구속 +2, 제구 +2 (체력 -15)', stat: ['velocity','control'] },
+    { name: '코어·스프린트 주루', icon: '⚡', cost: 12, desc: '주력 +3, 선구안 +1 (체력 -12)', stat: ['speed','eye'] }
+  ],
+  items: [
+    { name: '카본 프로토 배트', icon: '🪵', grade: 'SSR', desc: '장타율 및 배트 스피드 +5 보정' },
+    { name: '맞춤형 3D 투수 글러브', icon: '🧤', grade: 'SR', desc: '투구 제구력 및 변화구 각도 +4' },
+    { name: '티타늄 스파이크', icon: '👟', grade: 'R', desc: '도루 성공률 및 주루 속도 +3' }
+  ],
+  skills: [
+    { name: '클러치 히터', icon: '💥', lv: 'Lv.2', desc: '득점권 주자 시 컨택·파워 +12% 상승' },
+    { name: '닥터 K (탈삼진 머신)', icon: '🌪️', lv: 'Lv.1', desc: '2스트라이크 이후 결정구 헛스윙 확률 대폭 증가' },
+    { name: '강철 체력', icon: '🛡️', lv: 'Lv.2', desc: '경기당 체력 소모량 20% 감소' }
+  ],
+  quests: [
+    { title: '시즌 첫 멀티히트 달성', reward: '+100만 원', done: false },
+    { title: '고교 졸업 후 프로 드래프트 지명', reward: 'KBO/대학 입단', done: false },
+    { title: 'KBO 통산 100안타 & MLB 포스팅', reward: '메이저리그 진출', done: false },
+    { title: 'FA 100억 대형 다년 계약 체결', reward: '레전드 트로피', done: false }
+  ],
+  newsList: [
+    {
+      cat: '리그 개막', title: '고교 야구 주말리그 개막! 스카우트들의 시선이 집중됩니다.',
+      body: '전국 고교 야구 주말리그가 일제히 개막했습니다. 올해는 특히 투타 겸업이 가능한 대형 유망주가 등장해 KBO 10개 구단 스카우트 팀장들이 현장을 직접 찾았습니다. 고교 3년 성적에 따라 대학 진학 또는 KBO 신인 드래프트 1라운드 지명이 결정됩니다.'
+    },
+    {
+      cat: '국제 이적', title: 'KBO·NPB 출신 슈퍼스타들의 MLB 포스팅 열풍 지속',
+      body: '아시아 프로야구(KBO, NPB)에서 7시즌 이상 활약하거나 구단 동의를 얻은 선수들이 포스팅 시스템을 통해 메이저리그 구단들과 다년 계약을 체결하고 있습니다.'
+    }
+  ],
+  selectedOfferIdx: 0,
+  currentOffers: []
+};
+
+// 3. 능력치 기반 투타 물리/확률 엔진
+function getPlayerOvr() {
+  const s = state.stats;
+  return Math.round((s.contact + s.power + s.eye + s.velocity + s.control + s.speed) / 6);
+}
+
+function updateUI() {
+  const lg = WORLD_LEAGUES[state.leagueIdx];
+  document.getElementById('leagueStageBadge').textContent = lg.name.split(' ')[0];
+  const stagePrefix = state.leagueIdx === 0 ? `고${state.yearInStage}` : (state.leagueIdx === 1 ? `대${state.yearInStage}` : `${state.yearInStage}년차`);
+  document.getElementById('seasonText').textContent = `${stagePrefix} · ${state.gameNum}/${lg.gamesPerSeason}경기`;
+  document.getElementById('moneyText').textContent = `${state.money.toLocaleString()}만 원`;
+  document.getElementById('staminaText').textContent = state.stamina;
+
+  // 3D 구단 카드
+  const emb = document.getElementById('teamEmblem3D');
+  emb.textContent = state.team.icon;
+  emb.style.background = `linear-gradient(135deg, ${state.team.color}, #0f172a)`;
+  document.getElementById('teamNameText').textContent = state.team.name;
+  document.getElementById('teamLeagueDetail').textContent = `${lg.id} · 시즌 ${lg.gamesPerSeason}경기`;
+  document.getElementById('ovrBadge').textContent = `OVR ${getPlayerOvr()}`;
+
+  // 능력치 바 렌더링
+  const statLabels = [
+    ['contact', '컨택 (타격정확)', '#3b82f6'],
+    ['power', '파워 (장타력)', '#ef4444'],
+    ['eye', '선구안 (출루)', '#10b981'],
+    ['velocity', '구속 (직구위력)', '#f59e0b'],
+    ['control', '제구 (변화구)', '#8b5cf6'],
+    ['speed', '주력 (수비/주루)', '#06b6d4']
+  ];
+  document.getElementById('statsContainer').innerHTML = statLabels.map(([k, label, col]) => `
+    <div class="stat-row">
+      <div class="stat-label"><span>${label}</span><span>${state.stats[k]}</span></div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${state.stats[k]}%;background:${col};"></div></div>
+    </div>
+  `).join('');
+
+  // 스코어보드 & BSO
+  const m = state.match;
+  document.getElementById('inningDisplay').textContent = `${m.inning}회${m.isTop ? '초' : '말'}`;
+  document.getElementById('myScore').textContent = m.myScore;
+  document.getElementById('oppScore').textContent = m.oppScore;
+  ['b1','b2','b3'].forEach((id, i) => document.getElementById(id).classList.toggle('on', m.balls > i));
+  ['s1','s2'].forEach((id, i) => document.getElementById(id).classList.toggle('on', m.strikes > i));
+  ['o1','o2'].forEach((id, i) => document.getElementById(id).classList.toggle('on', m.outs > i));
+
+  const baseNames = ['1루', '2루', '3루'].filter((_, i) => m.bases[i]);
+  document.getElementById('basesDisplay').textContent = baseNames.length ? baseNames.join('·') : '주자없음';
+
+  // 하단 좌우 분할 패널 업데이트
+  const avg = (state.seasonRecord.hits / Math.max(1, state.seasonRecord.ab)).toFixed(3).replace(/^0/, '');
+  document.getElementById('batterAvg').textContent = avg;
+  document.getElementById('batterToday').textContent = `${m.todayAb}타수 ${m.todayHits}안타`;
+  document.getElementById('batterPowCon').textContent = `${state.stats.power} / ${state.stats.contact}`;
+
+  const velKmh = Math.round(132 + state.match.oppPitcher.velocity * 0.24);
+  document.getElementById('pitcherName').textContent = m.oppPitcher.name;
+  document.getElementById('pitcherEra').textContent = m.oppPitcher.era;
+  document.getElementById('pitcherCountVel').textContent = `${m.pitchCount}구 / ${velKmh}km`;
+  document.getElementById('pitcherStuCon').textContent = `${m.oppPitcher.velocity} / ${m.oppPitcher.control}`;
+}
+
+// 4. 3D 야구장 캔버스 엔진 (원근 투영 3D 다이아몬드, 투수 투구 궤적, 타구 3D 포물선)
+const canvas = document.getElementById('game3dCanvas');
+const ctx = canvas.getContext('2d');
+let ballAnim = { active: false, progress: 0, type: 'pitch', result: '' };
+
+function resizeCanvas() {
+  canvas.width = canvas.clientWidth * window.devicePixelRatio;
+  canvas.height = canvas.clientHeight * window.devicePixelRatio;
+}
+window.addEventListener('resize', resizeCanvas);
+resizeCanvas();
+
+function project3D(x, y, z, w, h) {
+  // 3D -> 2D 원근 투영
+  const fov = 340;
+  const scale = fov / (fov + z);
+  return {
+    x: w / 2 + x * scale,
+    y: h * 0.78 - y * scale - z * 0.42 * scale,
+    scale
+  };
+}
+
+function render3DStadium() {
+  const w = canvas.width, h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // 외야 잔디 원근 그라데이션
+  const grassGrad = ctx.createRadialGradient(w/2, h*0.65, 20, w/2, h*0.5, w*0.6);
+  grassGrad.addColorStop(0, '#15803d');
+  grassGrad.addColorStop(0.65, '#166534');
+  grassGrad.addColorStop(1, '#052e16');
+  ctx.fillStyle = grassGrad;
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  ctx.lineTo(w*0.1, h*0.32);
+  ctx.quadraticCurveTo(w/2, h*0.14, w*0.9, h*0.32);
+  ctx.lineTo(w, h);
+  ctx.fill();
+
+  // 외야 펜스 라인
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(w*0.1, h*0.32);
+  ctx.quadraticCurveTo(w/2, h*0.14, w*0.9, h*0.32);
+  ctx.stroke();
+
+  // 내야 흙 다이아몬드 (3D 투영)
+  const home = project3D(0, 0, 20, w, h);
+  const first = project3D(135, 0, 140, w, h);
+  const second = project3D(0, 0, 260, w, h);
+  const third = project3D(-135, 0, 140, w, h);
+  const mound = project3D(0, 4, 140, w, h);
+
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.moveTo(home.x, home.y + 15);
+  ctx.lineTo(first.x + 20, first.y);
+  ctx.lineTo(second.x, second.y - 12);
+  ctx.lineTo(third.x - 20, third.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // 내야 잔디
+  ctx.fillStyle = '#15803d';
+  ctx.beginPath();
+  ctx.moveTo(home.x, home.y - 12);
+  ctx.lineTo(first.x - 14, first.y);
+  ctx.lineTo(second.x, second.y + 10);
+  ctx.lineTo(third.x + 14, third.y);
+  ctx.closePath();
+  ctx.fill();
+
+  // 베이스 & 주자 표시
+  [first, second, third].forEach((b, idx) => {
+    ctx.fillStyle = state.match.bases[idx] ? '#fbbf24' : '#ffffff';
+    ctx.fillRect(b.x - 6, b.y - 4, 12, 8);
+    if (state.match.bases[idx]) {
+      ctx.fillStyle = '#3b82f6';
+      ctx.beginPath();
+      ctx.arc(b.x, b.y - 12, 7, 0, Math.PI*2);
+      ctx.fill();
+    }
+  });
+
+  // 투수 3D 캐릭터 (마운드)
+  ctx.fillStyle = '#b45309';
+  ctx.beginPath(); ctx.ellipse(mound.x, mound.y, 18, 8, 0, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(mound.x, mound.y - 14, 8, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fecaca';
+  ctx.beginPath(); ctx.arc(mound.x, mound.y - 25, 5, 0, Math.PI*2); ctx.fill();
+
+  // 타자 3D 캐릭터 (홈플레이트)
+  ctx.fillStyle = '#3b82f6';
+  ctx.beginPath(); ctx.arc(home.x - 16, home.y - 16, 10, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath(); ctx.arc(home.x - 16, home.y - 30, 6, 0, Math.PI*2); ctx.fill();
+
+  // 3D 공 궤적 애니메이션
+  if (ballAnim.active) {
+    ballAnim.progress += 0.045;
+    const t = Math.min(1, ballAnim.progress);
+    let bx = 0, by = 12, bz = 140;
+    if (ballAnim.type === 'pitch') {
+      bz = 140 - t * 120;
+      bx = Math.sin(t * Math.PI) * 12;
+      by = 14 - t * 4;
+    } else if (ballAnim.type === 'hit') {
+      bz = 20 + t * 340;
+      bx = ballAnim.dirX * t * 220;
+      by = Math.sin(t * Math.PI) * (ballAnim.isHr ? 130 : 45);
+    }
+    const p = project3D(bx, by, bz, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = '#fbbf24';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(3, 7 * p.scale), 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    if (ballAnim.progress >= 1) ballAnim.active = false;
+  }
+
+  requestAnimationFrame(render3DStadium);
+}
+render3DStadium();
+
+// 5. 능력치 기반 투구/타격 시뮬레이션
+function triggerBallAnim(type, isHr = false) {
+  ballAnim = { active: true, progress: 0, type, isHr, dirX: (Math.random() - 0.5) * 1.6 };
+}
+
+function advanceRunners(basesToAdvance) {
+  const m = state.match;
+  let runs = 0;
+  for (let step = 0; step < basesToAdvance; step++) {
+    if (m.bases[2]) { runs++; m.bases[2] = false; }
+    if (m.bases[1]) { m.bases[2] = true; m.bases[1] = false; }
+    if (m.bases[0]) { m.bases[1] = true; m.bases[0] = false; }
+    if (step === 0) m.bases[0] = true;
+  }
+  m.myScore += runs;
+  return runs;
+}
+
+function simulatePitch() {
+  const m = state.match;
+  m.pitchCount++;
+  const batSkill = (state.stats.contact * 0.55 + state.stats.power * 0.3 + state.stats.eye * 0.15);
+  const pitSkill = (m.oppPitcher.velocity * 0.5 + m.oppPitcher.control * 0.5);
+  const diff = (batSkill - pitSkill) * 0.008;
+
+  const r = Math.random();
+  if (r < 0.28 - diff * 0.3) {
+    // 볼
+    m.balls++;
+    triggerBallAnim('pitch');
+    document.getElementById('pitcherLog').textContent = `볼! 코너워크가 살짝 벗어납니다. (${m.balls}B-${m.strikes}S)`;
+    if (m.balls >= 4) {
+      advanceRunners(1);
+      document.getElementById('batterLog').textContent = `볼넷 출루! 선구안(${state.stats.eye})이 빛났습니다.`;
+      resetCount();
+    }
+  } else if (r < 0.62 - diff) {
+    // 스트라이크
+    m.strikes++;
+    triggerBallAnim('pitch');
+    document.getElementById('pitcherLog').textContent = `스트라이크! 위력적인 구위에 배트가 밀립니다. (${m.balls}B-${m.strikes}S)`;
+    if (m.strikes >= 3) {
+      m.outs++;
+      m.todayAb++;
+      state.seasonRecord.ab++;
+      document.getElementById('batterLog').textContent = `삼진 아웃! 결정구 공략에 실패했습니다.`;
+      resetCount();
+      checkInningChange();
+    }
+  } else {
+    // 인플레이 타격
+    m.todayAb++;
+    state.seasonRecord.ab++;
+    const hitProb = Math.min(0.65, Math.max(0.22, 0.33 + diff));
+    if (Math.random() < hitProb) {
+      m.todayHits++;
+      state.seasonRecord.hits++;
+      const hrProb = (state.stats.power / 100) * 0.32;
+      if (Math.random() < hrProb) {
+        state.seasonRecord.hr++;
+        const runs = advanceRunners(4);
+        triggerBallAnim('hit', true);
+        document.getElementById('batterLog').textContent = `💥 초대형 홈런!! 파워(${state.stats.power}) 폭발로 ${runs}득점!`;
+      } else {
+        const bases = Math.random() < 0.3 ? 2 : 1;
+        const runs = advanceRunners(bases);
+        triggerBallAnim('hit', false);
+        document.getElementById('batterLog').textContent = `🔥 깨끗한 ${bases === 2 ? '2루타' : '안타'}! (${runs > 0 ? runs+'타점!' : '진루 성공'})`;
+      }
+      if (m.todayHits >= 2) state.quests[0].done = true;
+    } else {
+      m.outs++;
+      triggerBallAnim('hit', false);
+      document.getElementById('batterLog').textContent = `잘 맞은 타구가 야수 정면으로 향하며 범타 아웃됩니다.`;
+      checkInningChange();
+    }
+    resetCount();
+  }
+  updateUI();
+}
+
+function resetCount() {
+  state.match.balls = 0;
+  state.match.strikes = 0;
+}
+
+function checkInningChange() {
+  const m = state.match;
+  if (m.outs >= 3) {
+    m.outs = 0;
+    m.bases = [false, false, false];
+    // 상대팀 공격 시뮬레이션 (투수 능력치 반영)
+    const pitDefense = (state.stats.velocity + state.stats.control) / 200;
+    if (Math.random() > pitDefense * 0.85) m.oppScore += 1;
+    m.inning++;
+    if (m.inning > 9) finishGame();
+  }
+}
+
+function simulateAtBat() {
+  const startAb = state.match.todayAb;
+  const startBalls = state.match.balls;
+  let guard = 0;
+  while (state.match.todayAb === startAb && !(startBalls === 3 && state.match.balls === 0) && guard < 10) {
+    simulatePitch();
+    guard++;
+  }
+}
+
+function simulateFullGame() {
+  while (state.match.inning <= 9) {
+    simulatePitch();
+  }
+}
+
+function finishGame() {
+  const m = state.match;
+  const lg = WORLD_LEAGUES[state.leagueIdx];
+  const won = m.myScore >= m.oppScore;
+  const prize = won ? (state.leagueIdx + 1) * 40 : (state.leagueIdx + 1) * 15;
+  state.money += prize;
+  state.stamina = Math.max(10, state.stamina - 18);
+
+  addNews(
+    '경기 결과',
+    `${state.team.name}, ${m.myScore}:${m.oppScore}로 ${won ? '짜릿한 승리!' : '아쉬운 패배'}`,
+    `오늘 경기에서 주인공은 ${m.todayAb}타수 ${m.todayHits}안타를 기록하며 활약했습니다. 승리 수당 및 경기 보상 ${prize}만 원이 지급되었습니다.`
+  );
+
+  // 다음 경기 준비
+  m.inning = 1; m.myScore = 0; m.oppScore = 0; m.outs = 0; m.bases = [false,false,false];
+  m.todayAb = 0; m.todayHits = 0; m.pitchCount = 10;
+  state.gameNum++;
+
+  // 시즌 종료 판정
+  if (state.gameNum > lg.gamesPerSeason) {
+    state.gameNum = 1;
+    state.yearInStage++;
+    // 고교 3년 졸업 시 드래프트 & 대학 진출 이벤트
+    if (state.leagueIdx === 0 && state.yearInStage > 3) {
+      addNews('신인 드래프트', '고교 졸업! KBO 신인 드래프트 및 대학 진학 오퍼 도착!', '고교 3년간의 활약을 바탕으로 여러 프로 구단과 명문 대학에서 입단 제의가 도착했습니다.');
+      openContractModal(true);
+    } else if (state.leagueIdx >= 2 && state.yearInStage >= 4) {
+      addNews('FA / 포스팅 시장', 'FA 자격 취득 및 해외리그(NPB/MLB) 포스팅 가능!', '협상실에서 여러 구단의 조건을 비교하여 대형 계약을 체결할 수 있습니다.');
+    }
+  }
+  updateUI();
+}
+
+function restPlayer() {
+  state.stamina = Math.min(100, state.stamina + 35);
+  updateUI();
+}
+
+// 6. 우측 컴팩트 3D 탭 렌더링
+let activeTab = 'friends';
+function switchTab(tab, btn) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderRightTab();
+}
+
+function renderRightTab() {
+  const box = document.getElementById('rightTabContent');
+  if (activeTab === 'friends') {
+    box.innerHTML = state.friends.map((f, i) => `
+      <div class="card-3d-compact" onclick="interactFriend(${i})">
+        <div class="avatar-3d-mini">${f.avatar}</div>
+        <div class="card-info">
+          <div class="card-info-top">
+            <span class="card-name">${f.name}</span>
+            <span class="card-tag">호감 ${f.aff}%</span>
+          </div>
+          <div class="card-desc">${f.desc}</div>
+        </div>
+      </div>
+    `).join('');
+  } else if (activeTab === 'training') {
+    box.innerHTML = state.training.map((t, i) => `
+      <div class="card-3d-compact" onclick="doTraining(${i})">
+        <div class="avatar-3d-mini" style="background:linear-gradient(135deg,#2563eb,#1e293b);">${t.icon}</div>
+        <div class="card-info">
+          <div class="card-info-top">
+            <span class="card-name">${t.name}</span>
+            <span class="card-tag">${t.cost}만 원</span>
+          </div>
+          <div class="card-desc">${t.desc}</div>
+        </div>
+      </div>
+    `).join('');
+  } else if (activeTab === 'items') {
+    box.innerHTML = state.items.map(it => `
+      <div class="card-3d-compact">
+        <div class="avatar-3d-mini" style="background:linear-gradient(135deg,#d97706,#1e293b);">${it.icon}</div>
+        <div class="card-info">
+          <div class="card-info-top">
+            <span class="card-name">${it.name}</span>
+            <span class="card-tag" style="color:#fbbf24;">${it.grade}</span>
+          </div>
+          <div class="card-desc">${it.desc}</div>
+        </div>
+      </div>
+    `).join('');
+  } else if (activeTab === 'skills') {
+    box.innerHTML = state.skills.map(sk => `
+      <div class="card-3d-compact">
+        <div class="avatar-3d-mini" style="background:linear-gradient(135deg,#7c3aed,#1e293b);">${sk.icon}</div>
+        <div class="card-info">
+          <div class="card-info-top">
+            <span class="card-name">${sk.name}</span>
+            <span class="card-tag">${sk.lv}</span>
+          </div>
+          <div class="card-desc">${sk.desc}</div>
+        </div>
+      </div>
+    `).join('');
+  } else if (activeTab === 'quests') {
+    box.innerHTML = `<div class="compact-quest-box">` + state.quests.map(q => `
+      <div class="quest-mini-item ${q.done ? 'done' : ''}">
+        <span>${q.done ? '🏆' : '🎯'} ${q.title}</span>
+        <strong style="color:var(--gold);font-size:10px;">${q.done ? '달성완료' : q.reward}</strong>
+      </div>
+    `).join('') + `</div>`;
+  }
+}
+
+function interactFriend(idx) {
+  if (state.stamina < 10) return alert('체력이 부족합니다!');
+  state.stamina -= 10;
+  state.friends[idx].aff = Math.min(100, state.friends[idx].aff + 6);
+  state.stats.eye = Math.min(99, state.stats.eye + 1);
+  renderRightTab();
+  updateUI();
+}
+
+function doTraining(idx) {
+  const tr = state.training[idx];
+  if (state.money < tr.cost || state.stamina < 15) return alert('자금 또는 체력이 부족합니다.');
+  state.money -= tr.cost;
+  state.stamina -= 15;
+  tr.stat.forEach(s => state.stats[s] = Math.min(99, state.stats[s] + 2));
+  updateUI();
+}
+
+// 7. 뉴스 상세 팝업 로직
+function addNews(cat, title, body) {
+  state.newsList.unshift({ cat, title, body });
+  document.getElementById('latestNewsText').textContent = title;
+}
+
+document.getElementById('newsTickerBtn').onclick = () => {
+  showNewsDetail(0);
+  document.getElementById('newsModal').classList.add('open');
+};
+
+function showNewsDetail(idx) {
+  const n = state.newsList[idx];
+  document.getElementById('modalNewsCategory').textContent = n.cat;
+  document.getElementById('modalNewsTitle').textContent = n.title;
+  document.getElementById('modalNewsBody').textContent = n.body;
+  document.getElementById('newsArchiveList').innerHTML = state.newsList.map((item, i) => `
+    <div style="background:#1e293b;padding:8px;border-radius:7px;cursor:pointer;font-size:12px;" onclick="showNewsDetail(${i})">
+      <strong style="color:var(--gold);">[${item.cat}]</strong> ${item.title}
+    </div>
+  `).join('');
+}
+
+// 8. 세계 리그 표 모달
+function openLeagueModal() {
+  document.getElementById('leagueOverviewContent').innerHTML = WORLD_LEAGUES.map((lg, idx) => `
+    <div style="background:#1e293b;padding:10px;border-radius:9px;border:1px solid ${idx===state.leagueIdx?'#3b82f6':'rgba(255,255,255,0.1)'};">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+        <strong>${lg.name}</strong>
+        <span style="color:var(--gold);">정규시즌 ${lg.gamesPerSeason}경기</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${lg.teams.map(t => `<span style="background:#0f172a;padding:3px 8px;border-radius:6px;font-size:11px;">${t.icon} ${t.name}</span>`).join('')}
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('leagueModal').classList.add('open');
+}
+
+// 9. 드래프트 / MLB 포스팅 / 다중구단 FA·이적 협상 시스템
+function openContractModal(isGraduation = false) {
+  const offers = [];
+  if (state.leagueIdx === 0) {
+    // 고교 -> 대학 또는 KBO 신인 드래프트
+    offers.push({ leagueIdx: 1, team: WORLD_LEAGUES[1].teams[0], role: '대학 1선발·4번타자 특기생', baseSalary: 3000 });
+    offers.push({ leagueIdx: 2, team: WORLD_LEAGUES[2].teams[0], role: 'KBO 1라운드 신인 지명', baseSalary: 15000 });
+    offers.push({ leagueIdx: 2, team: WORLD_LEAGUES[2].teams[2], role: 'KBO 즉시전력 루키 오퍼', baseSalary: 12000 });
+    offers.push({ leagueIdx: 2, team: WORLD_LEAGUES[2].teams[5], role: 'KBO 대형 계약금 특별 지명', baseSalary: 18000 });
+  } else {
+    // KBO / NPB / MLB 다중 구단 FA 및 포스팅 오퍼
+    const kboT = WORLD_LEAGUES[2].teams[Math.floor(Math.random()*10)];
+    const npbT = WORLD_LEAGUES[3].teams[Math.floor(Math.random()*6)];
+    const mlbT1 = WORLD_LEAGUES[4].teams[0];
+    const mlbT2 = WORLD_LEAGUES[4].teams[1];
+    offers.push({ leagueIdx: 2, team: kboT, role: 'KBO 최고 대우 프랜차이즈', baseSalary: 150000 });
+    offers.push({ leagueIdx: 3, team: npbT, role: 'NPB 용병 에이스·클린업', baseSalary: 350000 });
+    offers.push({ leagueIdx: 4, team: mlbT1, role: 'MLB 포스팅 메이저 보장 계약', baseSalary: 1200000 });
+    offers.push({ leagueIdx: 4, team: mlbT2, role: 'MLB 대형 FA 멀티이어 오퍼', baseSalary: 1500000 });
+  }
+  state.currentOffers = offers;
+  state.selectedOfferIdx = 0;
+  renderOffers();
+  document.getElementById('contractModal').classList.add('open');
+}
+
+function renderOffers() {
+  document.getElementById('multiTeamOffers').innerHTML = state.currentOffers.map((of, i) => `
+    <div class="offer-card ${i === state.selectedOfferIdx ? 'selected' : ''}" onclick="selectOffer(${i})">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <span style="font-size:22px;">${of.team.icon}</span>
+        <div>
+          <strong style="font-size:13px;">${of.team.name}</strong>
+          <div style="font-size:10px;color:var(--gold);">${WORLD_LEAGUES[of.leagueIdx].id} 리그</div>
+        </div>
+      </div>
+      <div style="font-size:11px;color:#cbd5e1;">${of.role}</div>
+      <div style="font-size:11px;color:var(--green);margin-top:3px;">제시 연봉: ${of.baseSalary.toLocaleString()}만 원</div>
+    </div>
+  `).join('');
+  document.getElementById('optSalary').value = state.currentOffers[state.selectedOfferIdx].baseSalary;
+}
+
+function selectOffer(idx) {
+  state.selectedOfferIdx = idx;
+  renderOffers();
+}
+
+function submitNegotiation() {
+  const offer = state.currentOffers[state.selectedOfferIdx];
+  const reqSalary = parseInt(document.getElementById('optSalary').value, 10) || offer.baseSalary;
+  const years = document.getElementById('optYears').value;
+  const ovr = getPlayerOvr();
+
+  // 협상 성공 확률 판정 (요구 연봉과 능력치 비교)
+  const maxAcceptable = offer.baseSalary * (1 + (ovr - 60) * 0.015);
+  if (reqSalary > maxAcceptable) {
+    alert(`구단 단장: "요구하신 ${reqSalary.toLocaleString()}만 원은 구단 샐러리캡 한도를 초과합니다. 조건을 조금 낮춰주세요!"`);
+    return;
+  }
+
+  state.leagueIdx = offer.leagueIdx;
+  state.team = offer.team;
+  state.yearInStage = 1;
+  state.gameNum = 1;
+  state.money += Math.round(reqSalary * 0.3); // 계약금 지급
+
+  if (offer.leagueIdx >= 2) state.quests[1].done = true;
+  if (offer.leagueIdx === 4) state.quests[2].done = true;
+  if (reqSalary >= 1000000) state.quests[3].done = true;
+
+  const opts = [];
+  if (document.getElementById('optNoTrade').checked) opts.push('트레이드 거부권');
+  if (document.getElementById('optPlayerOpt').checked) opts.push('옵트아웃');
+  if (document.getElementById('optIncentive').checked) opts.push('인센티브');
+  if (document.getElementById('optPosting').checked) opts.push('MLB 포스팅 보장');
+
+  addNews(
+    '대형 계약',
+    `${offer.team.icon} ${offer.team.name} 입단 확정! (${years}년 총액 ${(reqSalary*years).toLocaleString()}만 원)`,
+    `주인공 선수가 ${offer.team.name}과 ${years}년 계약을 공식 체결했습니다. 세부 조항으로 [${opts.join(', ') || '기본 조항'}]이 포함되었습니다.`
+  );
+
+  closeModal('contractModal');
+  renderRightTab();
+  updateUI();
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+// 초기화 실행
+renderRightTab();
+updateUI();
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+package com.example.ui.modals
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.data.GameCatalog
+import com.example.data.GameState
+import com.example.engine.BaseballEngine
+import com.example.ui.components.PrimaryLimeButton
+import com.example.ui.components.SecondaryDarkButton
+import com.example.ui.components.SectionBox
+import com.example.ui.theme.*
+import java.util.Locale
+import kotlin.math.max
+
+@Composable
+fun HallOfFameModal(
+    state: GameState,
+    onSaveNow: () -> Unit,
+    onExportSave: () -> Unit,
+    onImportSave: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val p = state.player
+    val c = state.careerStats
+    val ovr = BaseballEngine.calculateOVR(state)
+    val hofRank = when {
+        state.hofScore >= 600 -> "👑 영구결번 & 명예의 전당 헌액 확정"
+        state.hofScore >= 300 -> "⭐ 리그 대표 프랜차이즈 스타"
+        else -> "🌱 유망주 성장 단계 (목표: 300 / 600점)"
+    }
+    val unlockedTrophies = state.trophies.count { it.unlocked }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xEB050608)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .systemBarsPadding()
+                    .padding(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("HALL OF FAME & POSTSEASON", fontSize = 11.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
+                        Text("🏛️ 명예의 전당 · 레전드 기록실", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    }
+                    SecondaryDarkButton(
+                        text = "닫기",
+                        modifier = Modifier.testTag("hof_modal_close"),
+                        onClick = onDismiss
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = BorderColor)
+                Spacer(Modifier.height(10.dp))
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        SectionBox(borderColor = AccentGold) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("${p.name} · ${p.team} (${p.pos})", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                    Text("현재 OVR $ovr · ${p.fameRank}", fontSize = 11.sp, color = TextSecondary)
+                                }
+                                Surface(color = Color(0x28EAB308), shape = RoundedCornerShape(8.dp)) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text("HOF 포인트", fontSize = 9.sp, color = AccentGold, fontWeight = FontWeight.Bold)
+                                        Text("${state.hofScore}점", fontSize = 15.sp, color = AccentGold, fontWeight = FontWeight.Black, fontFamily = JetBrainsMonoFamily)
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Surface(
+                                color = Color(0xFF0E131D),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, BorderColor),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "헌액 등급: $hofRank",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AccentLime,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                                )
+                            }
+                            if (state.activePostseasonStage != null) {
+                                Spacer(Modifier.height(6.dp))
+                                Surface(
+                                    color = Color(0x26EF4444),
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, AccentRed),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "🔥 현재 포스트시즌 진행 중: ${state.activePostseasonStage}!",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFFFCA5A5),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        SectionBox {
+                            Text("통산 커리어 레전드 지표", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Spacer(Modifier.height(8.dp))
+                            val cells = if (p.role == "batter") {
+                                val avg = if (c.ab > 0) String.format(Locale.US, "%.3f", c.hits.toDouble() / c.ab) else ".000"
+                                listOf(
+                                    "통산 타율" to "$avg (${c.hits}H)",
+                                    "홈런 / 타점" to "${c.hr}HR / ${c.rbi}타점",
+                                    "출장 / 도루" to "${c.games}G / ${c.sb}SB",
+                                    "국제대회 금메달" to "🥇 ${state.goldMedals}개"
+                                )
+                            } else {
+                                val era = if (c.ipOuts > 0) String.format(Locale.US, "%.2f", (c.er * 27.0) / max(1, c.ipOuts)) else "0.00"
+                                listOf(
+                                    "통산 ERA" to "$era (${c.wins}승)",
+                                    "이닝 / 탈삼진" to "${c.ipOuts / 3}.${c.ipOuts % 3}IP / ${c.soPit}K",
+                                    "통산 출장" to "${c.games}경기",
+                                    "국제대회 금메달" to "🥇 ${state.goldMedals}개"
+                                )
+                            }
+                            cells.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    pair.forEach { (label, valText) ->
+                                        Surface(
+                                            color = BgSub,
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, BorderColor),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Column(modifier = Modifier.padding(10.dp)) {
+                                                Text(label, fontSize = 10.sp, color = TextSecondary)
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(valText, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, fontFamily = JetBrainsMonoFamily)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "누적 수익: 🪙 ${GameCatalog.formatNumber(c.moneyEarned)}원 · 획득 트로피: ${unlockedTrophies}개",
+                                fontSize = 11.sp,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+
+                    item {
+                        SectionBox {
+                            Text("포스트시즌 우승 & 시리즈 MVP 이력 (${state.titles.size}회)", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Spacer(Modifier.height(8.dp))
+                            if (state.titles.isEmpty()) {
+                                Text(
+                                    text = "아직 우승 타이틀이 없습니다. 고교 전국대회 결승 또는 KBO 한국시리즈·NPB·MLB 월드시리즈에서 우승해 영구 기록을 남기세요!",
+                                    fontSize = 11.5.sp,
+                                    color = TextSecondary,
+                                    lineHeight = 17.sp
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    state.titles.forEach { title ->
+                                        Surface(
+                                            color = Color(0x1EEAB308),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, Color(0x55EAB308)),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text(
+                                                text = "🏆 $title",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AccentGold,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        SectionBox {
+                            Text("세이브 & 커리어 백업 관리", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Spacer(Modifier.height(8.dp))
+                            PrimaryLimeButton(
+                                text = "💾 현재 선수 커리어 즉시 저장",
+                                modifier = Modifier.fillMaxWidth().testTag("hof_save_now_button"),
+                                onClick = onSaveNow
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SecondaryDarkButton("📤 JSON 백업", modifier = Modifier.weight(1f), onClick = onExportSave)
+                                SecondaryDarkButton("📂 불러오기", modifier = Modifier.weight(1f), onClick = onImportSave)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

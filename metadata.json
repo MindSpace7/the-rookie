@@ -1,0 +1,6 @@
+{
+  "name": "THE ROOKIE",
+  "description": "THE ROOKIE: 3D 야구 선수 육성 시뮬레이션 (v2.0) - 리얼 야구 사운드, 3D 룸/카드 일러스트, 현실적 세이버메트릭스 밸런스가 적용된 실시간 3D 야구 시뮬레이션",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

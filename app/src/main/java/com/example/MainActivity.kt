@@ -1,0 +1,381 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ShowChart
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.GameCatalog
+import com.example.engine.BaseballEngine
+import com.example.ui.components.ToastBanner
+import com.example.ui.modals.CareerNegotiationModal
+import com.example.ui.modals.CreatePlayerModal
+import com.example.ui.modals.HallOfFameModal
+import com.example.ui.modals.LeagueSystemModal
+import com.example.ui.modals.MatchSimulationModal
+import com.example.ui.modals.NewsArchiveModal
+import com.example.ui.modals.SkillGachaModal
+import com.example.ui.screens.*
+import com.example.ui.theme.*
+import com.example.viewmodel.MainTab
+import com.example.viewmodel.RookieViewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            TheRookieTheme {
+                TheRookieApp()
+            }
+        }
+    }
+}
+
+@Composable
+fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val state = uiState.gameState
+    val context = LocalContext.current
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            context.contentResolver.openOutputStream(uri)?.let { os ->
+                viewModel.exportSave(os)
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            context.contentResolver.openInputStream(uri)?.let { ins ->
+                viewModel.importSave(ins)
+            }
+        }
+    }
+
+    BackHandler(enabled = uiState.showGachaModal) {
+        viewModel.closeGachaModal()
+    }
+    BackHandler(enabled = uiState.showHallOfFameModal) {
+        viewModel.closeHallOfFameModal()
+    }
+    BackHandler(enabled = uiState.showNewsModal) {
+        viewModel.closeNewsModal()
+    }
+    BackHandler(enabled = uiState.showLeagueModal) {
+        viewModel.closeLeagueModal()
+    }
+    BackHandler(enabled = uiState.showCreateModal) {
+        viewModel.closeCreateModal()
+    }
+    BackHandler(
+        enabled = !uiState.showCreateModal &&
+            !uiState.showNewsModal &&
+            !uiState.showLeagueModal &&
+            !uiState.showHallOfFameModal &&
+            !uiState.showGachaModal &&
+            uiState.activeTab != MainTab.HOME &&
+            uiState.matchSim == null &&
+            uiState.careerModalMode == null
+    ) {
+        viewModel.switchMainTab(MainTab.HOME)
+    }
+
+    if (!uiState.isLoaded) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BgMain),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = AccentLime)
+        }
+        return
+    }
+
+    val hasClaimableGoal = remember(state.missions, state.trophies, state.careerStats, state.seasonStats, state.claimedQuestIds, state.bonusQuests, state.stats, state.player.leagueIdx, state.titles, state.hofScore) {
+        BaseballEngine.getGoalAlertStatus(state).any
+    }
+
+    Box(modifier = Modifier.fillMaxSize().background(BgMain)) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = BgMain,
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            bottomBar = {
+                RookieBottomNav(
+                    activeTab = uiState.activeTab,
+                    hasGoalBadge = hasClaimableGoal,
+                    onSelectTab = viewModel::switchMainTab
+                )
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 520.dp)
+                ) {
+                    when (uiState.activeTab) {
+                        MainTab.RECORDS -> RecordsScreen(
+                            state = state,
+                            subTab = uiState.recordSubTab,
+                            recordScope = uiState.recordScope,
+                            onSelectSubTab = viewModel::switchRecordSubTab,
+                            onSelectScope = viewModel::setRecordScope,
+                            onOpenLeagueModal = viewModel::openLeagueModal,
+                            onOpenHallOfFame = viewModel::openHallOfFameModal
+                        )
+                        MainTab.GOALS -> GoalsScreen(
+                            state = state,
+                            subTab = uiState.goalSubTab,
+                            questFilter = uiState.questFilter,
+                            onSelectSubTab = viewModel::switchGoalSubTab,
+                            onSelectQuestFilter = viewModel::setQuestFilter,
+                            onRefreshMissions = viewModel::refreshMissions,
+                            onClaimMission = viewModel::claimMission,
+                            onCheckTrophy = viewModel::checkAndUnlockTrophy,
+                            onAddBonusQuest = viewModel::generateRandomBonusQuest,
+                            onClaimQuest = viewModel::claimQuest,
+                            onClaimAllGoals = viewModel::claimAllGoals
+                        )
+                        MainTab.HOME -> HomeScreen(
+                            state = state,
+                            onTrainClick = viewModel::executeTraining,
+                            onRecoverClick = viewModel::restAndRecover,
+                            onMatchClick = viewModel::onMatchCardClick,
+                            onRerollClick = viewModel::rerollTrainings,
+                            onToggleSound = viewModel::toggleSound,
+                            onOpenInfo = { viewModel.switchMainTab(MainTab.INFO) },
+                            onOpenNews = viewModel::openNewsModal,
+                            onOpenLeague = viewModel::openLeagueModal,
+                            onOpenCareerModal = viewModel::openTestCareerModal,
+                            onOpenHallOfFame = viewModel::openHallOfFameModal,
+                            onOpenCreateModal = viewModel::openCreateModal,
+                            onOpenGachaModal = viewModel::openGachaModal,
+                            onOpenCombineTab = viewModel::openCombineTabFromHome,
+                            onToast = viewModel::showToast
+                        )
+                        MainTab.INFO -> InfoScreen(
+                            state = state,
+                            subTab = uiState.infoSubTab,
+                            skillSubMode = uiState.skillSubMode,
+                            skillFilterGrade = uiState.skillFilterGrade,
+                            selectedCombineUids = uiState.selectedCombineUids,
+                            itemSubMode = uiState.itemSubMode,
+                            onSelectSubTab = viewModel::switchInfoSubTab,
+                            onSelectSkillMode = viewModel::setSkillSubMode,
+                            onSelectSkillGrade = viewModel::setSkillFilterGrade,
+                            onToggleEquipSkill = viewModel::toggleEquipSkill,
+                            onDrawSkillCards = viewModel::drawSkillCards,
+                            onToggleCombine = viewModel::toggleSelectCombine,
+                            onSelectAllCombine = viewModel::selectAllCombinableCards,
+                            onClearCombine = viewModel::clearCombineSelection,
+                            onExecuteCombine = viewModel::executeSkillCombine,
+                            onSelectItemMode = viewModel::setItemSubMode,
+                            onBuyEquipment = viewModel::buyEquipment,
+                            onToggleEquipItem = viewModel::toggleEquipItem,
+                            onBuyFacility = viewModel::buyFacility,
+                            onInteractBond = viewModel::interactWithBond
+                        )
+                        MainTab.SETTINGS -> SettingsScreen(
+                            state = state,
+                            onOpenCreateModal = viewModel::openCreateModal,
+                            onExportSave = { exportLauncher.launch("the_rookie_save_${state.player.name}.json") },
+                            onImportSave = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                            onToggleSound = viewModel::toggleSound,
+                            onJumpToMatchDay = viewModel::jumpToMatchDay,
+                            onOpenTestCareerModal = viewModel::openTestCareerModal
+                        )
+                    }
+                }
+            }
+        }
+
+        // Top Floating Toast Banner
+        ToastBanner(
+            message = uiState.toastMessage,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 12.dp)
+                .widthIn(max = 420.dp)
+        )
+    }
+
+    uiState.matchSim?.let { sim ->
+        MatchSimulationModal(
+            state = state,
+            sim = sim,
+            simSpeed = uiState.simSpeed,
+            onPitchClick = viewModel::stepSinglePitch,
+            onAtBatClick = viewModel::stepSingleAtBat,
+            onToggleAutoPlay = viewModel::toggleMatchAutoPlay,
+            onSetSpeed = viewModel::setSimSpeed,
+            onSkipToEnd = viewModel::skipToEndMatch,
+            onClose = viewModel::closeMatchModal
+        )
+    }
+
+    uiState.careerModalMode?.let { mode ->
+        CareerNegotiationModal(
+            mode = mode,
+            offers = uiState.activeOffers,
+            onNegotiateOffer = viewModel::negotiateContractOffer,
+            onRejectOffer = viewModel::rejectContractOffer
+        )
+    }
+
+    if (uiState.showNewsModal) {
+        NewsArchiveModal(
+            newsArchive = state.newsArchive,
+            onDismiss = viewModel::closeNewsModal
+        )
+    }
+
+    if (uiState.showLeagueModal) {
+        LeagueSystemModal(
+            currentLeagueIdx = state.player.leagueIdx,
+            currentTeam = state.player.team,
+            onDismiss = viewModel::closeLeagueModal
+        )
+    }
+
+    if (uiState.showCreateModal) {
+        CreatePlayerModal(
+            characterSlots = uiState.characterSlots,
+            activeSlotId = state.activeSlotId,
+            onSelectSlot = viewModel::switchCharacterSlot,
+            onDismiss = viewModel::closeCreateModal,
+            onCreatePlayer = viewModel::createNewPlayer
+        )
+    }
+
+    if (uiState.showHallOfFameModal) {
+        HallOfFameModal(
+            state = state,
+            onSaveNow = viewModel::saveCurrentToSlot,
+            onExportSave = { exportLauncher.launch("the_rookie_save_${state.player.name}.json") },
+            onImportSave = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+            onDismiss = viewModel::closeHallOfFameModal
+        )
+    }
+
+    if (uiState.showGachaModal) {
+        SkillGachaModal(
+            money = state.resources.money,
+            drawnCards = uiState.lastGachaDrawn,
+            onDraw = viewModel::drawSkillCards,
+            onDismiss = viewModel::closeGachaModal
+        )
+    }
+}
+
+@Composable
+private fun RookieBottomNav(
+    activeTab: MainTab,
+    hasGoalBadge: Boolean,
+    onSelectTab: (MainTab) -> Unit
+) {
+    val navItems: List<Triple<MainTab, ImageVector, String>> = listOf(
+        Triple(MainTab.RECORDS, Icons.Outlined.Assignment, "기록"),
+        Triple(MainTab.GOALS, Icons.Outlined.TrackChanges, "목표"),
+        Triple(MainTab.HOME, Icons.Outlined.Home, "홈"),
+        Triple(MainTab.INFO, Icons.AutoMirrored.Outlined.ShowChart, "정보"),
+        Triple(MainTab.SETTINGS, Icons.Outlined.Settings, "설정")
+    )
+
+    Surface(
+        color = Color(0xF50E1016),
+        border = BorderStroke(0.5.dp, BorderColor)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(58.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            navItems.forEach { (tab, icon, label) ->
+                val selected = activeTab == tab
+                val tag = "nav_${tab.name.lowercase()}"
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .minimumInteractiveComponentSize()
+                        .testTag(tag)
+                        .clickable { onSelectTab(tab) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = label,
+                                tint = if (selected) AccentLime else TextSecondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            if (tab == MainTab.GOALS && hasGoalBadge) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(AccentRed)
+                                        .align(Alignment.TopEnd)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (selected) AccentLime else TextSecondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
