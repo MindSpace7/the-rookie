@@ -87,7 +87,7 @@ fun HallOfFameModal(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("${p.name} · ${p.team} (${p.pos})", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                    Text("#${p.jerseyNumber} ${p.name} · ${p.team} (${p.pos})", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
                                     Text("현재 OVR $ovr · ${p.fameRank}", fontSize = 11.sp, color = TextSecondary)
                                 }
                                 Surface(color = Color(0x28EAB308), shape = RoundedCornerShape(8.dp)) {
@@ -181,6 +181,19 @@ fun HallOfFameModal(
                                 text = "누적 수익: 🪙 ${GameCatalog.formatNumber(c.moneyEarned)}원 · 획득 트로피: ${unlockedTrophies}개",
                                 fontSize = 11.sp,
                                 color = TextSecondary
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            val relSummary = if (!state.spouseName.isNullOrBlank()) {
+                                "${state.relationshipStatus} (${state.spouseName.substringBefore(" ")})"
+                            } else {
+                                state.relationshipStatus
+                            }
+                            val tierInfo = BaseballEngine.getFandomTierInfo(state.fans)
+                            Text(
+                                text = "💖 공식 팬덤: ${GameCatalog.formatNumber(state.fans)}명 (${tierInfo.tierName}) · 💍 $relSummary",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFF9A8D4)
                             )
                         }
                     }

@@ -143,13 +143,35 @@ fun NewsArchiveModal(
 fun LeagueSystemModal(
     currentLeagueIdx: Int,
     currentTeam: String,
+    currentYear: Int = 2026,
     onDismiss: () -> Unit
 ) {
+    var selectedFilter by remember { mutableStateOf("ALL") }
+    val allEntries = remember(currentLeagueIdx) {
+        buildList {
+            // High School 12-team consolidated showcase
+            add(
+                Triple(
+                    "HS",
+                    GameCatalog.LEAGUES[0].copy(name = "고교야구 리그 (12팀)", teams = GameCatalog.HIGH_SCHOOL_ALL_TEAMS),
+                    currentLeagueIdx in 0..2
+                )
+            )
+            // University 10-team showcase
+            add(Triple("UNIV", GameCatalog.UNIV_LEAGUE_INFO.copy(name = "대학야구 U-리그 (10팀)"), false))
+            // Pro leagues: KBO, NPB, MLB_AAA, MLB
+            add(Triple("KBO", GameCatalog.LEAGUES[4].copy(name = "KBO 리그 (10팀)"), currentLeagueIdx in 3..4))
+            add(Triple("NPB", GameCatalog.LEAGUES[5].copy(name = "일본 NPB (12팀)"), currentLeagueIdx == 5))
+            add(Triple("MLB", GameCatalog.LEAGUES[7].copy(name = "메이저리그 MLB (30팀)"), currentLeagueIdx == 7))
+        }
+    }
+    val visibleEntries = if (selectedFilter == "ALL") allEntries else allEntries.filter { it.first == selectedFilter }
+
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xEB050608)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xF5070A10)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -163,13 +185,48 @@ fun LeagueSystemModal(
                 ) {
                     Column {
                         Text("GLOBAL BASEBALL & NATIONAL TEAM", fontSize = 11.sp, color = AccentCyan, fontWeight = FontWeight.ExtraBold)
-                        Text("현실 구단 엠블럼 & 청소년·국제대회", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Text("5대 리그 전체 구단 (74팀) & 국제대회", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
                     }
                     SecondaryDarkButton(
                         text = "닫기",
                         modifier = Modifier.testTag("league_modal_close"),
                         onClick = onDismiss
                     )
+                }
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val filters = listOf(
+                        "ALL" to "전체",
+                        "HS" to "고교(12)",
+                        "UNIV" to "대학(10)",
+                        "KBO" to "KBO(10)",
+                        "NPB" to "NPB(12)",
+                        "MLB" to "MLB(30)"
+                    )
+                    filters.forEach { (key, label) ->
+                        val active = selectedFilter == key
+                        Surface(
+                            color = if (active) AccentLimeDim else BgCard,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, if (active) AccentLime else BorderColor),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { selectedFilter = key }
+                                .testTag("league_filter_$key")
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) AccentLime else TextSecondary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider(color = BorderColor)
@@ -179,42 +236,88 @@ fun LeagueSystemModal(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    item {
-                        SectionBox(borderColor = AccentGold) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("🇰🇷 한국 기준 청소년 · 국제대회 일정", fontSize = 13.sp, fontWeight = FontWeight.Black, color = AccentGold)
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    ClubLogoBadge("대한민국 대표팀", size = 22.dp)
-                                    Text("국가대표", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                    if (selectedFilter == "ALL") {
+                        item {
+                            SectionBox(borderColor = AccentGold) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("🇰🇷 한국 기준 청소년 · 국제대회 일정", fontSize = 13.sp, fontWeight = FontWeight.Black, color = AccentGold)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        ClubLogoBadge("대한민국 대표팀", size = 22.dp)
+                                        Text("국가대표", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
                                 }
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                GameCatalog.KOREAN_TOURNAMENTS.forEach { tr ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        Surface(
-                                            color = if (tr.stage == "HIGH") Color(0xFF1E3A8A) else Color(0xFF7C2D12),
-                                            shape = RoundedCornerShape(4.dp)
+                                Spacer(Modifier.height(8.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                    Text(
+                                        text = "${currentYear}년 기준 실제 대회 주기 & 개최 여부",
+                                        fontSize = 10.sp,
+                                        color = AccentCyan,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    GameCatalog.INTL_TOURNAMENT_SCHEDULES.forEach { tr ->
+                                        val isHeld = com.example.engine.BaseballEngine.isTournamentHeldInYear(tr.id, currentYear)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .testTag("intl_schedule_${tr.id}"),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.Top
                                         ) {
-                                            Text(
-                                                text = if (tr.stage == "HIGH") "고교" else "프로",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = Color.White,
-                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                                            )
+                                            Surface(
+                                                color = if (isHeld) Color(0xFF14532D) else Color(0xFF1F2937),
+                                                shape = RoundedCornerShape(4.dp),
+                                                border = BorderStroke(1.dp, if (isHeld) AccentLime else BorderColor)
+                                            ) {
+                                                Text(
+                                                    text = if (isHeld) "올해 개최!" else "비개최 연도",
+                                                    fontSize = 8.5.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (isHeld) AccentLime else TextSecondary,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${tr.name} · ${tr.month}월",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (isHeld) Color.White else Color(0xFF9CA3AF)
+                                                )
+                                                Text(
+                                                    text = "${tr.eligibleLabel} · ${tr.cycleLabel} · ${tr.desc}",
+                                                    fontSize = 9.5.sp,
+                                                    color = TextSecondary
+                                                )
+                                            }
                                         }
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("${tr.name} (${tr.period})", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                            Text(tr.desc, fontSize = 10.sp, color = TextSecondary)
+                                    }
+                                    HorizontalDivider(color = BorderColor)
+                                    GameCatalog.KOREAN_TOURNAMENTS.forEach { tr ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Surface(
+                                                color = if (tr.stage == "HIGH") Color(0xFF1E3A8A) else Color(0xFF7C2D12),
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (tr.stage == "HIGH") "고교" else "프로",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = Color.White,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text("${tr.name} (${tr.period})", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                                Text(tr.desc, fontSize = 10.sp, color = TextSecondary)
+                                            }
                                         }
                                     }
                                 }
@@ -222,8 +325,7 @@ fun LeagueSystemModal(
                         }
                     }
 
-                    itemsIndexed(GameCatalog.LEAGUES) { idx, league ->
-                        val isMyLeague = idx == currentLeagueIdx
+                    itemsIndexed(visibleEntries) { _, (_, league, isMyLeague) ->
                         SectionBox(borderColor = if (isMyLeague) AccentLime else BorderColor) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -259,7 +361,7 @@ fun LeagueSystemModal(
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = if (league.salary > 0L) "평균 기본 연봉: ${GameCatalog.formatNumber(league.salary)}원" else "아마추어 고교 무대 (무급 · 드래프트 도전)",
+                                text = if (league.salary > 0L) "평균 기본 연봉: ${GameCatalog.formatNumber(league.salary)}원" else "아마추어 무대 (무급 · 드래프트 도전)",
                                 fontSize = 11.sp,
                                 color = TextSecondary
                             )
@@ -269,7 +371,6 @@ fun LeagueSystemModal(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 league.teams.forEach { team ->
-                                    val brand = GameCatalog.getTeamBrand(team)
                                     val isMe = isMyLeague && team == currentTeam
                                     Surface(
                                         color = if (isMe) Color(0xFF1F2B13) else Color(0xFF10131A),

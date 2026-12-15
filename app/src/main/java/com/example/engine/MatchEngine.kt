@@ -25,9 +25,10 @@ object MatchEngine {
         } else {
             0.312
         }
-        val tierLabel = if (p.leagueIdx <= 2) "${p.gradeYear}학년" else "1군"
+        val tierLabel = if (p.leagueIdx <= 2) "${p.gradeYear}학년" else if (state.isFuturesLeague) "2군" else "1군"
+        val heroSlotIdx = if (p.role == "batter") (state.battingOrder - 1).coerceIn(0, 8) else 8
         return LINEUP_POS.mapIndexed { idx, pos ->
-            if (isHome && ((p.role == "batter" && idx == 3) || (p.role == "pitcher" && idx == 8))) {
+            if (isHome && idx == heroSlotIdx) {
                 LineupPlayer(
                     pos = p.pos,
                     name = p.name,
@@ -177,17 +178,39 @@ object MatchEngine {
         val eye = BaseballEngine.getEffectiveStat(gameState, "eye")
         val con = BaseballEngine.getEffectiveStat(gameState, "contact")
         val pow = BaseballEngine.getEffectiveStat(gameState, "power")
+        val spd = BaseballEngine.getEffectiveStat(gameState, "speed")
+        val rng = BaseballEngine.getEffectiveStat(gameState, "range")
+        val hnd = BaseballEngine.getEffectiveStat(gameState, "handling")
         val vel = BaseballEngine.getEffectiveStat(gameState, "velocity")
         val ctrl = BaseballEngine.getEffectiveStat(gameState, "control")
+        val manualBoost = sim.manualBoost
 
         val isPitchingHalf = !m.isBottom
         m = if (isPitchingHalf) {
-            m.copy(myStaffPitches = m.myStaffPitches + 1)
+            m.copy(myStaffPitches = m.myStaffPitches + 1, manualBoost = null)
         } else {
-            m.copy(oppPitcherPitches = m.oppPitcherPitches + 1)
+            m.copy(oppPitcherPitches = m.oppPitcherPitches + 1, manualBoost = null)
         }
         val formBonus = ((gameState.resources.condition - 50) + (gameState.resources.motivation - 50)) * 0.0008
         val stamLossMult = max(0.55f, 1f - (BaseballEngine.getEffectiveStat(gameState, "pitchStamina") - 20) * 0.004f)
+        val defSuppress = if (isPitchingHalf) {
+            ((rng + hnd) * 0.5 * 0.0018) + (spd * 0.0010)
+        } else {
+            0.0
+        }
+        val fatiguePen = if (isPitchingHalf) getPitcherFatiguePenalty(m.myStaffPitches) else 0.0
+        val manualBatHitAdd = when {
+            !isPitchingHalf && manualBoost == "contact" -> 0.15
+            !isPitchingHalf && manualBoost == "power" -> 0.08
+            else -> 0.0
+        }
+        val manualBatHrAdd = if (!isPitchingHalf && manualBoost == "power") 0.15 else 0.0
+        val manualPitAdd = when {
+            isPitchingHalf && manualBoost == "fastball" -> 0.14
+            isPitchingHalf && manualBoost == "slider" -> 0.12
+            isPitchingHalf && manualBoost == "pitch" -> 0.12
+            else -> 0.0
+        }
 
         if (isPitchingHalf && p.role == "pitcher" && h.stamina > 18f && h.pitches < 98 && m.inning <= 6) {
             h = h.copy(pitches = h.pitches + 1, stamina = max(0f, h.stamina - 0.85f * stamLossMult))
@@ -196,9 +219,23 @@ object MatchEngine {
         val skillBias = if (p.role == "batter" && !isPitchingHalf) {
             ((con * 0.5 + pow * 0.3 + eye * 0.2) - (m.oppPitcherVel * 0.5 + m.oppPitcherCtrl * 0.5)) * 0.004 + formBonus
         } else if (p.role == "pitcher" && isPitchingHalf) {
-            ((vel * 0.5 + ctrl * 0.5) - m.oppTeamOvr) * 0.004 + formBonus
+            ((vel * 0.5 + ctrl * 0.5) - m.oppTeamOvr) * 0.004 + formBonus + defSuppress + manualPitAdd - fatiguePen
         } else {
-            ((m.myTeamOvr - m.oppTeamOvr) * 0.0025).coerceIn(-0.04, 0.04)
+            ((m.myTeamOvr - m.oppTeamOvr) * 0.0025).coerceIn(-0.04, 0.04) + defSuppress + manualPitAdd - fatiguePen
+        }
+
+        if (manualBoost != null) {
+            val tacticLabel = when (manualBoost) {
+                "power" -> "💥 강공 풀스윙 작전 지시!"
+                "contact" -> "🎯 정교한 컨택 작전 지시!"
+                "fastball" -> "🔥 하이패스트볼 승부 지시!"
+                "slider" -> "🌀 바깥쪽 슬라이더 유도 지시!"
+                "pitch" -> "🔥 전력투구/집중수비 지시!"
+                else -> ""
+            }
+            if (tacticLabel.isNotEmpty()) {
+                newLogs.add(MatchPlayLog("[${m.inning}회${if (isPitchingHalf) "초" else "말"}] ⚡ $tacticLabel", "hero-event"))
+            }
         }
 
         val activeBatter = if (isPitchingHalf) {
@@ -272,7 +309,11 @@ object MatchEngine {
                     val nextStrikes = m.strikes + 1
                     val whiff = random.nextDouble() < 0.45
                     soundCue = if (whiff) MatchSoundCue.SWING_MISS else MatchSoundCue.MITT_POP
-                    pitcherLog = "${if (whiff) "헛스윙" else "루킹"} 스트라이크! (${m.balls}B-${nextStrikes}S)"
+                    pitcherLog = when {
+                        isPitchingHalf && manualBoost == "fastball" -> "하이패스트볼 헛스윙! (${m.balls}B-${nextStrikes}S)"
+                        isPitchingHalf && manualBoost == "slider" -> "바깥쪽 슬라이더 루킹! (${m.balls}B-${nextStrikes}S)"
+                        else -> "${if (whiff) "헛스윙" else "루킹"} 스트라이크! (${m.balls}B-${nextStrikes}S)"
+                    }
                     lastBanner = "스트라이크 (${m.balls}-${nextStrikes})"
                     if (nextStrikes >= 3) {
                         animType = "strike"
@@ -300,11 +341,15 @@ object MatchEngine {
                 }
             }
             else -> {
-                val hitChance = (0.31 + if (!isPitchingHalf) skillBias else -skillBias).coerceIn(0.18, 0.48)
+                val hitChance = (0.31 + if (!isPitchingHalf) skillBias + manualBatHitAdd else -skillBias).coerceIn(0.14, 0.65)
                 val isHit = random.nextDouble() < hitChance
                 if (isHit) {
                     val hrRoll = random.nextDouble()
-                    val hrThreshold = if (!isPitchingHalf && p.role == "batter") (0.08 + (pow - 20) * 0.0022).coerceIn(0.06, 0.28) else 0.11
+                    val hrThreshold = if (!isPitchingHalf && p.role == "batter") {
+                        (0.08 + (pow - 20) * 0.0022 + manualBatHrAdd).coerceIn(0.06, 0.42)
+                    } else {
+                        (0.11 + manualBatHrAdd).coerceIn(0.06, 0.32)
+                    }
                     val isHr = hrRoll < hrThreshold
                     val isDouble = !isHr && random.nextDouble() < 0.24
                     val stepCount = when {
@@ -405,7 +450,7 @@ object MatchEngine {
         }
 
         val p = gameState.player
-        var m = sim.copy(balls = 0, strikes = 0)
+        var m = sim.copy(balls = 0, strikes = 0, manualBoost = null)
         var h = sim.hero
         val newLogs = sim.logs.toMutableList()
         var animActive = false
@@ -835,11 +880,12 @@ object MatchEngine {
 
         val wasIntl = state.activeIntlEvent != null
         val wasPostseason = if (!wasIntl) state.activePostseasonStage else null
-        var matchPay = 0L
+        val fandomTier = BaseballEngine.getFandomTierInfo(state.fans)
+        var matchPay = fandomTier.sponsorBonus + if (state.investments["gear"] == true) 30_000L else 0L
         if (p.leagueIdx >= 3) {
             val basePay = if (isWin) 120_000L else 50_000L
             val bonusPct = BaseballEngine.getIncomeMultiplierPct(state)
-            matchPay = (basePay * (1.0 + bonusPct / 100.0)).roundToInt().toLong()
+            matchPay += (basePay * (1.0 + bonusPct / 100.0)).roundToInt().toLong()
         }
         if (wasIntl) {
             matchPay += if (isWin) 300_000L else 100_000L
@@ -1006,6 +1052,83 @@ object MatchEngine {
         }
         val latestHeadline = newsList.firstOrNull()?.title ?: matchTitle
 
+        val fanDelta = (if (isWin) 400 else 80) +
+            (if (p.role == "batter") h.hits * 180 + h.hr * 650 + h.rbi * 150 + h.walks * 40 else h.so * 90) +
+            (if (wasPostseason != null && isWin) 15000 else 0) +
+            (if (wasIntl) 5000 else 0)
+
+        var nextFutures = state.isFuturesLeague
+        var nextSlump = state.slumpScore
+        var nextOrder = state.battingOrder.coerceIn(1, 9)
+        val leagueAvg = BaseballEngine.getLeagueAverageOvr(p.leagueIdx)
+        val leagueLabel = GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }.name
+        if (nextFutures && (h.hits >= 2 || h.hr >= 1 || h.so >= 4 || updatedOvr >= leagueAvg)) {
+            nextFutures = false
+            nextSlump = 0
+            nextOrder = 6
+            newsList.add(
+                0,
+                NewsArticle(
+                    category = "1군 콜업",
+                    title = "🚀 [$leagueLabel 전격 콜업!] ${p.name}, 주전 엔트리 등록!",
+                    body = "눈부신 활약으로 주전/1군 로스터 콜업 및 6번 타자 배치를 확정했습니다.",
+                    dateStr = dateStr
+                )
+            )
+        } else if (!nextFutures) {
+            val weakGame = if (p.role == "batter") h.hits <= 1 else (h.er >= 4 || h.ipOuts < 9)
+            nextSlump = if (weakGame) nextSlump + 1 else max(0, nextSlump - 1)
+            if (nextSlump >= 4 && updatedOvr < leagueAvg + 2) {
+                nextFutures = true
+                nextSlump = 0
+                nextOrder = 8
+                newsList.add(
+                    0,
+                    NewsArticle(
+                        category = "2군 강등",
+                        title = "📉 [$leagueLabel 2군/후보 조정] ${p.name}, 슬럼프 조정 지시",
+                        body = "최근 경기 부진이 이어져 후보/2군 재조정 로스터로 내려갔습니다. 맹활약 시 즉시 콜업됩니다.",
+                        dateStr = dateStr
+                    )
+                )
+            } else if (p.role == "batter" && h.hits >= 2 && nextOrder > 3) {
+                nextOrder--
+                val promoIdx = if (state.activeIntlEvent == null && nextIntlEvent != null && newsList.firstOrNull()?.category == "국가대표") 1 else 0
+                newsList.add(
+                    promoIdx,
+                    NewsArticle(
+                        category = "타순 승격",
+                        title = "📈 [타순 승격] ${p.name}, ${nextOrder}번 중심타선 전진 배치!",
+                        body = "멀티히트 활약이 인정받아 다음 경기부터 ${nextOrder}번 타순으로 출전합니다.",
+                        dateStr = dateStr
+                    )
+                )
+            }
+        }
+
+        // v13 저체력 강행 출장 시 부상 리스크
+        var nextInjuryWeeks = state.injuryWeeks
+        val hpAfter = max(10, state.resources.hp - 25)
+        if (nextInjuryWeeks == 0) {
+            val injProb = if (state.resources.hp < 30) {
+                if (state.investments["physio"] == true) 0.14 else 0.28
+            } else 0.02
+            if (random.nextDouble() < injProb) {
+                nextInjuryWeeks = 2 + random.nextInt(3)
+                val injType = listOf("햄스트링 미세 손상", "어깨 염증", "팔꿈치 피로 누적", "손목 염좌")[random.nextInt(4)]
+                newsList.add(
+                    0,
+                    NewsArticle(
+                        category = "부상 발생",
+                        title = "🚑 [부상 발생] ${p.name}, '$injType' (${nextInjuryWeeks}주 재활)",
+                        body = "피로 누적으로 부상이 발생했습니다. 휴식 및 재활을 통해 컨디션을 회복하세요.",
+                        dateStr = dateStr
+                    )
+                )
+            }
+        }
+        val finalHeadline = newsList.firstOrNull()?.title ?: latestHeadline
+
         var nextState = state.copy(
             player = p.copy(famePoints = nextFamePoints, fameRank = nextFameRank),
             date = state.date.copy(
@@ -1015,7 +1138,7 @@ object MatchEngine {
             ),
             resources = state.resources.copy(
                 money = state.resources.money + matchPay,
-                hp = max(10, state.resources.hp - 25),
+                hp = hpAfter,
                 motivation = nextMot,
                 condition = nextCond
             ),
@@ -1024,14 +1147,19 @@ object MatchEngine {
             seasonStats = updatedSeason,
             careerStats = updatedCareer,
             gameLogs = (listOf(logEntry) + state.gameLogs).take(60),
-            newsHeadline = latestHeadline,
+            newsHeadline = finalHeadline,
             newsArchive = newsList.take(25),
             teamStandings = updatedStandings,
             activeIntlEvent = nextIntlEvent,
             activePostseasonStage = nextPostseasonStage,
             goldMedals = nextGoldMedals,
             hofScore = state.hofScore + hofDelta,
-            titles = nextTitles
+            titles = nextTitles,
+            fans = max(0, state.fans + fanDelta),
+            isFuturesLeague = nextFutures,
+            slumpScore = nextSlump,
+            injuryWeeks = nextInjuryWeeks,
+            battingOrder = nextOrder
         )
 
         nextState = BaseballEngine.updateMissionProgress(nextState, "hits", h.hits)
@@ -1054,6 +1182,11 @@ object MatchEngine {
             matchPay = matchPay
         )
         return nextState to finalSim
+    }
+
+    fun getPitcherFatiguePenalty(pitchCount: Int): Double {
+        if (pitchCount <= 75) return 0.0
+        return min(0.22, (pitchCount - 75) * 0.0045)
     }
 
     private fun computeFameRank(fp: Int): String = when {

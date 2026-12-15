@@ -54,7 +54,11 @@ object GameCatalog {
             tier = 4,
             country = "JP",
             salary = 450_000_000L,
-            teams = listOf("요미우리 자이언츠", "한신 타이거스", "소프트뱅크 호크스", "오릭스 버팔로즈", "야쿠르트 스왈로즈", "지바 롯데 마린스", "니혼햄 파이터스", "히로시마 카프")
+            teams = listOf(
+                "요미우리 자이언츠", "한신 타이거스", "요코하마 DeNA 베이스타즈", "히로시마 카프",
+                "야쿠르트 스왈로즈", "주니치 드래곤즈", "소프트뱅크 호크스", "니혼햄 파이터스",
+                "지바 롯데 마린스", "라쿠텐 골든이글스", "오릭스 버팔로즈", "세이부 라이온즈"
+            )
         ),
         LeagueDefinition(
             id = "MLB_AAA",
@@ -70,8 +74,32 @@ object GameCatalog {
             tier = 5,
             country = "US",
             salary = 2_500_000_000L,
-            teams = listOf("LA 다저스", "뉴욕 양키스", "애틀랜타 브레이브스", "휴스턴 애스트로스", "샌디에이고 파드리스", "샌프란시스코 자이언츠", "텍사스 레인저스", "보스턴 레드삭스")
+            teams = listOf(
+                "LA 다저스", "뉴욕 양키스", "뉴욕 메츠", "보스턴 레드삭스", "애틀랜타 브레이브스",
+                "휴스턴 애스트로스", "필라델피아 필리스", "샌디에이고 파드리스", "샌프란시스코 자이언츠", "텍사스 레인저스",
+                "볼티모어 오리올스", "시애틀 매리너스", "시카고 컵스", "세인트루이스 카디널스", "토론토 블루제이스",
+                "탬파베이 레이스", "클리블랜드 가디언스", "미네소타 트윈스", "디트로이트 타이거즈", "캔자스시티 로열스",
+                "시카고 화이트삭스", "LA 에인절스", "애슬레틱스", "애리조나 다이아몬드백스", "콜로라도 로키스",
+                "밀워키 브루어스", "신시내티 레즈", "피츠버그 파이리츠", "워싱턴 내셔널스", "마이애미 말린스"
+            )
         )
+    )
+
+    val UNIV_LEAGUE_INFO = LeagueDefinition(
+        id = "UNIV",
+        name = "대학야구 U-리그",
+        tier = 2,
+        country = "KR",
+        salary = 0L,
+        teams = listOf(
+            "연세대", "고려대", "성균관대", "한양대", "중앙대",
+            "경희대", "동국대", "단국대", "영남대", "동의대"
+        )
+    )
+
+    val HIGH_SCHOOL_ALL_TEAMS = listOf(
+        "휘문고", "덕수고", "경기고", "서울고", "북일고", "광주제일고",
+        "경북고", "부산고", "마산용마고", "인천고", "전주고", "유신고"
     )
 
     val BATTER_BATTING_STATS = listOf(
@@ -151,6 +179,112 @@ object GameCatalog {
         FacilityDefinition("fac_20", "월드 클래스 야구 아카데미 본부", 50_000_000L, 175, "전 능력치", "전 세계 최고 시설 통합 소유 (경험치 +175%)")
     )
 
+    val CORE_FACILITIES: List<CoreFacilityDefinition> = listOf(
+        CoreFacilityDefinition(
+            key = "batting",
+            name = "타격능력 훈련센터",
+            stats = listOf("contact", "power"),
+            desc = "고강도 타격 (HP -20 · 동기 +4 · 컨디 -3)",
+            hpDelta = -20,
+            motiDelta = 4,
+            condDelta = -3
+        ),
+        CoreFacilityDefinition(
+            key = "pitching",
+            name = "투구능력 피칭랩",
+            stats = listOf("velocity", "control"),
+            desc = "전력 피칭 (HP -24 · 동기 +5 · 컨디 -5)",
+            hpDelta = -24,
+            motiDelta = 5,
+            condDelta = -5
+        ),
+        CoreFacilityDefinition(
+            key = "defense",
+            name = "수비능력 패시브존",
+            stats = listOf("range", "speed"),
+            desc = "펑고·주루 (HP -16 · 동기 +3 · 컨디 -2)",
+            hpDelta = -16,
+            motiDelta = 3,
+            condDelta = -2
+        ),
+        CoreFacilityDefinition(
+            key = "recovery",
+            name = "스포츠과학 리커버리",
+            stats = listOf("control", "speed"),
+            desc = "회복·멘탈 훈련 (HP +18 · 동기 +8 · 컨디 +12)",
+            hpDelta = 18,
+            motiDelta = 8,
+            condDelta = 12
+        )
+    )
+
+    val INITIAL_PART_TIME_JOBS: List<PartTimeJob> = listOf(
+        PartTimeJob(
+            id = "pt1",
+            name = "야구장 배트보이·볼보이",
+            level = 1,
+            exp = 0,
+            basePay = 12_000L,
+            hpDelta = -10,
+            motiDelta = 4,
+            condDelta = -3,
+            reqStat = "speed",
+            desc = "주력 비례 고수익"
+        ),
+        PartTimeJob(
+            id = "pt2",
+            name = "유소년 야구교실 보조코치",
+            level = 1,
+            exp = 0,
+            basePay = 20_000L,
+            hpDelta = -14,
+            motiDelta = 6,
+            condDelta = -4,
+            reqStat = "contact",
+            desc = "컨택 비례 고수익"
+        ),
+        PartTimeJob(
+            id = "pt3",
+            name = "실내 스크린야구장 피칭매니저",
+            level = 1,
+            exp = 0,
+            basePay = 25_000L,
+            hpDelta = -12,
+            motiDelta = 3,
+            condDelta = -3,
+            reqStat = "velocity",
+            desc = "구속 비례 고수익"
+        ),
+        PartTimeJob(
+            id = "pt4",
+            name = "배트·글러브 수제 공방 어시스트",
+            level = 1,
+            exp = 0,
+            basePay = 30_000L,
+            hpDelta = -15,
+            motiDelta = 5,
+            condDelta = -2,
+            reqStat = "range",
+            desc = "수비범위 비례 고수익"
+        ),
+        PartTimeJob(
+            id = "pt5",
+            name = "야구 방송 전력분석 데이터 알바",
+            level = 1,
+            exp = 0,
+            basePay = 38_000L,
+            hpDelta = -8,
+            motiDelta = 7,
+            condDelta = -2,
+            reqStat = "control",
+            desc = "제구 비례 고수익"
+        )
+    )
+
+    val FACILITIES_BY_ID: Map<String, FacilityDefinition> by lazy {
+        FACILITIES_DB.associateBy { it.id }
+    }
+
     val EQUIPMENT_SLOTS = listOf("배트", "글러브", "고글", "스파이크", "배팅글러브", "투수용품", "특수장비")
 
     val EQUIPMENT_DB: List<EquipmentDefinition> = listOf(
@@ -186,6 +320,10 @@ object GameCatalog {
         EquipmentDefinition("eq_spc_2", "특수장비", "all", "생체리듬 스마트 암밴드", "S", 1_100_000L, mapOf("mental" to 13, "clutch" to 12, "momentum" to 12)),
         EquipmentDefinition("eq_spc_3", "특수장비", "all", "명예의 전당 유산 링", "SS", 6_000_000L, mapOf("clutch" to 18, "mental" to 18, "power" to 14, "velocity" to 14))
     )
+
+    val EQUIPMENT_BY_ID: Map<String, EquipmentDefinition> by lazy {
+        EQUIPMENT_DB.associateBy { it.id }
+    }
 
     private data class SkillCore(
         val name: String,
@@ -255,15 +393,19 @@ object GameCatalog {
         list
     }
 
+    val SKILL_BY_ID: Map<String, SkillCardTemplate> by lazy {
+        SKILL_CARDS_DB.associateBy { it.id }
+    }
+
     val INITIAL_BONDS: List<BondPerson> = listOf(
-        BondPerson("b_coach", "김성근수 감독", "감독", 15, 100, "출전 기회 & 훈련 경험치 +5%"),
-        BondPerson("b_friend1", "강태양 (포수)", "학교 친구", 25, 100, "배터리 호흡 & 멘탈 경험치 +8%"),
-        BondPerson("b_friend2", "박지훈 (유격수)", "학교 친구", 20, 100, "수비·주력 합동 훈련 경험치 +8%"),
-        BondPerson("b_manager", "한서연 (매니저)", "학교 친구", 18, 100, "훈련 후 체력 회복량 +8 보너스"),
-        BondPerson("b_scout", "최진우 스카우터", "외부 인물", 5, 100, "드래프트 지명 순위·계약금 유리"),
-        BondPerson("b_trainer", "이도현 재활코치", "외부 인물", 10, 100, "부상 방지 & 기초체력 경험치 +10%"),
-        BondPerson("b_agent", "제이슨 킴 (에이전트)", "외부 인물", 0, 100, "FA·해외 이적 계약금 협상력 +15%"),
-        BondPerson("b_legend", "박찬호프 (전설 선배)", "외부 인물", 5, 100, "S/SS급 스킬 발동 & 멘탈 +12%")
+        BondPerson("b_coach", "김성근수 감독", "감독", 15, 100, "출전 기회 & 훈련 경험치 +5%", status = "은사", romanceable = false),
+        BondPerson("b_friend1", "강태양 (포수)", "학교 친구", 25, 100, "배터리 호흡 & 멘탈 경험치 +8%", status = "동료", romanceable = false),
+        BondPerson("b_friend2", "박지훈 (유격수)", "학교 친구", 20, 100, "수비·주력 합동 훈련 경험치 +8%", status = "동료", romanceable = false),
+        BondPerson("b_manager", "한서아 (아나운서/매니저)", "연애 가능", 45, 100, "호감 80% 연애 · 100% 결혼 (체력회복 +8)", status = "지인", romanceable = true),
+        BondPerson("b_scout", "최진우 스카우터", "외부 인물", 5, 100, "드래프트 지명 순위·계약금 유리", status = "지인", romanceable = false),
+        BondPerson("b_trainer", "윤채원 (스포츠 모델/코치)", "연애 가능", 40, 100, "호감 80% 연애 · 100% 결혼 (부상방지 +10%)", status = "지인", romanceable = true),
+        BondPerson("b_agent", "제이슨 킴 (에이전트)", "외부 인물", 0, 100, "FA·해외 이적 계약금 협상력 +15%", status = "지인", romanceable = false),
+        BondPerson("b_legend", "박찬호프 (전설 선배)", "외부 인물", 5, 100, "S/SS급 스킬 발동 & 멘탈 +12%", status = "은사", romanceable = false)
     )
 
     val TROPHIES_DB: List<TrophyItem> = listOf(
@@ -354,12 +496,15 @@ object GameCatalog {
         "workhorse" to "강철 체력 (체력/멘탈 특화)"
     )
 
-    val CONTRACT_CLAUSE_OPTIONS = listOf(
-        "전 구단 트레이드 거부권",
-        "옵트아웃 (FA 조기선언)",
-        "옵션 / 인센티브 (+20%)",
-        "7시즌 후 MLB 포스팅 허용"
+    val DETAILED_CONTRACT_CLAUSES: List<ContractClauseOption> = listOf(
+        ContractClauseOption("ntc", "전 구단 트레이드 거부권 (NTC)", 25),
+        ContractClauseOption("optout", "2년 후 옵트아웃 (FA 재자격)", 30),
+        ContractClauseOption("incentive", "MVP / 타이틀 인센티브 보너스 (+30%)", 15),
+        ContractClauseOption("starter", "주전 출장 보장 & 타순/로테이션 우선권", 20),
+        ContractClauseOption("support", "전담 통역·트레이너 및 원정 특실 지원", 10)
     )
+
+    val CONTRACT_CLAUSE_OPTIONS = DETAILED_CONTRACT_CLAUSES.map { it.label }
 
     val DEFAULT_NEWS_ARCHIVE = listOf(
         NewsArticle(
@@ -386,45 +531,223 @@ object GameCatalog {
         TournamentStageInfo("PRO", "KBO 포스트시즌 & 한국시리즈", "프로 정규 종료 후", "와일드카드·준플레이오프·플레이오프·한국시리즈 단기전!")
     )
 
+    val RIVAL_NAMES: List<String> = listOf(
+        "김도영", "안우진", "문동주", "윤영철", "장현석", "정우주"
+    )
+
+    val WEATHERS_DB: List<WeatherOption> = listOf(
+        WeatherOption("맑음", "☀️", 0xFF1D4ED8L, 0xFF090D16L),
+        WeatherOption("구름조금", "⛅", 0xFF2563EBL, 0xFF0F172AL),
+        WeatherOption("선선한 바람", "🍃", 0xFF0F766EL, 0xFF090D16L),
+        WeatherOption("노을빛 석양", "🌅", 0xFF9A3412L, 0xFF111827L),
+        WeatherOption("야간 조명", "🌃", 0xFF1E1B4BL, 0xFF070A11L),
+        WeatherOption("촉촉한 이슬비", "🌦️", 0xFF334155L, 0xFF090D16L)
+    )
+
+    val VENUES_DB: List<String> = listOf(
+        "구장 메인 그라운드",
+        "실내 타격·투구장",
+        "불펜 마운드",
+        "외야 워닝트랙",
+        "원정 더그아웃"
+    )
+
+    val RANDOM_BUFFS_DB: List<RandomBuffDefinition> = listOf(
+        RandomBuffDefinition("sharp_eye", "⚡ 타격감 상승 (컨택 +3)", "contact", 3),
+        RandomBuffDefinition("heavy_bat", "💥 폭발적 스윙 (파워 +3)", "power", 3),
+        RandomBuffDefinition("fireball", "🔥 구위 상승 (구속 +3)", "velocity", 3),
+        RandomBuffDefinition("iron_glove", "🧤 집중 수비 (수비 +3)", "range", 3),
+        RandomBuffDefinition("jet_legs", "💨 기동력 극대화 (주력 +3)", "speed", 3),
+        RandomBuffDefinition("ice_mind", "🧠 평정심 유지 (멘탈 +3)", "mental", 3)
+    )
+
+    val RANDOM_BUFFS_BY_ID: Map<String, RandomBuffDefinition> by lazy {
+        RANDOM_BUFFS_DB.associateBy { it.id }
+    }
+
+    val INVESTMENTS_DB: List<InvestmentDefinition> = listOf(
+        InvestmentDefinition(
+            key = "agent",
+            name = "🤝 슈퍼 에이전트 선임",
+            cost = 500_000L,
+            reqOvr = 0,
+            desc = "계약 협상/조항 수락 확률 및 연봉 한도 +15%"
+        ),
+        InvestmentDefinition(
+            key = "center",
+            name = "🏢 전담 트레이닝 센터",
+            cost = 1_500_000L,
+            reqOvr = 0,
+            desc = "모든 훈련 효율(EXP) +35% 영구 증가"
+        ),
+        InvestmentDefinition(
+            key = "gear",
+            name = "👟 글로벌 용품 스폰서",
+            cost = 0L,
+            reqOvr = 62,
+            desc = "OVR 62+ 무료 체결 · 경기당 광고 수입 +30,000원"
+        ),
+        InvestmentDefinition(
+            key = "physio",
+            name = "🩺 전담 메디컬 팀",
+            cost = 800_000L,
+            reqOvr = 0,
+            desc = "휴식 시 체력(HP) 회복량 +10 추가"
+        )
+    )
+
+    val INTL_TOURNAMENT_SCHEDULES: List<IntlTournamentSchedule> = listOf(
+        IntlTournamentSchedule(
+            id = "WBC",
+            name = "월드 베이스볼 클래식 (WBC)",
+            shortName = "WBC",
+            month = 3,
+            cycleLabel = "매년 3월 (2026·2029~4년 주기)",
+            eligibleLabel = "KBO / NPB / MLB",
+            minOvr = 55,
+            rewardMoney = 150_000L,
+            rewardExp = 180,
+            desc = "세계 최고 권위 야구 국가대항전"
+        ),
+        IntlTournamentSchedule(
+            id = "OLYMPICS",
+            name = "하계 올림픽 야구",
+            shortName = "올림픽",
+            month = 7,
+            cycleLabel = "매년 7월 (2028~4년 주기)",
+            eligibleLabel = "UNIV / KBO / NPB / MLB",
+            minOvr = 52,
+            rewardMoney = 140_000L,
+            rewardExp = 160,
+            desc = "올림픽 금메달과 전 국민적 명성 획득"
+        ),
+        IntlTournamentSchedule(
+            id = "U18",
+            name = "WBSC U-18 세계청소년야구선수권",
+            shortName = "U-18",
+            month = 9,
+            cycleLabel = "매년 9월 개최",
+            eligibleLabel = "HS (고교)",
+            minOvr = 30,
+            rewardMoney = 50_000L,
+            rewardExp = 90,
+            desc = "고교 최정상 유망주들이 겨루는 세계 무대"
+        ),
+        IntlTournamentSchedule(
+            id = "ASIANGAMES",
+            name = "아시안게임 야구",
+            shortName = "아시안게임",
+            month = 9,
+            cycleLabel = "매년 9월 (2026~4년 주기)",
+            eligibleLabel = "UNIV / KBO / NPB",
+            minOvr = 48,
+            rewardMoney = 120_000L,
+            rewardExp = 140,
+            desc = "아시아 정상 탈환과 대표팀 메달 도전"
+        ),
+        IntlTournamentSchedule(
+            id = "PREMIER12",
+            name = "WBSC 프리미어12",
+            shortName = "프리미어12",
+            month = 11,
+            cycleLabel = "매년 11월 (2027~4년 주기)",
+            eligibleLabel = "KBO / NPB / MLB",
+            minOvr = 52,
+            rewardMoney = 130_000L,
+            rewardExp = 150,
+            desc = "세계 랭킹 상위 12개국 최강자전"
+        )
+    )
+
     private val TEAM_BRAND_MAP = mapOf(
+        // High School (12 realistic + legacy)
         "덕상고" to TeamBrand("🦅", 0xFF1E3A8AL, 0xFFEAB308L, "DS"),
-        "휘문고" to TeamBrand("🐯", 0xFFB91C1CL, 0xFFFCA5A5L, "HM"),
-        "북일고" to TeamBrand("🦊", 0xFFEA580CL, 0xFFFDBA74L, "BI"),
-        "경남고" to TeamBrand("🐉", 0xFF047857L, 0xFFA7F3D0L, "GN"),
+        "덕수고" to TeamBrand("🦅", 0xFF7F1D1DL, 0xFFFBBF24L, "DS"),
+        "휘문고" to TeamBrand("🐯", 0xFF1E3A8AL, 0xFFF8FAFCL, "W"),
+        "경기고" to TeamBrand("🛡️", 0xFF064E3BL, 0xFFFFFFFFL, "KG"),
+        "서울고" to TeamBrand("⚜️", 0xFF1E40AFL, 0xFFEF4444L, "S"),
+        "북일고" to TeamBrand("🦊", 0xFFEA580CL, 0xFF111827L, "BI"),
+        "광주제일고" to TeamBrand("🦁", 0xFF991B1BL, 0xFFFFFFFFL, "GJ"),
         "광주일고" to TeamBrand("🦁", 0xFFD97706L, 0xFFFDE68AL, "GJ"),
+        "경북고" to TeamBrand("🔵", 0xFF1D4ED8L, 0xFFDBEAFEL, "KB"),
+        "부산고" to TeamBrand("⚓", 0xFF0F172AL, 0xFF38BDF8L, "BS"),
+        "마산용마고" to TeamBrand("🐉", 0xFFB91C1CL, 0xFFFDE047L, "YM"),
+        "인천고" to TeamBrand("🌊", 0xFF0369A1L, 0xFFFFFFFFL, "IC"),
+        "전주고" to TeamBrand("🍀", 0xFF15803DL, 0xFFFEF08AL, "JJ"),
+        "유신고" to TeamBrand("⚡", 0xFF4338CAL, 0xFFFFFFFFL, "YS"),
+        "경남고" to TeamBrand("🐉", 0xFF047857L, 0xFFA7F3D0L, "GN"),
         "대구상원고" to TeamBrand("🦅", 0xFF2563EBL, 0xFF93C5FDL, "SG"),
         "충암고" to TeamBrand("🐺", 0xFF475569L, 0xFFCBD5E1L, "CA"),
-        "서울고" to TeamBrand("⚜️", 0xFF1E3A8AL, 0xFFF8FAFCL, "SO"),
         "신일고" to TeamBrand("🔴", 0xFFDC2626L, 0xFFF8FAFCL, "SI"),
         "군산상인고" to TeamBrand("🌊", 0xFF991B1BL, 0xFFF8FAFCL, "GS"),
-        "연세대" to TeamBrand("🦅", 0xFF1D4ED8L, 0xFFFFFFFFL, "YU"),
-        "두산 베어스" to TeamBrand("🐻", 0xFF131230L, 0xFFED1C24L, "OB"),
+        // University (10)
+        "연세대" to TeamBrand("🦅", 0xFF1E3A8AL, 0xFFFFFFFFL, "Y"),
+        "고려대" to TeamBrand("🐯", 0xFF881337L, 0xFFFFFFFFL, "K"),
+        "성균관대" to TeamBrand("🌿", 0xFF14532DL, 0xFFFACC15L, "SK"),
+        "한양대" to TeamBrand("🦁", 0xFF1D4ED8L, 0xFF93C5FDL, "HY"),
+        "중앙대" to TeamBrand("🐉", 0xFF0284C7L, 0xFFEF4444L, "CA"),
+        "경희대" to TeamBrand("🦁", 0xFF7F1D1DL, 0xFFD97706L, "KH"),
+        "동국대" to TeamBrand("🐘", 0xFFC2410CL, 0xFFFFFFFFL, "DG"),
+        "단국대" to TeamBrand("🐻", 0xFF1E40AFL, 0xFFCBD5E1L, "DK"),
+        "영남대" to TeamBrand("🦅", 0xFF0369A1L, 0xFFFBBF24L, "YN"),
+        "동의대" to TeamBrand("🐢", 0xFF0F766EL, 0xFFFFFFFFL, "DE"),
+        // KBO (10)
+        "두산 베어스" to TeamBrand("🐻", 0xFF131230L, 0xFFED1C24L, "D"),
         "LG 트윈스" to TeamBrand("👯", 0xFFC30452L, 0xFF111827L, "LG"),
         "SSG 랜더스" to TeamBrand("🛸", 0xFFCE0E2DL, 0xFFFFB81CL, "SSG"),
-        "키움 히어로즈" to TeamBrand("🦸", 0xFF820024L, 0xFFB07F4AL, "KW"),
-        "KT 위즈" to TeamBrand("🧙", 0xFF1E293BL, 0xFFEB1C24L, "KT"),
+        "키움 히어로즈" to TeamBrand("🦸", 0xFF570514L, 0xFFB07F4AL, "KH"),
+        "KT 위즈" to TeamBrand("🧙", 0xFF111827L, 0xFFEB1C24L, "KT"),
         "KIA 타이거즈" to TeamBrand("🐯", 0xFFEA0029L, 0xFF06141FL, "KIA"),
         "삼성 라이온즈" to TeamBrand("🦁", 0xFF074CA1L, 0xFFC0C0C0L, "SS"),
-        "롯데 자이언츠" to TeamBrand("🕊️", 0xFF041E42L, 0xFFD00F31L, "LT"),
-        "한화 이글스" to TeamBrand("🦅", 0xFFFF6600L, 0xFF07111FL, "HH"),
-        "NC 다이노스" to TeamBrand("🦖", 0xFF315288L, 0xFFC69214L, "NC"),
-        "요미우리 자이언츠" to TeamBrand("🧡", 0xFFEA580CL, 0xFF111827L, "YG"),
-        "한신 타이거스" to TeamBrand("🐯", 0xFFEAB308L, 0xFF111827L, "HT"),
-        "소프트뱅크 호크스" to TeamBrand("🦅", 0xFFCA8A04L, 0xFF1E293BL, "SH"),
-        "오릭스 버팔로즈" to TeamBrand("🐃", 0xFF1E3A8AL, 0xFFD4AF37L, "OB"),
-        "야쿠르트 스왈로즈" to TeamBrand("🐧", 0xFF15803DL, 0xFF1E3A8AL, "YS"),
-        "지바 롯데 마린스" to TeamBrand("⚓", 0xFF334155L, 0xFFF8FAFCL, "CLM"),
-        "니혼햄 파이터스" to TeamBrand("🦊", 0xFF0284C7L, 0xFFE2E8F0L, "NH"),
-        "히로시마 카프" to TeamBrand("🎏", 0xFFDC2626L, 0xFFF8FAFCL, "HC"),
-        "LA 다저스" to TeamBrand("💙", 0xFF005A9CL, 0xFFEF3E42L, "LA"),
-        "뉴욕 양키스" to TeamBrand("🎩", 0xFF0C2340L, 0xFFC4CED4L, "NYY"),
-        "애틀랜타 브레이브스" to TeamBrand("🪓", 0xFFCE1141L, 0xFF13274FL, "ATL"),
-        "휴스턴 애스트로스" to TeamBrand("⭐", 0xFFEB6E1FL, 0xFF002D62L, "HOU"),
+        "롯데 자이언츠" to TeamBrand("🕊️", 0xFF041E42L, 0xFFD00F31L, "G"),
+        "한화 이글스" to TeamBrand("🦅", 0xFFFF6600L, 0xFF111827L, "E"),
+        "NC 다이노스" to TeamBrand("🦖", 0xFF315288L, 0xFFC7A07AL, "NC"),
+        // NPB (12)
+        "요미우리 자이언츠" to TeamBrand("🧡", 0xFFF97316L, 0xFF111827L, "YG"),
+        "한신 타이거스" to TeamBrand("🐯", 0xFFFACC15L, 0xFF111827L, "HT"),
+        "요코하마 DeNA 베이스타즈" to TeamBrand("⭐", 0xFF00529BL, 0xFFFFFFFFL, "B"),
+        "히로시마 카프" to TeamBrand("🎏", 0xFFE60012L, 0xFFFFFFFFL, "C"),
+        "야쿠르트 스왈로즈" to TeamBrand("🐧", 0xFF003366L, 0xFF98C000L, "YS"),
+        "주니치 드래곤즈" to TeamBrand("🐉", 0xFF003399L, 0xFFFFFFFFL, "CD"),
+        "소프트뱅크 호크스" to TeamBrand("🦅", 0xFFF5C700L, 0xFF111827L, "SH"),
+        "니혼햄 파이터스" to TeamBrand("🦊", 0xFF006298L, 0xFF111827L, "F"),
+        "지바 롯데 마린스" to TeamBrand("⚓", 0xFF111827L, 0xFFFFFFFFL, "M"),
+        "라쿠텐 골든이글스" to TeamBrand("🦅", 0xFF860010L, 0xFFD4AF37L, "E"),
+        "오릭스 버팔로즈" to TeamBrand("🐃", 0xFF000033L, 0xFFB4975AL, "Bs"),
+        "세이부 라이온즈" to TeamBrand("🦁", 0xFF002157L, 0xFFFFFFFFL, "L"),
+        // MLB (30)
+        "LA 다저스" to TeamBrand("💙", 0xFF005A9CL, 0xFFFFFFFFL, "LA"),
+        "뉴욕 양키스" to TeamBrand("🎩", 0xFF0C2340L, 0xFFC4CED4L, "NY"),
+        "뉴욕 메츠" to TeamBrand("🗽", 0xFF002D72L, 0xFFFF5910L, "NYM"),
+        "보스턴 레드삭스" to TeamBrand("🧦", 0xFFBD3039L, 0xFF0C2340L, "B"),
+        "애틀랜타 브레이브스" to TeamBrand("🪓", 0xFFCE1141L, 0xFF13274FL, "A"),
+        "휴스턴 애스트로스" to TeamBrand("⭐", 0xFF002D62L, 0xFFEB6E1FL, "H"),
+        "필라델피아 필리스" to TeamBrand("🔔", 0xFFE81828L, 0xFF002D72L, "P"),
         "샌디에이고 파드리스" to TeamBrand("🤎", 0xFF2F241DL, 0xFFFFC425L, "SD"),
         "샌프란시스코 자이언츠" to TeamBrand("🌉", 0xFFFD5A1EL, 0xFF27251FL, "SF"),
         "샌프란시스코" to TeamBrand("🌉", 0xFFFD5A1EL, 0xFF27251FL, "SF"),
-        "텍사스 레인저스" to TeamBrand("🤠", 0xFF003278L, 0xFFC0111FL, "TEX"),
-        "보스턴 레드삭스" to TeamBrand("🧦", 0xFFBD3039L, 0xFF0C2340L, "BOS"),
+        "텍사스 레인저스" to TeamBrand("🤠", 0xFF003278L, 0xFFC0111FL, "T"),
+        "볼티모어 오리올스" to TeamBrand("🟠", 0xFFDF4601L, 0xFF111827L, "BAL"),
+        "시애틀 매리너스" to TeamBrand("🧭", 0xFF0C2C56L, 0xFF005C5CL, "SEA"),
+        "시카고 컵스" to TeamBrand("🐻", 0xFF0E3386L, 0xFFCC3433L, "CHC"),
+        "세인트루이스 카디널스" to TeamBrand("🐦", 0xFFC41E3AL, 0xFF0C2340L, "STL"),
+        "토론토 블루제이스" to TeamBrand("🍁", 0xFF134A8EL, 0xFF1D2D5CL, "TOR"),
+        "탬파베이 레이스" to TeamBrand("🌊", 0xFF092C5CL, 0xFF8FBCE6L, "TB"),
+        "클리블랜드 가디언스" to TeamBrand("🛡️", 0xFF00385DL, 0xFFE50022L, "CLE"),
+        "미네소타 트윈스" to TeamBrand("🤝", 0xFF002B5CL, 0xFFD31145L, "MIN"),
+        "디트로이트 타이거즈" to TeamBrand("🐯", 0xFF0C2340L, 0xFFFA4616L, "DET"),
+        "캔자스시티 로열스" to TeamBrand("👑", 0xFF004687L, 0xFFBD9B60L, "KC"),
+        "시카고 화이트삭스" to TeamBrand("⚫", 0xFF27251FL, 0xFFC4CED4L, "CWS"),
+        "LA 에인절스" to TeamBrand("😇", 0xFFBA0021L, 0xFF003263L, "LAA"),
+        "애슬레틱스" to TeamBrand("🐘", 0xFF003831L, 0xFFEFB21EL, "OAK"),
+        "애리조나 다이아몬드백스" to TeamBrand("🐍", 0xFFA71930L, 0xFFE3D4ADL, "ARI"),
+        "콜로라도 로키스" to TeamBrand("⛰️", 0xFF333366L, 0xFFC4CED4L, "COL"),
+        "밀워키 브루어스" to TeamBrand("🧤", 0xFF12284BL, 0xFFFFC52FL, "MIL"),
+        "신시내티 레즈" to TeamBrand("🔴", 0xFFC6011FL, 0xFF111827L, "CIN"),
+        "피츠버그 파이리츠" to TeamBrand("🏴‍☠️", 0xFF27251FL, 0xFFFDB827L, "PIT"),
+        "워싱턴 내셔널스" to TeamBrand("🏛️", 0xFFAB0003L, 0xFF14225AL, "WSH"),
+        "마이애미 말린스" to TeamBrand("🐟", 0xFF00A3E0L, 0xFFEF3340L, "MIA"),
+        // National Teams
         "대한민국 대표팀" to TeamBrand("🇰🇷", 0xFF003478L, 0xFFC60C30L, "KOR"),
         "일본 대표팀" to TeamBrand("🇯🇵", 0xFF1E293BL, 0xFFDC2626L, "JPN"),
         "미국 대표팀" to TeamBrand("🇺🇸", 0xFF1D4ED8L, 0xFFDC2626L, "USA"),

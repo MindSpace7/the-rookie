@@ -1,0 +1,2505 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>BASEBALL CAREER 3D PRO v8</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+<style>
+  :root {
+    --bg: #04060a;
+    --panel: #0b0f19;
+    --panel-2: #121826;
+    --border: rgba(255,255,255,0.14);
+    --gold: #facc15;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --red: #ef4444;
+    --cyan: #38bdf8;
+    --pink: #f43f5e;
+    --text: #ffffff;
+    --sub: #cbd5e1;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    letter-spacing: -0.02em;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 16px));
+  }
+
+  /* 상단 헤더 */
+  header {
+    background: #090d16;
+    border-bottom: 1px solid var(--border);
+    padding: 7px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+  }
+  .brand { font-weight: 900; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .stage-pill { background: #1d4ed8; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 800; }
+  .intl-pill { background: linear-gradient(135deg, #dc2626, #2563eb); padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 800; display: none; }
+  .intl-pill.active { display: inline-block; }
+
+  .header-right { display: flex; gap: 4px; font-weight: 700; align-items: center; flex-wrap: wrap; font-size: 11px; }
+  .chip { background: var(--panel-2); padding: 3px 6px; border-radius: 6px; border: 1px solid var(--border); }
+  .sound-btn {
+    background: #1e293b; border: 1px solid var(--gold); color: var(--gold);
+    border-radius: 6px; padding: 3px 7px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+
+  .news-ticker {
+    width: 100%;
+    background: #111827;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 메인 레이아웃 */
+  .main-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 270px 1fr 340px;
+    gap: 8px;
+    padding: 8px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 20px));
+  }
+  @media (max-width: 960px) {
+    .main-grid {
+      display: flex;
+      flex-direction: column;
+      padding: 6px;
+      padding-bottom: calc(100px + env(safe-area-inset-bottom, 24px));
+    }
+    .mobile-sec { display: none !important; }
+    .mobile-sec.mob-active { display: flex !important; }
+  }
+
+  /* 안드로이드 하단 고정 내비게이션 바 */
+  .mob-nav {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    min-height: calc(56px + env(safe-area-inset-bottom, 12px));
+    padding-bottom: env(safe-area-inset-bottom, 12px);
+    background: rgba(9, 13, 22, 0.98);
+    backdrop-filter: blur(8px);
+    border-top: 1px solid #334155;
+    z-index: 60;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  @media (max-width: 960px) {
+    .mob-nav { display: grid; }
+  }
+  .m-nav-btn {
+    background: none; border: none; color: #94a3b8;
+    font-size: 11px; font-weight: 800;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 5px 0;
+    cursor: pointer;
+  }
+  .m-nav-btn.active { color: var(--gold); background: rgba(250, 204, 21, 0.1); }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sec-hd {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--sub);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* 소속 구단 배너 */
+  .club-banner {
+    background: linear-gradient(145deg, #161f33, #0b101d);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 9px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .club-logo-svg { width: 34px; height: 34px; flex-shrink: 0; }
+
+  /* 홈 3D 캐릭터 뷰포트 */
+  .hero-viewport {
+    height: 152px;
+    background: radial-gradient(circle at 50% 35%, #1e293b 0%, #070a12 85%);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    position: relative;
+    overflow: hidden;
+  }
+  canvas#homeHero3d { width: 100%; height: 100%; display: block; }
+  .hero-top-badge {
+    position: absolute; top: 6px; left: 7px; right: 7px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; font-weight: 800;
+  }
+  .fan-pill {
+    background: rgba(244, 63, 94, 0.22);
+    border: 1px solid rgba(244, 63, 94, 0.65);
+    color: #fda4af;
+    padding: 2px 6px;
+    border-radius: 99px;
+  }
+  .rel-pill {
+    background: rgba(56, 189, 248, 0.2);
+    border: 1px solid rgba(56, 189, 248, 0.55);
+    color: #bae6fd;
+    padding: 2px 6px;
+    border-radius: 99px;
+  }
+  .hero-caption {
+    position: absolute; bottom: 5px; left: 7px; right: 7px;
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10.5px; font-weight: 700;
+    background: rgba(0,0,0,0.78); padding: 3px 7px; border-radius: 5px;
+  }
+
+  /* 경기일정 & 이적시장 일정 배너 */
+  .matchday-alert {
+    background: rgba(250, 204, 21, 0.16);
+    border: 1px solid var(--gold);
+    color: #fef08a;
+    border-radius: 7px;
+    padding: 5px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 5px;
+  }
+
+  /* 홈화면 HP · 동기부여 · 컨디션 초슬림 컴팩트 바 */
+  .mini-status-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: #0a0e17;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 6px;
+  }
+  .ms-cell { display: flex; flex-direction: column; gap: 2px; }
+  .ms-top { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 800; color: #cbd5e1; }
+  .ms-track { height: 3.5px; background: #1e293b; border-radius: 2px; overflow: hidden; }
+  .ms-val { height: 100%; transition: width 0.25s; }
+
+  .btn {
+    width: 100%;
+    padding: 7px 8px;
+    border-radius: 7px;
+    border: none;
+    font-size: 11.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-gold { background: linear-gradient(135deg, #facc15, #ca8a04); color: #000; }
+  .btn-blue { background: var(--blue); color: #fff; }
+  .btn-dark { background: #1e293b; color: #f8fafc; border: 1px solid var(--border); }
+  .btn-green { background: var(--green); color: #000; }
+  .btn-purple { background: #7c3aed; color: #fff; }
+
+  /* =========================================================
+     중앙: 경기 화면 (실전 타석·투구 직접 개입 + 타자/투수/수비 스탯 실시간 반영)
+     ========================================================= */
+  .broadcast-screen {
+    background: #04060a;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .score-table-wrap { overflow-x: auto; }
+  .score-table { width: 100%; min-width: 330px; border-collapse: collapse; font-size: 11px; text-align: center; background: #0a0e17; border-radius: 8px; }
+  .score-table th { color: #94a3b8; font-weight: 700; padding: 3px 2px; border-bottom: 1px solid #1e293b; }
+  .score-table td { padding: 4px 2px; font-weight: 800; color: #e2e8f0; }
+  .score-table td.t-name { text-align: left; padding-left: 7px; color: #ffffff; width: 105px; white-space: nowrap; }
+  .score-table td.inn-now { color: var(--gold); }
+  .score-table td.r-val { color: var(--gold); font-size: 12px; }
+
+  /* 위뷰 통합: HUD(스코어/BSO/주자) + 타석 타자 & 마운드 피처 동시 배치 */
+  .top-match-hud-wrap {
+    background: #0a0e17;
+    border: 1px solid #161e2e;
+    border-radius: 9px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .batter-prev-bar {
+    display: flex; align-items: center; gap: 5px; font-size: 10.5px; background: #060911;
+    padding: 3px 7px; border-radius: 6px; border: 1px solid #161e2e; flex-wrap: wrap;
+  }
+  .p-tag { padding: 1.5px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 800; background: #1e293b; color: #cbd5e1; }
+  .p-tag.hr { background: var(--gold); color: #000; }
+  .p-tag.hit { background: var(--green); color: #000; }
+  .p-tag.bb { background: var(--blue); color: #fff; }
+
+  .hud-main {
+    display: grid; grid-template-columns: 98px 1fr 98px; align-items: center;
+  }
+  .team-big { display: flex; flex-direction: column; }
+  .team-big.right { align-items: flex-end; }
+  .team-big .lbl { font-size: 10.5px; color: #e2e8f0; font-weight: 800; display: flex; align-items: center; gap: 4px; }
+  .team-big .num { font-size: 25px; font-weight: 900; line-height: 1.05; }
+  .out-row { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #cbd5e1; margin-top: 2px; }
+
+  .hud-mid { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .prob-row { width: 100%; max-width: 200px; display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 800; }
+  .prob-bar { flex: 1; height: 4.5px; background: #273244; border-radius: 3px; overflow: hidden; display: flex; }
+  .prob-fill { background: #38bdf8; height: 100%; transition: width 0.3s; }
+  .inn-title { color: var(--gold); font-size: 12px; font-weight: 900; }
+
+  .bso-base-wrap { display: flex; align-items: center; gap: 11px; }
+  .bso-stack { display: flex; flex-direction: column; gap: 2.5px; font-size: 10px; font-weight: 800; color: #94a3b8; }
+  .bso-r { display: flex; align-items: center; gap: 4px; }
+  .bso-r span { width: 10px; }
+  .bulb { width: 7.5px; height: 7.5px; border-radius: 50%; border: 1px solid #64748b; }
+  .bulb.b.on { background: #22c55e; border-color: #22c55e; }
+  .bulb.s.on { background: #facc15; border-color: #facc15; }
+  .bulb.o.on { background: #ef4444; border-color: #ef4444; }
+
+  .base-svg { width: 46px; height: 34px; }
+  .b-sq { fill: none; stroke: #64748b; stroke-width: 2; transition: 0.2s; }
+  .b-sq.on { fill: var(--gold); stroke: var(--gold); }
+
+  /* 타석 타자 & 마운드 피처 위뷰 통합 박스 */
+  .bp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .bp-box {
+    background: #0c1220; border: 1px solid #1e293b; border-top: 2.5px solid var(--gold);
+    border-radius: 7px; padding: 5px 8px;
+  }
+  .bp-box.pit { border-top-color: #38bdf8; }
+  .bp-sub { font-size: 9.5px; font-weight: 800; color: var(--gold); }
+  .bp-box.pit .bp-sub { color: #38bdf8; }
+  .bp-title { font-size: 13px; font-weight: 900; margin: 1px 0 2px; }
+  .bp-nums { display: flex; gap: 10px; font-size: 9.5px; color: #cbd5e1; }
+  .bp-nums strong { display: block; font-size: 11.5px; color: #fff; }
+
+  /* 타자·투수 실전 직접 개입 패널 (내 타석/등판 시 활성화) */
+  .manual-action-box {
+    background: linear-gradient(135deg, rgba(250,204,21,0.14), rgba(59,130,246,0.14));
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .manual-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .m-act-btn {
+    background: #0f172a; border: 1px solid #475569; color: #fff;
+    padding: 6px 4px; border-radius: 6px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .m-act-btn:hover { border-color: var(--gold); background: rgba(250,204,21,0.18); }
+
+  /* 양팀 선발 타순 리스트 */
+  .lineups-box {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #080b12;
+    border: 1px solid #161e2e; border-radius: 8px; padding: 6px; font-size: 10.5px;
+  }
+  @media (max-width: 440px) { .lineups-box { grid-template-columns: 1fr; } }
+  .lu-hd { text-align: center; color: #cbd5e1; font-weight: 800; border-bottom: 1px solid #161e2e; padding-bottom: 2px; margin-bottom: 2px; display:flex; align-items:center; justify-content:center; gap:4px; }
+  .lu-row { display: flex; align-items: center; justify-content: space-between; padding: 1.5px 4px; border-radius: 4px; }
+  .lu-row.now-bat { border: 1px solid #22c55e; background: rgba(34, 197, 94, 0.14); }
+  .lu-tag { font-size: 9px; padding: 1px 4px; border-radius: 3px; background: #1e293b; color: #cbd5e1; min-width: 32px; text-align: center; font-weight: 800; }
+  .lu-tag.hit { background: #22c55e; color: #000; }
+  .lu-tag.bb { background: #3b82f6; color: #fff; }
+  .lu-tag.hr { background: var(--gold); color: #000; }
+
+  .my-log-box {
+    background: #0a0e17; border: 1px solid #161e2e; border-left: 3.5px solid #22c55e;
+    border-radius: 7px; padding: 5px 8px; display: flex; justify-content: space-between; align-items: center; font-size: 11px;
+  }
+  .ctrl-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .c-btn {
+    background: #111827; border: 1px solid #334155; color: #f8fafc; padding: 7px 0; border-radius: 6px;
+    font-size: 11.5px; font-weight: 900; cursor: pointer;
+  }
+  .c-btn.active { border-color: #84cc16; color: #bef264; background: rgba(132, 204, 22, 0.15); }
+
+  /* =========================================================
+     우측 탭: 능력·스킬 / 훈련·알바 / 목표 / 교우·연애 / 메뉴
+     ========================================================= */
+  .rtabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px; }
+  .rtab {
+    position: relative; background: #131926; border: 1px solid var(--border); color: var(--sub);
+    padding: 6px 1px; border-radius: 6px; font-size: 10.5px; font-weight: 800; cursor: pointer;
+  }
+  .rtab.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .notif-dot {
+    position: absolute; top: -2px; right: -2px; width: 7px; height: 7px; border-radius: 50%;
+    background: #ef4444; display: none;
+  }
+  .notif-dot.show { display: block; }
+
+  .compact-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5px;
+  }
+  .compact-card {
+    background: linear-gradient(145deg, #131b2e, #0c1220);
+    border: 1px solid rgba(255,255,255,0.13);
+    border-radius: 7px;
+    padding: 5px 7px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    min-height: 38px;
+  }
+  .compact-card.locked { opacity: 0.42; cursor: not-allowed; }
+  .compact-card:hover:not(.locked) { border-color: var(--gold); }
+
+  .badge-3d {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 30% 25%, #3b82f6, #0f172a);
+    box-shadow: 0 2px 5px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.35);
+    overflow: hidden;
+  }
+  .cc-body { flex: 1; min-width: 0; }
+  .cc-top { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc-sub { font-size: 9px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+
+  /* 60% 이상 축소된 목표탭 초컴팩트 리스트 */
+  .goal-scroll-compact {
+    max-height: 330px;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2.5px;
+  }
+  .g-item-mini {
+    background: #0e1420;
+    border-left: 2.5px solid #475569;
+    padding: 2.5px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+  .g-item-mini.claimable { border-left-color: var(--gold); background: rgba(250, 204, 21, 0.16); }
+  .g-item-mini.claimed { border-left-color: #22c55e; opacity: 0.45; }
+
+  /* 3D 입체 인물 초상화 */
+  .portrait-3d {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.7), inset 0 1.5px 2px rgba(255,255,255,0.4);
+    border: 1.5px solid rgba(250, 204, 21, 0.5);
+    overflow: hidden;
+    background: #1e293b;
+  }
+
+  /* 모달 */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.86);
+    display: none; align-items: center; justify-content: center;
+    z-index: 99;
+    padding: 12px;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 16px));
+  }
+  .modal-bg.open { display: flex; }
+  .modal-box {
+    background: #0f172a; border: 1px solid #334155; border-radius: 13px;
+    width: 100%; max-width: 580px;
+    max-height: calc(86dvh - env(safe-area-inset-bottom, 16px));
+    overflow-y: auto;
+    padding: 14px;
+    font-size: 12px;
+  }
+  .offer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 8px 0; }
+  @media (max-width: 520px) { .offer-grid { grid-template-columns: 1fr; } }
+  .offer-item { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 9px; cursor: pointer; font-size: 11.5px; }
+  .offer-item.active { border-color: var(--gold); background: rgba(250, 204, 21, 0.16); }
+
+  .card-grid-compact { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 7px 0; }
+  @media (max-width: 420px) { .card-grid-compact { grid-template-columns: repeat(2, 1fr); } }
+  .skill-card-sm {
+    background: #1e293b; border: 1.5px solid #334155; border-radius: 7px; padding: 6px;
+    cursor: pointer; transition: 0.15s;
+  }
+  .skill-card-sm.selected { border-color: var(--gold); background: rgba(250, 204, 21, 0.2); }
+  .skill-card-sm.equipped { border-color: var(--cyan); background: rgba(56, 189, 248, 0.12); }
+
+  .gacha-card {
+    background: linear-gradient(145deg, #1e293b, #0f172a);
+    border: 1.5px solid #475569;
+    border-radius: 8px;
+    padding: 7px;
+    text-align: center;
+    animation: popIn 0.25s ease-out;
+  }
+  .gacha-card.UR { border-color: #facc15; box-shadow: 0 0 12px rgba(250,204,21,0.45); }
+  .gacha-card.SSR { border-color: #a855f7; box-shadow: 0 0 10px rgba(168,85,247,0.4); }
+  .gacha-card.SR { border-color: #38bdf8; }
+  @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>⚾ BASEBALL 3D</span>
+    <span class="stage-pill" id="stageLabel">고교야구</span>
+    <span class="intl-pill" id="intlBadge">🇰🇷 국가대표</span>
+  </div>
+  <div class="header-right">
+    <div class="chip">📅 <span id="calText">고1 · 1/16경기</span></div>
+    <div class="chip">💰 <span id="moneyText">1,500만</span></div>
+    <div class="chip">❤️ HP <span id="stamText">100</span>%</div>
+    <button class="sound-btn" id="soundToggleBtn" onclick="toggleAudio()">🔊 효과음</button>
+  </div>
+  <div class="news-ticker" onclick="openNewsModal()">
+    <span style="color:var(--gold);font-weight:800;">[속보]</span>
+    <span id="newsHeadline">오늘은 공식 경기일입니다! 경기를 먼저 완료해야 훈련·아르바이트가 가능합니다.</span>
+  </div>
+</header>
+
+<div class="main-grid">
+  <!-- 좌측(모바일 탭1: 선수홈 - 뷰포트 아래 명예의전당/캐릭터/협상 버튼 전부 제거, HP/동기부여/컨디션 바 초슬림 축소) -->
+  <aside class="panel mobile-sec mob-active" id="sec-home">
+    <div class="sec-hd">
+      <span>소속 구단 & 선수 홈</span>
+      <button style="background:#1e293b;color:#f8fafc;border:1px solid var(--border);border-radius:5px;padding:2px 6px;font-size:10px;font-weight:700;cursor:pointer;" onclick="openClubModal()">실제구단</button>
+    </div>
+    <div class="club-banner" id="clubBanner"></div>
+
+    <div class="matchday-alert" id="matchdayAlert"></div>
+
+    <div class="hero-viewport">
+      <canvas id="homeHero3d"></canvas>
+      <div class="hero-top-badge">
+        <span class="fan-pill" id="homeFanBadge">💖 팬수 1,250명</span>
+        <span class="rel-pill" id="homeRelBadge">💍 싱글</span>
+      </div>
+      <div class="hero-caption">
+        <span id="heroRoleText">주인공 (유격수/투수)</span>
+        <span style="color:#86efac;font-weight:800;" id="heroStyleTag">고교야구</span>
+      </div>
+    </div>
+
+    <!-- HP · 동기부여 · 컨디션 초슬림 컴팩트 바 -->
+    <div class="mini-status-strip">
+      <div class="ms-cell">
+        <div class="ms-top"><span>❤️HP</span><strong id="hpMiniTxt" style="color:#ef4444;">100%</strong></div>
+        <div class="ms-track"><div class="ms-val" id="hpMiniFill" style="width:100%;background:#ef4444;"></div></div>
+      </div>
+      <div class="ms-cell">
+        <div class="ms-top"><span>🔥동기</span><strong id="motiTxt" style="color:#facc15;">80%</strong></div>
+        <div class="ms-track"><div class="ms-val" id="motiFill" style="width:80%;background:#facc15;"></div></div>
+      </div>
+      <div class="ms-cell">
+        <div class="ms-top"><span>💚컨디</span><strong id="condTxt" style="color:#22c55e;">85%</strong></div>
+        <div class="ms-track"><div class="ms-val" id="condFill" style="width:85%;background:#22c55e;"></div></div>
+      </div>
+    </div>
+
+    <button class="btn btn-dark" id="restBtn" style="padding:6px;" onclick="doRest()">🛌 숙소 휴식 (HP +35% · 컨디션 회복)</button>
+  </aside>
+
+  <!-- 중앙(모바일 탭2: 경기화면 - 타자/투수/수비 스탯 직접 반영 & 내 타석/마운드 실시간 개입) -->
+  <main class="broadcast-screen mobile-sec" id="sec-match">
+    <div class="score-table-wrap">
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th style="text-align:left;padding-left:7px;">실제 구단</th>
+            <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th>
+            <th>R</th><th>H</th><th>E</th><th>B</th>
+          </tr>
+        </thead>
+        <tbody id="scoreBoardBody"></tbody>
+      </table>
+    </div>
+
+    <div class="top-match-hud-wrap">
+      <div class="batter-prev-bar">
+        <span style="color:#94a3b8;font-weight:700;">타석 기록</span>
+        <span class="p-tag out">1회초 아웃</span>
+        <span class="p-tag hr">3회초 홈런</span>
+        <span style="margin-left:auto;font-weight:900;color:#fff;" id="nowBatterBanner">1회초 김도영</span>
+      </div>
+
+      <div class="hud-main">
+        <div class="team-big">
+          <span class="lbl" id="awayHudLbl">광주제일고</span>
+          <span class="num" id="awayHudScore">0</span>
+          <div class="out-row">
+            <i class="bulb o" id="oDot1"></i><i class="bulb o" id="oDot2"></i>
+            <span id="outLbl">0OUT</span>
+          </div>
+        </div>
+
+        <div class="hud-mid">
+          <div class="prob-row">
+            <span id="probL" style="color:#38bdf8;">50%</span>
+            <div class="prob-bar"><div class="prob-fill" id="probBar" style="width:50%;"></div></div>
+            <span id="probR" style="color:#94a3b8;">50%</span>
+          </div>
+          <div class="inn-title" id="innHudTitle">1회초</div>
+          <div class="bso-base-wrap">
+            <div class="bso-stack">
+              <div class="bso-r"><span>B</span><i class="bulb b" id="bL1"></i><i class="bulb b" id="bL2"></i><i class="bulb b" id="bL3"></i><i class="bulb b" id="bL4"></i></div>
+              <div class="bso-r"><span>S</span><i class="bulb s" id="sL1"></i><i class="bulb s" id="sL2"></i><i class="bulb s" id="sL3"></i></div>
+              <div class="bso-r"><span>O</span><i class="bulb o" id="oL1"></i><i class="bulb o" id="oL2"></i><i class="bulb o" id="oL3"></i></div>
+            </div>
+            <svg class="base-svg" viewBox="0 0 60 46">
+              <rect id="sq2" class="b-sq" x="25" y="4" width="10" height="10" transform="rotate(45 30 9)"/>
+              <rect id="sq3" class="b-sq" x="11" y="18" width="10" height="10" transform="rotate(45 16 23)"/>
+              <rect id="sq1" class="b-sq" x="39" y="18" width="10" height="10" transform="rotate(45 44 23)"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="team-big right">
+          <span class="lbl" id="homeHudLbl">덕수고</span>
+          <span class="num" id="homeHudScore">0</span>
+          <span style="font-size:9.5px;color:#94a3b8;font-weight:700;margin-top:2px;" id="playStatusTxt">경기 진행중</span>
+        </div>
+      </div>
+
+      <!-- 위뷰에 타석 타자 & 마운드 피처 통합 표시 -->
+      <div class="bp-grid">
+        <div class="bp-box">
+          <div class="bp-sub">BATTER · 타석 타자</div>
+          <div class="bp-title" id="batNameTxt">김도영</div>
+          <div class="bp-nums">
+            <div>포지션<strong id="batPosTxt">3B</strong></div>
+            <div>타율<strong id="batAvgTxt">0.347</strong></div>
+            <div>보정<strong id="batStatBonusTxt" style="color:var(--gold);">+0%</strong></div>
+          </div>
+        </div>
+        <div class="bp-box pit">
+          <div class="bp-sub">PITCHER · 마운드 피처</div>
+          <div class="bp-title" id="pitNameTxt">주인공</div>
+          <div class="bp-nums">
+            <div>이닝<strong id="pitIpTxt">0.0</strong></div>
+            <div>투구수<strong id="pitCntTxt">1</strong></div>
+            <div>삼진<strong id="pitSoTxt">0</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 내 타석·마운드 실전 직접 개입 패널 -->
+      <div class="manual-action-box" id="manualActionBox">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:800;">
+          <span style="color:var(--gold);" id="manualPromptTxt">⚡ 내 타석/마운드 실시간 작전 지시 (스탯 직접 반영)</span>
+          <span style="color:#94a3b8;font-size:9.5px;">타격·투구·수비 스탯 연동</span>
+        </div>
+        <div class="manual-btns" id="manualBtns">
+          <button class="m-act-btn" onclick="executeManualPlay('power')">💥 강공 풀스윙 (파워반영)</button>
+          <button class="m-act-btn" onclick="executeManualPlay('contact')">🎯 정교한 컨택 (컨택반영)</button>
+          <button class="m-act-btn" onclick="executeManualPlay('pitch')">🔥 전력투구/수비시프트</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 양팀 선발 타순 -->
+    <div class="lineups-box">
+      <div>
+        <div class="lu-hd" id="awayLuTitle">광주제일고</div>
+        <div id="awayLuList"></div>
+      </div>
+      <div>
+        <div class="lu-hd" id="homeLuTitle">덕수고</div>
+        <div id="homeLuList"></div>
+      </div>
+    </div>
+
+    <div class="my-log-box">
+      <div>
+        <span style="color:#22c55e;font-weight:900;">내 기록</span>
+        <span id="myBadgesBox" style="margin-left:7px;color:#cbd5e1;">지금 타석 대기</span>
+      </div>
+      <strong id="myHitSummary">0타수 0안타</strong>
+    </div>
+
+    <div class="ctrl-bar">
+      <button class="c-btn active" onclick="setSpeed(1, this)">x1</button>
+      <button class="c-btn" onclick="setSpeed(2, this)">x2</button>
+      <button class="c-btn" onclick="setSpeed(5, this)">x5</button>
+      <button class="c-btn" onclick="togglePause(this)">||</button>
+      <button class="c-btn" onclick="skipWholeGame()">SKIP</button>
+    </div>
+  </main>
+
+  <!-- 우측(모바일 탭3: 능력·스킬 / 훈련·알바 / 목표 / 교우·연애 / 구단·메뉴) -->
+  <aside class="panel mobile-sec" id="sec-manage">
+    <div class="rtabs">
+      <button class="rtab active" onclick="switchTab('info', this)">능력·스킬</button>
+      <button class="rtab" onclick="switchTab('train', this)">훈련·알바</button>
+      <button class="rtab" onclick="switchTab('goal', this)">
+        목표<span class="notif-dot" id="goalDot"></span>
+      </button>
+      <button class="rtab" onclick="switchTab('social', this)">교우·연애</button>
+      <button class="rtab" onclick="switchTab('clubops', this)">구단·메뉴</button>
+    </div>
+    <div id="rightContent" style="flex:1;overflow-y:auto;"></div>
+  </aside>
+</div>
+
+<!-- 안드로이드 하단 고정 네비게이션바 -->
+<nav class="mob-nav">
+  <button class="m-nav-btn active" onclick="switchMobileSec('sec-home', this)"><span>🏠</span><span>선수홈</span></button>
+  <button class="m-nav-btn" onclick="switchMobileSec('sec-match', this)"><span>⚾</span><span>경기중계</span></button>
+  <button class="m-nav-btn" onclick="switchMobileSec('sec-manage', this)"><span>💪</span><span>훈련·알바</span></button>
+  <button class="m-nav-btn" onclick="openGachaModal()"><span>🎰</span><span>카드뽑기</span></button>
+</nav>
+
+<!-- 1. 스킬카드 뽑기 팝업 -->
+<div class="modal-bg" id="gachaModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:7px;">
+      <h3 style="font-size:14.5px;">🎰 프리미엄 스킬카드 스카우트 (뽑기)</h3>
+      <button style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;" onclick="closeModal('gachaModal')">✕</button>
+    </div>
+    <div style="margin-top:8px;background:#1e293b;padding:8px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;">
+      <span>보유 자금: <strong style="color:var(--gold);" id="gachaMoneyTxt">1,500만 원</strong></span>
+      <span style="font-size:11px;color:#94a3b8;">1회 100만 / 10회 900만</span>
+    </div>
+    <div id="gachaResultArea" style="margin:9px 0;min-height:90px;background:#0a0e17;border:1px solid #1e293b;border-radius:8px;padding:8px;display:flex;align-items:center;justify-content:center;color:#94a3b8;">
+      아래 버튼을 눌러 신규 스킬카드를 획득하세요!
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+      <button class="btn btn-blue" style="padding:10px;" onclick="pullSkillCards(1)">🎲 1장 뽑기 (100만)</button>
+      <button class="btn btn-gold" style="padding:10px;" onclick="pullSkillCards(10)">🔥 이어서 10장 뽑기 (900만)</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. 스킬카드 장착 교체 · 등급 도감 · 일괄 조합창 -->
+<div class="modal-bg" id="skillSynthModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:7px;">
+      <h3 style="font-size:14.5px;">🃏 스킬카드 장착 교체 · 도감 & 일괄 조합</h3>
+      <button style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;" onclick="closeModal('skillSynthModal')">✕</button>
+    </div>
+    <div id="skillCodexBar" style="margin-top:6px;background:#1e293b;padding:6px 8px;border-radius:7px;font-size:11px;color:#38bdf8;font-weight:800;"></div>
+    <p style="font-size:10.5px;color:#94a3b8;margin-top:4px;">※ 카드를 클릭하면 장착/해제가 전환되며, 장착된 카드의 능력치는 실제 경기와 훈련에 즉시 반영됩니다.</p>
+    <div style="display:flex;gap:6px;margin:6px 0;">
+      <button class="btn btn-blue" style="padding:5px;font-size:11px;" onclick="selectAllUnequippedCards()">✨ 미장착 전체 합성선택</button>
+      <button class="btn btn-dark" style="padding:5px;font-size:11px;" onclick="clearSelectedCards()">선택 해제</button>
+    </div>
+    <div class="card-grid-compact" id="skillCardGrid"></div>
+    <div id="synthPreviewBox" style="background:#1e293b;padding:7px;border-radius:7px;font-size:11.5px;margin-top:5px;color:var(--gold);font-weight:700;">
+      합성 선택된 카드: 0장
+    </div>
+    <button class="btn btn-gold" style="margin-top:7px;padding:9px;" onclick="executeBatchSynthesis()">⚡ 선택한 미장착 카드 일괄 조합</button>
+  </div>
+</div>
+
+<!-- 3. 캐릭터 추가 생성 선택창 -->
+<div class="modal-bg" id="charCreateModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:7px;">
+      <h3 style="font-size:14.5px;">👤 신규 캐릭터 추가 생성 & 슬롯 전환</h3>
+      <button style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;" onclick="closeModal('charCreateModal')">✕</button>
+    </div>
+    <div style="margin-top:9px;display:flex;flex-direction:column;gap:8px;">
+      <label style="font-weight:700;">선수 이름
+        <input type="text" id="newCharName" value="김도영" style="width:100%;margin-top:3px;background:#1e293b;color:#fff;border:1px solid #475569;padding:7px;border-radius:6px;">
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+        <label style="font-weight:700;">포지션 (타자/투수 퀘스트 연동)
+          <select id="newCharPos" style="width:100%;margin-top:3px;background:#1e293b;color:#fff;border:1px solid #475569;padding:7px;border-radius:6px;">
+            <option value="유격수/투수">이도류 (타자+투수 퀘스트)</option>
+            <option value="강타자 3루수">타자 전용 (타격 퀘스트)</option>
+            <option value="정통파 선발투수">투수 전용 (투구 퀘스트)</option>
+          </select>
+        </label>
+        <label style="font-weight:700;">출신 명문고
+          <select id="newCharSchool" style="width:100%;margin-top:3px;background:#1e293b;color:#fff;border:1px solid #475569;padding:7px;border-radius:6px;">
+            <option value="덕수고">덕수고 (서울 명문)</option>
+            <option value="광주제일고">광주제일고 (호남 명문)</option>
+            <option value="경북고">경북고 (영남 명문)</option>
+            <option value="북일고">북일고 (충청 명문)</option>
+          </select>
+        </label>
+      </div>
+      <div style="background:#1e293b;padding:7px;border-radius:7px;">
+        <strong>보유 캐릭터 슬롯:</strong>
+        <div id="charSlotList" style="margin-top:5px;display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+        <button class="btn btn-green" style="padding:10px;" onclick="acceptNewCharacter()">✅ 캐릭터 생성 수락</button>
+        <button class="btn btn-dark" style="padding:10px;" onclick="closeModal('charCreateModal')">취소</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 4. 명예의 전당 · 세이브/불러오기 모달 -->
+<div class="modal-bg" id="hofModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:7px;">
+      <h3 style="font-size:14.5px;">🏛️ 한국시리즈 · 통산 기록 & 명예의 전당</h3>
+      <button style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;" onclick="closeModal('hofModal')">✕</button>
+    </div>
+    <div id="hofModalBody" style="margin-top:9px;display:flex;flex-direction:column;gap:8px;"></div>
+  </div>
+</div>
+
+<!-- 5. 실제 구단 로고 모달 -->
+<div class="modal-bg" id="clubModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:7px;">
+      <h3 style="font-size:14.5px;">🏆 KBO · MLB · 고교·대학 실제 구단 엠블럼</h3>
+      <button style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;" onclick="closeModal('clubModal')">✕</button>
+    </div>
+    <div id="clubModalBody" style="margin-top:9px;display:flex;flex-direction:column;gap:7px;"></div>
+  </div>
+</div>
+
+<!-- 6. 스토브리그 · KBO 드래프트 · FA 이적시장 모달 -->
+<div class="modal-bg" id="stoveModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:7px;">
+      <h3 style="font-size:14.5px;">🤝 공식 이적시장 · KBO 신인 드래프트 · FA 협상</h3>
+      <button style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;" onclick="closeModal('stoveModal')">✕</button>
+    </div>
+    <div id="transferWindowNotice" style="margin-top:7px;padding:7px;border-radius:7px;font-size:11px;font-weight:800;"></div>
+    <div class="offer-grid" id="stoveOffers"></div>
+    <div style="background:#1e293b;padding:8px;border-radius:7px;display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+      <label>계약 기간
+        <select id="sYears" style="width:100%;margin-top:3px;background:#0f172a;color:#fff;border:1px solid #334155;padding:6px;border-radius:5px;">
+          <option value="1">1년 계약</option>
+          <option value="4" selected>4년 FA 계약</option>
+          <option value="6">6년 비FA 다년계약</option>
+        </select>
+      </label>
+      <label>희망 연봉/계약금 (만 원)
+        <input type="number" id="sSalary" style="width:100%;margin-top:3px;background:#0f172a;color:#fff;border:1px solid #334155;padding:6px;border-radius:5px;">
+      </label>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;">
+      <button class="btn btn-green" id="btnAcceptContract" style="padding:9px;" onclick="acceptContract()">✅ 계약 수락</button>
+      <button class="btn" style="background:#ef4444;color:#fff;padding:9px;" onclick="rejectContract()">❌ 오퍼 거절</button>
+    </div>
+  </div>
+</div>
+
+<!-- 7. 뉴스 모달 -->
+<div class="modal-bg" id="newsModal">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:7px;">
+      <h3 style="font-size:14.5px;">📰 리그 · 이적시장 · 팬 · 연애·결혼 속보</h3>
+      <button style="background:none;border:none;color:#cbd5e1;font-size:18px;cursor:pointer;" onclick="closeModal('newsModal')">✕</button>
+    </div>
+    <div id="newsList" style="margin-top:9px;display:flex;flex-direction:column;gap:7px;"></div>
+  </div>
+</div>
+
+<script>
+// =========================================================
+// 1. Web Audio API 야구 효과음 엔진
+// =========================================================
+let audioCtx = null;
+let soundEnabled = true;
+
+function initAudio() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) audioCtx = new AudioContext();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function toggleAudio() {
+  soundEnabled = !soundEnabled;
+  initAudio();
+  document.getElementById('soundToggleBtn').textContent = soundEnabled ? '🔊 효과음' : '🔇 음소거';
+  if (soundEnabled) playSFX('click');
+}
+
+function playSFX(type) {
+  if (!soundEnabled) return;
+  initAudio();
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+
+  if (type === 'bat') {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(140, now + 0.14);
+    gain.gain.setValueAtTime(0.42, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.15);
+  } else if (type === 'homerun') {
+    [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now + i * 0.08);
+      gain.gain.setValueAtTime(0.2, now + i * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.08 + 0.32);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.34);
+    });
+  } else if (type === 'mitt') {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.1);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.11);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.11);
+  } else if (type === 'synth') {
+    [587.33, 880, 1174.66].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.07);
+      gain.gain.setValueAtTime(0.24, now + i * 0.07);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + i * 0.07 + 0.25);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now + i * 0.07); osc.stop(now + i * 0.07 + 0.27);
+    });
+  } else {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.05);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + 0.05);
+  }
+}
+
+// =========================================================
+// 2. 실제 구단 & 명문고·대학 공식 엠블럼 SVG
+// =========================================================
+const REAL_CLUBS = {
+  '덕수고': { league: '고교야구', primary: '#1e3a8a', secondary: '#facc15', emblem: 'DEOKSU' },
+  '광주제일고': { league: '고교야구', primary: '#991b1b', secondary: '#f8fafc', emblem: 'GWANGJU' },
+  '경북고': { league: '고교야구', primary: '#0f172a', secondary: '#38bdf8', emblem: 'GYEONGBUK' },
+  '북일고': { league: '고교야구', primary: '#ea580c', secondary: '#ffffff', emblem: 'BUGIL' },
+  '연세대': { league: '대학U리그', primary: '#1d4ed8', secondary: '#ffffff', emblem: 'YONSEI' },
+  '고려대': { league: '대학U리그', primary: '#881337', secondary: '#facc15', emblem: 'KOREA' },
+  'KIA 타이거즈': { league: 'KBO 리그', primary: '#ea0029', secondary: '#06141f', emblem: 'TIGERS' },
+  '삼성 라이온즈': { league: 'KBO 리그', primary: '#074ca1', secondary: '#c0c0c0', emblem: 'LIONS' },
+  'LG 트윈스': { league: 'KBO 리그', primary: '#c30452', secondary: '#000000', emblem: 'TWINS' },
+  '두산 베어스': { league: 'KBO 리그', primary: '#131230', secondary: '#ed1c24', emblem: 'BEARS' },
+  'SSG 랜더스': { league: 'KBO 리그', primary: '#ce0e2d', secondary: '#ffb81c', emblem: 'LANDERS' },
+  '한화 이글스': { league: 'KBO 리그', primary: '#ff6600', secondary: '#07111f', emblem: 'EAGLES' },
+  '롯데 자이언츠': { league: 'KBO 리그', primary: '#041e42', secondary: '#d00f31', emblem: 'GIANTS' },
+  'NC 다이노스': { league: 'KBO 리그', primary: '#315288', secondary: '#c69214', emblem: 'DINOS' },
+  'KT 위즈': { league: 'KBO 리그', primary: '#000000', secondary: '#eb1c24', emblem: 'WIZ' },
+  '키움 히어로즈': { league: 'KBO 리그', primary: '#820024', secondary: '#b07f4a', emblem: 'HEROES' },
+  'LA 다저스': { league: 'MLB', primary: '#005a9c', secondary: '#ef3e42', emblem: 'DODGERS' },
+  '샌프란시스코 자이언츠': { league: 'MLB', primary: '#fd5a1e', secondary: '#27251f', emblem: 'SF' },
+  '뉴욕 양키스': { league: 'MLB', primary: '#0c2340', secondary: '#ffffff', emblem: 'YANKEES' },
+  '대한민국 국가대표': { league: 'WBSC/WBC', primary: '#003478', secondary: '#c60c30', emblem: 'KOREA' }
+};
+
+function getClubLogoSVG(name, size = 34) {
+  const c = REAL_CLUBS[name] || REAL_CLUBS['덕수고'];
+  return `
+    <svg class="club-logo-svg" style="width:${size}px;height:${size}px;" viewBox="0 0 64 64">
+      <defs>
+        <linearGradient id="lg_${c.emblem}" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${c.primary}"/>
+          <stop offset="100%" stop-color="#060911"/>
+        </linearGradient>
+      </defs>
+      <path d="M32 3 L58 13 L53 44 C50 54, 32 61, 32 61 C32 61, 14 54, 11 44 L6 13 Z" fill="url(#lg_${c.emblem})" stroke="${c.secondary}" stroke-width="3"/>
+      <circle cx="32" cy="23" r="6" fill="none" stroke="${c.secondary}" stroke-width="1.8"/>
+      <text x="32" y="42" text-anchor="middle" fill="#ffffff" font-weight="900" font-size="${c.emblem.length > 6 ? 9.5 : 11.5}" font-family="Arial, sans-serif">${c.emblem}</text>
+    </svg>
+  `;
+}
+
+// 3D 입체 아이콘 & 인물 초상화
+function get3DItemSVG(type) {
+  if (type === 'bat') return `<svg viewBox="0 0 36 36" width="20" height="20"><path d="M27 4 L32 9 L13 28 L9 31 L5 27 L8 23 Z" fill="#facc15" stroke="#fef08a" stroke-width="1.3"/></svg>`;
+  if (type === 'glove') return `<svg viewBox="0 0 36 36" width="20" height="20"><path d="M9 14 C9 7, 27 7, 27 14 L29 25 C29 30, 7 30, 7 25 Z" fill="#fb923c" stroke="#fed7aa" stroke-width="1.3"/></svg>`;
+  if (type === 'cleats') return `<svg viewBox="0 0 36 36" width="20" height="20"><path d="M5 23 L14 14 L22 18 L31 20 L31 26 L5 26 Z" fill="#38bdf8" stroke="#bae6fd" stroke-width="1.3"/></svg>`;
+  if (type === 'heart') return `<svg viewBox="0 0 36 36" width="20" height="20"><path d="M18 30 C18 30, 5 21, 5 12 C5 7, 10 5, 14 8 C16 9.5, 18 12, 18 12 C18 12, 20 9.5, 22 8 C26 5, 31 7, 31 12 C31 21, 18 30, 18 30 Z" fill="#f43f5e" stroke="#fecdd3" stroke-width="1.2"/></svg>`;
+  if (type === 'fan') return `<svg viewBox="0 0 36 36" width="20" height="20"><polygon points="18,3 22,13 33,14 25,21 27,32 18,26 9,32 11,21 3,14 14,13" fill="#facc15" stroke="#fef08a" stroke-width="1.2"/></svg>`;
+  if (type === 'job') return `<svg viewBox="0 0 36 36" width="20" height="20"><rect x="6" y="11" width="24" height="17" rx="3" fill="#22c55e" stroke="#bbf7d0" stroke-width="1.3"/><path d="M13 11 V8 H23 V11" fill="none" stroke="#bbf7d0" stroke-width="1.5"/></svg>`;
+  return `<svg viewBox="0 0 36 36" width="20" height="20"><circle cx="18" cy="18" r="13" fill="#e2e8f0"/><path d="M11 8 Q16 18 11 28 M25 8 Q20 18 25 28" fill="none" stroke="#ef4444" stroke-width="1.8"/></svg>`;
+}
+
+function get3DPortraitSVG(variant) {
+  const styles = {
+    announcer: { bg1: '#be185d', bg2: '#1e1b4b', skin1: '#ffedd5', skin2: '#ea580c', cap: '#f43f5e' },
+    actress:   { bg1: '#7e22ce', bg2: '#0f172a', skin1: '#fef3c7', skin2: '#d97706', cap: '#a855f7' },
+    catcher:   { bg1: '#1e3a8a', bg2: '#0f172a', skin1: '#fed7aa', skin2: '#c2410c', cap: '#2563eb' },
+    coach:     { bg1: '#065f46', bg2: '#090d16', skin1: '#fde68a', skin2: '#b45309', cap: '#047857' }
+  };
+  const s = styles[variant] || styles.catcher;
+  return `
+    <svg viewBox="0 0 64 64" width="34" height="34">
+      <defs>
+        <radialGradient id="bg_${variant}" cx="50%" cy="30%" r="70%"><stop offset="0%" stop-color="${s.bg1}"/><stop offset="100%" stop-color="${s.bg2}"/></radialGradient>
+        <radialGradient id="sk_${variant}" cx="38%" cy="32%" r="65%"><stop offset="0%" stop-color="${s.skin1}"/><stop offset="100%" stop-color="${s.skin2}"/></radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="32" fill="url(#bg_${variant})"/>
+      <path d="M12 62 C12 46, 52 46, 52 62 Z" fill="${s.cap}"/>
+      <ellipse cx="32" cy="33" rx="13" ry="15" fill="url(#sk_${variant})"/>
+      <ellipse cx="27" cy="32" rx="2" ry="1.5" fill="#0f172a"/>
+      <ellipse cx="37" cy="32" rx="2" ry="1.5" fill="#0f172a"/>
+      <path d="M28 39 Q32 42 36 39" fill="none" stroke="#7c2d12" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M18 26 C18 14, 46 14, 46 26 Z" fill="${s.cap}"/>
+    </svg>
+  `;
+}
+
+// =========================================================
+// 3. 차등 경험치 곡선 (1레벨 100XP -> 다음 레벨마다 1.5배 지수 증가)
+// =========================================================
+function getRequiredExpForLevel(currentStatLevel) {
+  const lvOffset = Math.max(1, currentStatLevel);
+  return Math.round(100 * Math.pow(1.5, lvOffset - 1));
+}
+
+// =========================================================
+// 4. 게임 상태 (이적시장 일정 잠금 / 훈련 모드별 HP·동기·컨디션 증감 / 야구 관련 알바 레벨업)
+// =========================================================
+const state = {
+  charName: '주인공',
+  posRole: '유격수/투수',
+  stage: 'HIGH', // HIGH -> UNIV / KBO -> MLB
+  year: 1,       // 고교는 3년제(고3 종료 후 KBO 드래프트 개방)
+  gameNum: 1,
+  maxGames: 16,
+  teamName: '덕수고',
+  isMatchDay: true,
+  isTransferWindowOpen: false, // 공식 이적시장·드래프트 기간에만 true
+  transferWindowReason: '고교 1·2학년 및 시즌 중에는 이적 협상이 불가합니다. (고3 시즌 종료 후 KBO 신인 드래프트 개방)',
+  intlActive: null,
+  postseasonStage: null,
+  money: 1500,
+  fans: 1250,
+  relationshipStatus: '싱글',
+  spouseName: null,
+  stamina: 100,   // HP
+  motivation: 80, // 동기부여
+  condition: 85,  // 컨디션
+  stats: {
+    contact: 1,  // 타격 - 컨택
+    power: 1,    // 타격 - 파워
+    velocity: 1, // 투구 - 구속
+    control: 1,  // 투구 - 제구
+    defense: 1,  // 패시브 수비
+    speed: 1     // 패시브 민첩
+  },
+  statExp: { contact: 0, power: 0, velocity: 0, control: 0, defense: 0, speed: 0 },
+  facilityLevels: {
+    batting: 1,
+    pitching: 1,
+    defense: 1
+  },
+  // 야구 선수 관련 아르바이트 (직업별 숙련도 레벨 & 경험치 + 능력치 비례 보수 상승)
+  partTimeJobs: [
+    { id: 'pt1', name: '야구장 배트보이·볼보이', level: 1, exp: 0, basePay: 35, hpDelta: -10, motiDelta: +4, condDelta: -3, reqStat: 'speed',   desc: '민첩 스탯·직업 Lv 비례 고수익' },
+    { id: 'pt2', name: '유소년 야구교실 보조코치', level: 1, exp: 0, basePay: 55, hpDelta: -14, motiDelta: +6, condDelta: -4, reqStat: 'contact', desc: '컨택 스탯·직업 Lv 비례 고수익' },
+    { id: 'pt3', name: '실내 스크린야구장 피칭매니저', level: 1, exp: 0, basePay: 65, hpDelta: -12, motiDelta: +3, condDelta: -3, reqStat: 'velocity',desc: '구속 스탯·직업 Lv 비례 고수익' },
+    { id: 'pt4', name: '배트·글러브 수제 공방 어시스트', level: 1, exp: 0, basePay: 75, hpDelta: -15, motiDelta: +5, condDelta: -2, reqStat: 'defense', desc: '수비 스탯·직업 Lv 비례 고수익' },
+    { id: 'pt5', name: '야구 방송 전력분석 데이터 알바', level: 1, exp: 0, basePay: 90, hpDelta: -8,  motiDelta: +7, condDelta: -2, reqStat: 'control', desc: '제구 스탯·직업 Lv 비례 고수익' }
+  ],
+  career: {
+    ab: 0, hits: 0, hr: 0, rbi: 0,
+    ipOuts: 0, strikeOuts: 0, wins: 0, saves: 0,
+    titles: [], goldMedals: 0, hofScore: 100
+  },
+  skillCards: [
+    { id: 'c1', name: '클러치 히터', grade: 'SR', icon: '💥', desc: '타격 장타율 +8%', equipped: true },
+    { id: 'c2', name: '국대 승부사', grade: 'SSR', icon: '🇰🇷', desc: '전스탯 경기효율 +5%', equipped: true },
+    { id: 'c3', name: '초구 공략', grade: 'R', icon: '⚡', desc: '컨택 안탑확률 +4%', equipped: false },
+    { id: 'c4', name: '강속구 닥터K', grade: 'R', icon: '🔥', desc: '투구 삼진율 +5%', equipped: false },
+    { id: 'c5', name: '철벽 유격수', grade: 'R', icon: '🧤', desc: '수비 실점억제 +5%', equipped: false },
+    { id: 'c6', name: '위기관리', grade: 'R', icon: '🛡️', desc: '제구 볼넷억제 +5%', equipped: false }
+  ],
+  selectedCardIds: [],
+  items: [
+    { name: '프로토 카본 배트', grade: 'SSR', svgType: 'bat', desc: '타격 효율 +10%' },
+    { name: '오더메이드 글러브', grade: 'SR', svgType: 'glove', desc: '수비·제구 효율 +10%' },
+    { name: '티타늄 스파이크', grade: 'SR', svgType: 'cleats', desc: '주력·수비 효율 +8%' },
+    { name: '공인구 튜닝키트', grade: 'R', svgType: 'ball', desc: '투구 구속·회전 강화' }
+  ],
+  friends: [
+    { id: 'f1', name: '한서아 (스포츠 아나운서)', variant: 'announcer', aff: 55, status: '지인', romanceable: true, desc: '호감 80% 연애 · 100% 결혼 가능' },
+    { id: 'f2', name: '윤채원 (인기 배우)', variant: 'actress', aff: 45, status: '지인', romanceable: true, desc: '호감 80% 연애 · 100% 결혼 가능' },
+    { id: 'f3', name: '강민호 (국가대표 포수)', variant: 'catcher', aff: 68, status: '동료', romanceable: false, desc: '배터리 호흡 · 투구 훈련 시너지' },
+    { id: 'f4', name: '이승엽 (명장 감독)', variant: 'coach', aff: 62, status: '은사', romanceable: false, desc: '국가대표 발탁 & 팬 인기 보너스' }
+  ],
+  goals: [
+    { id: 'm1', role: 'ALL', cat: '미션', title: '공식 경기 10경기 출장 달성', target: 10, getCur: () => state.gameNum, rewardText: '+300만 · 팬+500', money: 300, fans: 500, moti: 5, status: 'progress' },
+    { id: 'm2', role: 'ALL', cat: '미션', title: '공식 경기 50경기 출장 달성', target: 50, getCur: () => state.gameNum, rewardText: '+1,500만 · 팬+3,000', money: 1500, fans: 3000, moti: 10, status: 'progress' },
+    { id: 'm3', role: 'ALL', cat: '트로피', title: '공식 경기 100경기 금자탑', target: 100, getCur: () => state.gameNum, rewardText: '+5,000만 · 팬+10,000', money: 5000, fans: 10000, moti: 15, status: 'progress' },
+    { id: 'm4', role: 'ALL', cat: '트로피', title: '팬클럽 10,000명 돌파', target: 10000, getCur: () => state.fans, rewardText: '+2,000만 원', money: 2000, fans: 1000, moti: 10, status: 'progress' },
+    { id: 'm5', role: 'ALL', cat: '트로피', title: '팬클럽 50,000명 슈퍼스타', target: 50000, getCur: () => state.fans, rewardText: '+8,000만 원', money: 8000, fans: 5000, moti: 15, status: 'progress' },
+    { id: 'm6', role: 'ALL', cat: '트로피', title: '팬클럽 100,000명 국민영웅', target: 100000, getCur: () => state.fans, rewardText: '+2억 원', money: 20000, fans: 10000, moti: 20, status: 'progress' },
+
+    { id: 'qb1', role: 'BATTER', cat: '타자퀘스트', title: '통산 10안타 달성', target: 10, getCur: () => state.career.hits, rewardText: '+400만 · 팬+800', money: 400, fans: 800, moti: 6, status: 'progress' },
+    { id: 'qb2', role: 'BATTER', cat: '타자퀘스트', title: '통산 50안타 돌파', target: 50, getCur: () => state.career.hits, rewardText: '+2,000만 · 팬+4,000', money: 2000, fans: 4000, moti: 10, status: 'progress' },
+    { id: 'qb3', role: 'BATTER', cat: '타자퀘스트', title: '통산 100안타 달성', target: 100, getCur: () => state.career.hits, rewardText: '+6,000만 · 팬+12,000', money: 6000, fans: 12000, moti: 15, status: 'progress' },
+    { id: 'qb4', role: 'BATTER', cat: '타자퀘스트', title: '통산 10홈런 거포 본능', target: 10, getCur: () => state.career.hr, rewardText: '+1,000만 · 팬+2,500', money: 1000, fans: 2500, moti: 10, status: 'progress' },
+    { id: 'qb5', role: 'BATTER', cat: '타자퀘스트', title: '통산 50홈런 슬러거', target: 50, getCur: () => state.career.hr, rewardText: '+5,000만 · 팬+15,000', money: 5000, fans: 15000, moti: 15, status: 'progress' },
+    { id: 'qb6', role: 'BATTER', cat: '타자퀘스트', title: '통산 100홈런 전설의 타자', target: 100, getCur: () => state.career.hr, rewardText: '+1.5억 · 팬+40,000', money: 15000, fans: 40000, moti: 20, status: 'progress' },
+
+    { id: 'qp1', role: 'PITCHER', cat: '투수퀘스트', title: '통산 10탈삼진 달성', target: 10, getCur: () => state.career.strikeOuts, rewardText: '+400만 · 팬+800', money: 400, fans: 800, moti: 6, status: 'progress' },
+    { id: 'qp2', role: 'PITCHER', cat: '투수퀘스트', title: '통산 50탈삼진 닥터K', target: 50, getCur: () => state.career.strikeOuts, rewardText: '+2,000만 · 팬+4,000', money: 2000, fans: 4000, moti: 10, status: 'progress' },
+    { id: 'qp3', role: 'PITCHER', cat: '투수퀘스트', title: '통산 100탈삼진 에이스', target: 100, getCur: () => state.career.strikeOuts, rewardText: '+6,000만 · 팬+12,000', money: 6000, fans: 12000, moti: 15, status: 'progress' },
+    { id: 'qp4', role: 'PITCHER', cat: '투수퀘스트', title: '통산 10승 선발투수', target: 10, getCur: () => state.career.wins, rewardText: '+1,500만 · 팬+3,500', money: 1500, fans: 3500, moti: 10, status: 'progress' },
+    { id: 'qp5', role: 'PITCHER', cat: '투수퀘스트', title: '통산 50승 프랜차이즈 에이스', target: 50, getCur: () => state.career.wins, rewardText: '+7,000만 · 팬+20,000', money: 7000, fans: 20000, moti: 15, status: 'progress' },
+    { id: 'qp6', role: 'PITCHER', cat: '투수퀘스트', title: '통산 100승 레전드 투수', target: 100, getCur: () => state.career.wins, rewardText: '+2억 · 팬+50,000', money: 20000, fans: 50000, moti: 20, status: 'progress' }
+  ],
+  characters: [
+    { name: '주인공', pos: '유격수/투수', team: '덕수고' }
+  ],
+  news: [
+    { title: '오늘은 공식 경기일입니다! 경기를 먼저 완료해야 훈련·아르바이트가 가능합니다.', body: '실전 경기에서 타격·투구·수비 능력치가 실시간으로 반영되며, 경기 후 훈련·야구 알바·연애 이벤트를 진행할 수 있습니다.' }
+  ],
+  simSpeed: 1,
+  paused: false,
+  offers: [],
+  selOffer: 0
+};
+
+// =========================================================
+// 5. 실시간 경기 데이터 (타자 스탯·투수 스탯·수비 스탯 직접 반영)
+// =========================================================
+const match = {
+  inning: 1, isTop: true,
+  awayName: '광주제일고', homeName: '덕수고',
+  awayInn: [0,0,0,0,0,0,0,0,0],
+  homeInn: [0,0,0,0,0,0,0,0,0],
+  awayR: 0, awayH: 0, awayE: 0, awayB: 0,
+  homeR: 0, homeH: 0, homeE: 0, homeB: 0,
+  balls: 0, strikes: 0, outs: 0,
+  bases: [false, false, false],
+  awayIdx: 0, homeIdx: 0,
+  pitchCnt: 1, ipOuts: 0, pitSo: 0,
+  myAb: 0, myHits: 0, myTags: [],
+  manualBoost: null, // 'power' | 'contact' | 'pitch'
+  awayLineup: [
+    { pos:'3B', name:'김도영', avg:0.347, tag:'0-0', isMe:false },
+    { pos:'CF', name:'박해민', avg:0.285, tag:'0-0', isMe:false },
+    { pos:'LF', name:'구자욱', avg:0.343, tag:'0-0', isMe:false },
+    { pos:'1B', name:'강백호', avg:0.312, tag:'0-0', isMe:false },
+    { pos:'C',  name:'양의지', avg:0.314, tag:'0-0', isMe:false },
+    { pos:'DH', name:'최정',   avg:0.291, tag:'0-0', isMe:false },
+    { pos:'2B', name:'김혜성', avg:0.326, tag:'0-0', isMe:false },
+    { pos:'RF', name:'홍창기', avg:0.336, tag:'0-0', isMe:false },
+    { pos:'SS', name:'박찬호', avg:0.307, tag:'0-0', isMe:false }
+  ],
+  homeLineup: [
+    { pos:'SS', name:'오지환', avg:0.278, tag:'0-0', isMe:false },
+    { pos:'LF', name:'김현수', avg:0.294, tag:'0-0', isMe:false },
+    { pos:'C',  name:'강민호', avg:0.303, tag:'0-0', isMe:false },
+    { pos:'DH', name:'주인공', avg:0.333, tag:'0-0', isMe:true },
+    { pos:'2B', name:'정근우', avg:0.302, tag:'0-0', isMe:false },
+    { pos:'3B', name:'노시환', avg:0.288, tag:'0-0', isMe:false },
+    { pos:'CF', name:'정수빈', avg:0.284, tag:'0-0', isMe:false },
+    { pos:'RF', name:'나성범', avg:0.311, tag:'0-0', isMe:false },
+    { pos:'1B', name:'채은성', avg:0.279, tag:'0-0', isMe:false }
+  ]
+};
+
+function switchMobileSec(secId, btn) {
+  playSFX('click');
+  document.querySelectorAll('.mobile-sec').forEach(el => el.classList.remove('mob-active'));
+  document.getElementById(secId).classList.add('mob-active');
+  document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+}
+
+// =========================================================
+// 6. 3D 캐릭터 렌더링
+// =========================================================
+let heroAngle = 0;
+function draw3DCharacterToCanvas(cv) {
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  cv.width = (cv.clientWidth || 240) * 2;
+  cv.height = (cv.clientHeight || 140) * 2;
+  const w = cv.width, h = cv.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w / 2, cy = h * 0.63;
+  const bob = Math.sin(heroAngle * 2) * 3.5;
+  const rot = Math.sin(heroAngle) * 12;
+  const club = REAL_CLUBS[state.teamName] || REAL_CLUBS['덕수고'];
+
+  const spot = ctx.createRadialGradient(cx, cy + 40, 4, cx, cy + 40, 62);
+  spot.addColorStop(0, club.primary);
+  spot.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = spot;
+  ctx.beginPath(); ctx.ellipse(cx, cy + 40, 58, 15, 0, 0, Math.PI*2); ctx.fill();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(cx - 14 + rot*0.2, cy + 9, 9, 30);
+  ctx.fillRect(cx + 5 + rot*0.2, cy + 9, 9, 30);
+
+  const uni = ctx.createLinearGradient(cx - 20, cy - 24, cx + 20, cy + 12);
+  uni.addColorStop(0, club.primary);
+  uni.addColorStop(1, '#0f172a');
+  ctx.fillStyle = uni;
+  ctx.beginPath(); ctx.roundRect(cx - 19 + rot*0.3, cy - 24 + bob, 38, 35, 8); ctx.fill();
+
+  ctx.save();
+  ctx.translate(cx + 21 + rot*0.4, cy - 7 + bob);
+  ctx.rotate(-0.5 + Math.sin(heroAngle)*0.15);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(-3, -40, 5.5, 45);
+  ctx.restore();
+
+  const head = ctx.createRadialGradient(cx - 4 + rot*0.5, cy - 41 + bob, 2, cx + rot*0.5, cy - 37 + bob, 15);
+  head.addColorStop(0, '#fde68a');
+  head.addColorStop(1, '#d97706');
+  ctx.fillStyle = head;
+  ctx.beginPath(); ctx.arc(cx + rot*0.5, cy - 37 + bob, 14, 0, Math.PI*2); ctx.fill();
+
+  ctx.fillStyle = club.primary;
+  ctx.beginPath(); ctx.arc(cx + rot*0.5, cy - 41 + bob, 14.5, Math.PI, 0); ctx.fill();
+  ctx.fillRect(cx - 3 + rot*0.8, cy - 43 + bob, 20, 3.5);
+}
+
+function loop3D() {
+  heroAngle += 0.03;
+  draw3DCharacterToCanvas(document.getElementById('homeHero3d'));
+  draw3DCharacterToCanvas(document.getElementById('statHero3d'));
+  requestAnimationFrame(loop3D);
+}
+loop3D();
+
+// =========================================================
+// 7. 경기 시뮬레이션 (타자 스탯·투수 스탯·수비 스탯 실시간 반영 + 직접 개입)
+// =========================================================
+function getEquippedCardBonus() {
+  let batBonus = 0, pitBonus = 0, defBonus = 0;
+  state.skillCards.filter(c => c.equipped).forEach(c => {
+    if (c.grade === 'UR') { batBonus += 0.06; pitBonus += 0.06; defBonus += 0.04; }
+    else if (c.grade === 'SSR') { batBonus += 0.04; pitBonus += 0.04; defBonus += 0.03; }
+    else if (c.grade === 'SR') { batBonus += 0.025; pitBonus += 0.025; }
+    else { batBonus += 0.015; pitBonus += 0.015; defBonus += 0.015; }
+  });
+  return { batBonus, pitBonus, defBonus };
+}
+
+function executeManualPlay(mode) {
+  if (!state.isMatchDay) { alert('현재 진행 중인 경기가 없습니다!'); return; }
+  playSFX('click');
+  match.manualBoost = mode;
+  tickMatch(false);
+}
+
+function tickMatch(silent = false) {
+  if (match.paused || !state.isMatchDay) return;
+  const isHomeBat = !match.isTop;
+  const lineup = isHomeBat ? match.homeLineup : match.awayLineup;
+  const idx = isHomeBat ? match.homeIdx : match.awayIdx;
+  const batter = lineup[idx];
+
+  match.pitchCnt++;
+  const cardB = getEquippedCardBonus();
+  const formMod = ((state.condition - 50) + (state.motivation - 50)) * 0.0018;
+
+  // 1) 타자 스탯 직접 반영: 컨택(contact) -> 안타 확률, 파워(power) -> 장타/홈런 확률, 민첩(speed) -> 3루타/내야안타 확률
+  const contactBoost = (state.stats.contact * 0.0038) + (state.stats.speed * 0.0012) + cardB.batBonus;
+  const powerBoost   = (state.stats.power * 0.0032) + cardB.batBonus;
+  const manualBatAdd = (match.manualBoost === 'contact') ? 0.14 : (match.manualBoost === 'power' ? 0.07 : 0);
+
+  // 2) 투수·수비 스탯 직접 반영 (상대 공격인 초 이닝에서 내 투구/수비 스탯이 상대 피안타 억제 및 삼진율 증가)
+  const pitSuppress  = (state.stats.velocity * 0.0028) + (state.stats.control * 0.0025) + cardB.pitBonus;
+  const defSuppress  = (state.stats.defense * 0.0022) + (state.stats.speed * 0.0012) + cardB.defBonus;
+  const manualPitAdd = (match.manualBoost === 'pitch') ? 0.12 : 0;
+
+  const r = Math.random();
+  const walkThreshold = Math.max(0.14, 0.29 - (match.isTop ? state.stats.control * 0.0015 : 0));
+  const strikeThreshold = Math.min(0.72, 0.63 + (match.isTop ? pitSuppress + manualPitAdd : -contactBoost * 0.3));
+
+  if (r < walkThreshold) {
+    match.balls++;
+    if (!silent) playSFX('mitt');
+    document.getElementById('playStatusTxt').textContent = `볼 (${match.balls}-${match.strikes})`;
+    if (match.balls >= 4) resolvePlate(batter, '볼넷', 'bb', 1);
+  } else if (r < strikeThreshold) {
+    match.strikes++;
+    if (!silent) playSFX('mitt');
+    document.getElementById('playStatusTxt').textContent = `스트라이크 (${match.balls}-${match.strikes})`;
+    if (match.strikes >= 3) {
+      match.pitSo++;
+      if (match.isTop && state.posRole.includes('투수')) state.career.strikeOuts++;
+      resolvePlate(batter, '삼진', 'out', 0);
+    }
+  } else {
+    // 인플레이 타구 판정: 타자 스탯(주인공 타석) vs 투수·수비 스탯(상대 타석) 모두 직접 반영
+    let hitP = 0.30;
+    if (batter.isMe) {
+      hitP = Math.min(0.78, 0.31 + contactBoost + formMod + manualBatAdd);
+    } else if (!match.isTop) {
+      // 우리팀 동료 타석에도 주인공의 팀 시너지(컨택/파워 일부) 반영
+      hitP = Math.min(0.55, 0.30 + contactBoost * 0.25);
+    } else {
+      // 상대팀 공격(초) 시 주인공의 투구(구속·제구) + 패시브 수비(수비·민첩)로 안타 억제
+      hitP = Math.max(0.14, 0.31 - (pitSuppress + defSuppress + manualPitAdd));
+    }
+
+    if (Math.random() < hitP) {
+      const hrR = Math.random();
+      const hrChance = batter.isMe
+        ? Math.min(0.45, 0.05 + powerBoost + (match.manualBoost === 'power' ? 0.14 : 0))
+        : (match.isTop ? Math.max(0.015, 0.06 - pitSuppress * 0.2) : 0.06 + powerBoost * 0.2);
+
+      if (hrR < hrChance) {
+        if (!silent) playSFX('homerun');
+        resolvePlate(batter, '홈런', 'hr', 4);
+      } else if (hrR < hrChance + 0.16 + (batter.isMe ? state.stats.speed * 0.0015 : 0)) {
+        if (!silent) playSFX('bat');
+        resolvePlate(batter, '3루타', 'hit', 3);
+      } else {
+        if (!silent) playSFX('bat');
+        resolvePlate(batter, '안타', 'hit', 1);
+      }
+    } else {
+      if (!silent) playSFX('bat');
+      resolvePlate(batter, '아웃', 'out', 0);
+    }
+  }
+  match.manualBoost = null;
+  if (!silent) renderMatchScreen();
+}
+
+function resolvePlate(batter, label, type, adv) {
+  const isHome = !match.isTop;
+  const innIdx = Math.min(8, match.inning - 1);
+  match.balls = 0; match.strikes = 0;
+  batter.tag = label;
+
+  if (batter.isMe) {
+    match.myTags.push({ inn: `${match.inning}회${match.isTop?'초':'말'}`, label, type });
+    if (type !== 'bb') { match.myAb++; state.career.ab++; }
+  }
+
+  if (type === 'out') {
+    match.outs++;
+    match.ipOuts++;
+    if (batter.isMe) state.motivation = Math.max(10, state.motivation - 3);
+  } else {
+    if (type !== 'bb') {
+      if (isHome) match.homeH++; else match.awayH++;
+      if (batter.isMe) {
+        match.myHits++;
+        state.career.hits++;
+        state.fans += 120;
+        state.career.hofScore += 4;
+        if (type === 'hr') {
+          state.career.hr++;
+          state.fans += 650;
+          state.career.hofScore += 15;
+        }
+        state.motivation = Math.min(100, state.motivation + 6);
+        state.condition = Math.min(100, state.condition + 2);
+      }
+    } else {
+      if (isHome) match.homeB++; else match.awayB++;
+      if (batter.isMe) state.fans += 40;
+    }
+
+    let runs = 0;
+    for (let s = 0; s < adv; s++) {
+      if (match.bases[2]) { runs++; match.bases[2] = false; }
+      if (match.bases[1]) { match.bases[2] = true; match.bases[1] = false; }
+      if (match.bases[0]) { match.bases[1] = true; match.bases[0] = false; }
+      if (s === 0 && adv < 4) match.bases[0] = true;
+    }
+    if (adv === 4) runs++;
+    if (batter.isMe && runs > 0) {
+      state.career.rbi += runs;
+      state.fans += runs * 150;
+    }
+    if (isHome) { match.homeR += runs; match.homeInn[innIdx] += runs; }
+    else { match.awayR += runs; match.awayInn[innIdx] += runs; }
+  }
+
+  document.getElementById('playStatusTxt').textContent = `${batter.name} ${label}`;
+  if (isHome) match.homeIdx = (match.homeIdx + 1) % 9;
+  else match.awayIdx = (match.awayIdx + 1) % 9;
+
+  if (match.outs >= 3) {
+    match.outs = 0;
+    match.bases = [false, false, false];
+    if (match.isTop) match.isTop = false;
+    else {
+      match.isTop = true;
+      match.inning++;
+      if (match.inning > 9) completeMatchDay();
+    }
+  }
+}
+
+function completeMatchDay() {
+  const won = match.homeR >= match.awayR;
+  state.stamina = Math.max(10, state.stamina - 15);
+  state.money += won ? 80 : 30;
+
+  const fanDelta = (won ? 400 : 80) + (match.myHits * 180) + (state.posRole.includes('투수') ? match.pitSo * 90 : 0);
+  state.fans = Math.max(100, state.fans + fanDelta);
+
+  if (won) {
+    if (state.posRole.includes('투수')) state.career.wins++;
+    state.motivation = Math.min(100, state.motivation + 5);
+    state.career.hofScore += 10;
+  }
+  state.isMatchDay = false;
+  checkGoalsProgress();
+
+  if (state.postseasonStage === '한국시리즈' && won) {
+    state.career.titles.push(`${state.year}년차 한국시리즈 우승 · MVP`);
+    state.career.hofScore += 250;
+    state.fans += 15000;
+    playSFX('homerun');
+    addNews(`🏆 [한국시리즈 우승] ${state.teamName} 한국시리즈 제패! 팬 +15,000명 폭증!`);
+    state.postseasonStage = null;
+  } else {
+    addNews(`경기 종료! (${match.awayName} ${match.awayR} : ${match.homeR} ${match.homeName}) 팬 +${fanDelta.toLocaleString()}명 증가!`);
+  }
+
+  if (state.stage === 'HIGH' && state.gameNum === 11) {
+    state.intlActive = 'WBSC U-18 청소년 대표팀';
+    state.career.goldMedals++;
+    state.fans += 5000;
+    addNews('🇰🇷 [국가대표] WBSC U-18 청소년 대표팀 발탁! 팬 +5,000명 증가!');
+  } else {
+    state.intlActive = null;
+  }
+
+  renderRightPanel();
+  updateAllUI();
+}
+
+// =========================================================
+// 8. KBO 드래프트 & 공식 이적시장 일정 제어 (고교 1·2학년 및 시즌 중 이적 불가)
+// =========================================================
+function updateTransferWindowSchedule() {
+  if (state.stage === 'HIGH') {
+    // 고교리그: 고1·고2 및 고3 시즌 진행 중에는 이적 협상 불가, 고3 마지막 16경기 종료 후에만 KBO 신인 드래프트 개방
+    if (state.year >= 3 && state.gameNum >= state.maxGames && !state.isMatchDay) {
+      state.isTransferWindowOpen = true;
+      state.transferWindowReason = '📢 [공식 일정] 고3 정규시즌 종료! KBO 신인 드래프트 및 대학 특기자 지명 기간입니다.';
+    } else {
+      state.isTransferWindowOpen = false;
+      state.transferWindowReason = `⛔ 현재 [고${state.year} · ${state.gameNum}/${state.maxGames}경기] 진행 중이므로 이적 협상이 불가합니다. (고3 시즌 종료 후 KBO 신인 드래프트 개방)`;
+    }
+  } else {
+    // 대학·KBO·MLB: 정규시즌 마지막 경기 종료 후 스토브리그(FA·드래프트·포스팅) 기간에만 이적 가능
+    if (state.gameNum >= state.maxGames && !state.isMatchDay) {
+      state.isTransferWindowOpen = true;
+      state.transferWindowReason = `📢 [공식 이적시장 오픈] ${state.stage} 스토브리그 · FA · 포스팅 협상 기간입니다!`;
+    } else {
+      state.isTransferWindowOpen = false;
+      state.transferWindowReason = `⛔ 현재 [${state.stage} 정규시즌 ${state.gameNum}/${state.maxGames}경기] 진행 중입니다. 시즌 종료 후 공식 이적시장 기간에만 협상할 수 있습니다.`;
+    }
+  }
+}
+
+function startNextMatchDay() {
+  playSFX('click');
+  updateTransferWindowSchedule();
+  if (state.isTransferWindowOpen) {
+    addNews('📢 공식 스토브리그·드래프트 이적시장 기간입니다! [구단·메뉴] 탭에서 계약 진행 후 다음 시즌으로 넘어갈 수 있습니다.');
+  }
+
+  match.inning = 1; match.isTop = true;
+  match.awayInn = [0,0,0,0,0,0,0,0,0]; match.homeInn = [0,0,0,0,0,0,0,0,0];
+  match.awayR = 0; match.homeR = 0; match.awayH = 0; match.homeH = 0; match.awayB = 0; match.homeB = 0;
+  match.myAb = 0; match.myHits = 0; match.myTags = [];
+  state.gameNum++;
+
+  if (state.gameNum > state.maxGames) {
+    if (state.stage === 'KBO' && !state.postseasonStage) {
+      state.postseasonStage = '한국시리즈';
+      state.gameNum = state.maxGames;
+      match.awayName = 'LG 트윈스';
+      addNews('🔥 [포스트시즌] 정규시즌 종료! 한국시리즈 단기전이 시작됩니다!');
+    } else {
+      state.gameNum = 1;
+      state.year++;
+      state.postseasonStage = null;
+      if (state.stage === 'HIGH' && state.year > 3) {
+        state.year = 3; // 고3 졸업반 유지하며 드래프트 대기
+      }
+      addNews(`📅 새로운 시즌(${state.stage==='HIGH'?'고'+state.year:state.year+'년차'}) 개막!`);
+    }
+  }
+  state.isMatchDay = true;
+  updateTransferWindowSchedule();
+  checkGoalsProgress();
+  renderRightPanel();
+  updateAllUI();
+}
+
+function skipWholeGame() {
+  playSFX('click');
+  if (!state.isMatchDay) {
+    startNextMatchDay();
+    return;
+  }
+  match.paused = false;
+  let guard = 0;
+  while (state.isMatchDay && guard < 450) {
+    tickMatch(true);
+    guard++;
+  }
+  playSFX('homerun');
+  renderMatchScreen();
+}
+
+// =========================================================
+// 9. 훈련시설 (훈련 모드별 HP 하락·상승, 동기부여·컨디션 증감 + 랜덤 실패 + 1~5배 극악 배수)
+// =========================================================
+const FACILITY_META = [
+  { key: 'batting',  name: '타격능력 훈련센터', svgType: 'bat',   stats: ['contact', 'power'],   hpDelta: -20, motiDelta: +4, condDelta: -3, desc: '고강도 타격 (HP -20 · 동기 +4)' },
+  { key: 'pitching', name: '투구능력 피칭랩',   svgType: 'ball',  stats: ['velocity', 'control'], hpDelta: -24, motiDelta: +5, condDelta: -5, desc: '전력 피칭 (HP -24 · 동기 +5)' },
+  { key: 'defense',  name: '수비능력 패시브존', svgType: 'glove', stats: ['defense', 'speed'],    hpDelta: -16, motiDelta: +3, condDelta: -2, desc: '펑고·주루 (HP -16 · 동기 +3)' },
+  { key: 'recovery', name: '스포츠과학 리커버리', svgType: 'heart', stats: ['control', 'speed'],    hpDelta: +18, motiDelta: +8, condDelta: +12, desc: '회복·멘탈 훈련 (HP +18 · 컨디 +12)' }
+];
+
+function upgradeFacility(key) {
+  if (key === 'recovery') { alert('스포츠과학 리커버리 센터는 기본 고정 시설입니다.'); return; }
+  const curLv = state.facilityLevels[key];
+  if (curLv >= 5) { alert('이미 최대 5레벨 훈련시설입니다!'); return; }
+  const cost = curLv * 800;
+  if (state.money < cost) { alert(`시설 증축 자금이 부족합니다! (필요: ${cost.toLocaleString()}만 원)`); return; }
+  state.money -= cost;
+  state.facilityLevels[key]++;
+  playSFX('synth');
+  addNews(`🏗️ 훈련시설 증축 완료! 현재 Lv.${state.facilityLevels[key]}`);
+  renderRightPanel();
+  updateAllUI();
+}
+
+function runFacilityTraining(idx) {
+  if (state.isMatchDay) {
+    alert('오늘은 경기일정 날입니다! 경기를 먼저 완료해야 훈련할 수 있습니다.');
+    return;
+  }
+  const fac = FACILITY_META[idx];
+  const lv = fac.key === 'recovery' ? 1 : state.facilityLevels[fac.key];
+
+  if (fac.hpDelta < 0 && state.stamina < Math.abs(fac.hpDelta)) {
+    alert(`HP(체력)가 부족합니다! (필요 HP: ${Math.abs(fac.hpDelta)}%)`);
+    return;
+  }
+
+  // 훈련 모드에 맞는 HP 하락/상승, 동기부여, 컨디션 반영
+  state.stamina = Math.min(100, Math.max(0, state.stamina + fac.hpDelta));
+  state.motivation = Math.min(100, Math.max(0, state.motivation + fac.motiDelta));
+  state.condition = Math.min(100, Math.max(0, state.condition + fac.condDelta));
+
+  // 훈련 1회당 실패 확률 랜덤 변동 (25%~70%), 성공기 확률은 극악 유지
+  const randomFailRate = fac.key === 'recovery' ? 0.15 : (0.25 + Math.random() * 0.45);
+  if (Math.random() < randomFailRate) {
+    playSFX('click');
+    const logEl = document.getElementById('trainLog');
+    if (logEl) {
+      logEl.innerHTML = `<span style="color:#ef4444;font-weight:800;">💀 [${fac.name}] 훈련 실패! (랜덤 실패율 ${Math.round(randomFailRate*100)}% · HP ${fac.hpDelta>0?'+':''}${fac.hpDelta}% · EXP +0)</span>`;
+    }
+    updateAllUI();
+    return;
+  }
+
+  // 성공 배수 최대 1~5배 랜덤 발생 (고배수일수록 극악 확률)
+  const multRoll = Math.random();
+  let mult = 1;
+  if (multRoll < 0.015) mult = 5;
+  else if (multRoll < 0.05) mult = 4;
+  else if (multRoll < 0.14) mult = 3;
+  else if (multRoll < 0.35) mult = 2;
+  else mult = 1;
+
+  const baseExpByLv = fac.key === 'recovery' ? 8 : [0, 12, 22, 36, 55, 85][lv];
+  const gainedExp = baseExpByLv * mult;
+
+  let levelUpMsgs = [];
+  fac.stats.forEach(s => {
+    state.statExp[s] += gainedExp;
+    let req = getRequiredExpForLevel(state.stats[s]);
+    while (state.statExp[s] >= req && state.stats[s] < 100) {
+      state.statExp[s] -= req;
+      state.stats[s]++;
+      levelUpMsgs.push(`${s.toUpperCase()} Lv.${state.stats[s]}!`);
+      req = getRequiredExpForLevel(state.stats[s]);
+    }
+  });
+
+  playSFX(mult >= 4 ? 'homerun' : 'synth');
+  const logEl = document.getElementById('trainLog');
+  if (logEl) {
+    logEl.innerHTML = `<strong>[${fac.name}]</strong> 성공! <span style="color:var(--gold);font-weight:900;">[${mult}배 배수!]</span> EXP +${gainedExp} (HP ${fac.hpDelta>0?'+':''}${fac.hpDelta}%)` +
+      (levelUpMsgs.length ? `<br><span style="color:#22c55e;font-weight:900;">🎉 ${levelUpMsgs.join(', ')}</span>` : '');
+  }
+  updateAllUI();
+}
+
+// =========================================================
+// 10. 야구 선수 관련 아르바이트 (직업별 레벨업 + 능력치 비례 보수 증가)
+// =========================================================
+function getPartTimePay(job) {
+  const relatedStatVal = state.stats[job.reqStat] || 1;
+  // 기본 보수 + (알바 숙련도 레벨 * 25만) + (연관 능력치 * 12만)
+  return job.basePay + ((job.level - 1) * 25) + (relatedStatVal * 12);
+}
+
+function runPartTimeJob(idx) {
+  if (state.isMatchDay) {
+    alert('오늘은 경기일정 날입니다! 경기를 먼저 완료해야 아르바이트를 할 수 있습니다.');
+    return;
+  }
+  const job = state.partTimeJobs[idx];
+  if (state.stamina < Math.abs(job.hpDelta)) {
+    alert(`HP가 부족합니다! (필요 HP: ${Math.abs(job.hpDelta)}%)`);
+    return;
+  }
+
+  state.stamina = Math.max(0, state.stamina + job.hpDelta);
+  state.motivation = Math.min(100, Math.max(0, state.motivation + job.motiDelta));
+  state.condition = Math.min(100, Math.max(0, state.condition + job.condDelta));
+
+  const earned = getPartTimePay(job);
+  state.money += earned;
+  job.exp += 35;
+  const reqJobExp = job.level * 100;
+  let lvUpMsg = '';
+  if (job.exp >= reqJobExp) {
+    job.exp -= reqJobExp;
+    job.level++;
+    lvUpMsg = ` 🎉 [${job.name} Lv.${job.level} 승급!]`;
+  }
+
+  playSFX('synth');
+  const logEl = document.getElementById('trainLog');
+  if (logEl) {
+    logEl.innerHTML = `<span style="color:#22c55e;font-weight:800;">💼 [${job.name} Lv.${job.level}] 근무 완료! +${earned.toLocaleString()}만 원 획득 (HP ${job.hpDelta}%)${lvUpMsg}</span>`;
+  }
+  renderRightPanel();
+  updateAllUI();
+}
+
+// =========================================================
+// 11. 팬 이벤트 & 교우·연애·결혼 이벤트
+// =========================================================
+function runFanEvent(type) {
+  if (state.isMatchDay) { alert('경기일정 날에는 경기를 먼저 완료해야 합니다!'); return; }
+  if (type === 'signing' && state.fans < 2000) { alert('팬사인회는 팬수 2,000명 이상부터 개최할 수 있습니다!'); return; }
+  if (type === 'meeting' && state.fans < 5000) { alert('단독 팬미팅은 팬수 5,000명 이상부터 개최할 수 있습니다!'); return; }
+  if (state.stamina < 12) { alert('HP가 부족합니다!'); return; }
+  state.stamina -= 12;
+
+  playSFX('synth');
+  if (type === 'signing') {
+    const addFans = 450 + Math.floor(state.fans * 0.08);
+    state.fans += addFans;
+    state.money += 150;
+    state.motivation = Math.min(100, state.motivation + 8);
+    addNews(`✍️ [팬사인회] 성황리 종료! 팬 +${addFans.toLocaleString()}명, 후원금 +150만 원!`);
+  } else {
+    const addFans = 1200 + Math.floor(state.fans * 0.12);
+    state.fans += addFans;
+    state.money += 500;
+    state.motivation = Math.min(100, state.motivation + 15);
+    addNews(`🎤 [단독 팬미팅] 전석 매진! 팬 +${addFans.toLocaleString()}명, 수익 +500만 원!`);
+  }
+  checkGoalsProgress();
+  renderRightPanel();
+  updateAllUI();
+}
+
+function interactFriend(idx) {
+  if (state.isMatchDay) { alert('경기를 먼저 완료해야 교우·연애 활동을 할 수 있습니다!'); return; }
+  const f = state.friends[idx];
+  playSFX('click');
+  f.aff = Math.min(100, f.aff + 8);
+  state.motivation = Math.min(100, state.motivation + 5);
+
+  if (f.romanceable) {
+    if (f.aff >= 100 && f.status !== '결혼') {
+      f.status = '결혼';
+      state.relationshipStatus = `💍 기혼 (${f.name.split(' ')[0]})`;
+      state.spouseName = f.name.split(' ')[0];
+      state.fans += 3000;
+      playSFX('homerun');
+      addNews(`💒 [세기의 결혼] ${state.charName} ♥ ${f.name} 백년가약! 축하 팬 +3,000명!`);
+    } else if (f.aff >= 80 && f.status === '지인') {
+      f.status = '연애중';
+      if (!state.spouseName) state.relationshipStatus = `❤️ 연애중 (${f.name.split(' ')[0]})`;
+      state.fans += 1000;
+      playSFX('synth');
+      addNews(`💕 [공식 열애설] ${state.charName} ♥ ${f.name} 열애 인정! 팬 +1,000명!`);
+    }
+  }
+  renderRightPanel();
+  updateAllUI();
+}
+
+function runRomanceTrainingEvent() {
+  if (state.isMatchDay) { alert('경기를 먼저 완료해야 합니다!'); return; }
+  const partner = state.friends.find(f => f.status === '연애중' || f.status === '결혼');
+  if (!partner) {
+    alert('연애중이거나 결혼한 상대가 있어야 [커플 동반 훈련·내조 이벤트]를 진행할 수 있습니다! (호감도 80% 이상 달성)');
+    return;
+  }
+  if (state.stamina < 10) { alert('HP가 부족합니다!'); return; }
+  state.stamina -= 10;
+  state.condition = Math.min(100, state.condition + 20);
+  state.motivation = Math.min(100, state.motivation + 20);
+  ['contact', 'velocity', 'defense'].forEach(s => {
+    state.statExp[s] += 25;
+    let req = getRequiredExpForLevel(state.stats[s]);
+    while (state.statExp[s] >= req && state.stats[s] < 100) {
+      state.statExp[s] -= req;
+      state.stats[s]++;
+      req = getRequiredExpForLevel(state.stats[s]);
+    }
+  });
+  playSFX('synth');
+  addNews(`💑 [${partner.status} 동반 훈련] ${partner.name.split(' ')[0]}의 특급 내조로 컨디션·동기 +20% & 전분야 EXP +25!`);
+  renderRightPanel();
+  updateAllUI();
+}
+
+// =========================================================
+// 12. 스킬카드 뽑기 · 장착 교체 · 등급 도감 · 일괄 조합
+// =========================================================
+const GACHA_POOL = [
+  { name: '전설의 4할 타자', grade: 'UR', icon: '👑', desc: '타격 효율 +6% · 장타 상승' },
+  { name: '언터처블 광속구', grade: 'UR', icon: '☄️', desc: '투구 효율 +6% · 삼진 상승' },
+  { name: '끝내기 사나이', grade: 'SSR', icon: '🎆', desc: '전스탯 경기효율 +4%' },
+  { name: '국대 에이스', grade: 'SSR', icon: '🇰🇷', desc: '국제대회·큰경기 보너스' },
+  { name: '타격 기계', grade: 'SR', icon: '⚙️', desc: '컨택 효율 +3%' },
+  { name: '면도날 제구', grade: 'SR', icon: '🎯', desc: '제구 효율 +3%' },
+  { name: '초구 공략', grade: 'R', icon: '⚡', desc: '컨택 안타확률 +2%' },
+  { name: '철벽 유격수', grade: 'R', icon: '🧤', desc: '수비 실점억제 +2%' },
+  { name: '위기관리', grade: 'R', icon: '🛡️', desc: '제구 볼넷억제 +2%' }
+];
+
+function openGachaModal() {
+  playSFX('click');
+  document.getElementById('gachaMoneyTxt').textContent = `${state.money.toLocaleString()}만 원`;
+  document.getElementById('gachaModal').classList.add('open');
+}
+
+function pullSkillCards(count) {
+  const cost = count === 10 ? 900 : 100;
+  if (state.money < cost) { alert(`자금이 부족합니다! (필요: ${cost.toLocaleString()}만 원)`); return; }
+  state.money -= cost;
+  document.getElementById('gachaMoneyTxt').textContent = `${state.money.toLocaleString()}만 원`;
+
+  const pulled = [];
+  for (let i = 0; i < count; i++) {
+    const r = Math.random();
+    let pool = GACHA_POOL.filter(c => c.grade === 'R');
+    if (r < 0.04) pool = GACHA_POOL.filter(c => c.grade === 'UR');
+    else if (r < 0.16) pool = GACHA_POOL.filter(c => c.grade === 'SSR');
+    else if (r < 0.42) pool = GACHA_POOL.filter(c => c.grade === 'SR');
+
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    const newCard = {
+      id: 'gc_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2,5),
+      name: pick.name, grade: pick.grade, icon: pick.icon, desc: pick.desc, equipped: false
+    };
+    state.skillCards.push(newCard);
+    pulled.push(newCard);
+  }
+
+  playSFX(pulled.some(c => c.grade === 'UR' || c.grade === 'SSR') ? 'homerun' : 'synth');
+
+  const resBox = document.getElementById('gachaResultArea');
+  resBox.style.display = 'block';
+  resBox.innerHTML = `
+    <div style="font-size:11.5px;font-weight:800;color:var(--gold);margin-bottom:6px;">
+      🎉 총 ${count}장 스카우트 완료!
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(${count===1?1:2}, 1fr);gap:5px;max-height:230px;overflow-y:auto;">
+      ${pulled.map(c => `
+        <div class="gacha-card ${c.grade}">
+          <div style="font-size:11px;font-weight:900;color:${c.grade==='UR'?'#facc15':(c.grade==='SSR'?'#c084fc':(c.grade==='SR'?'#38bdf8':'#cbd5e1'))};">[${c.grade}] ${c.icon} ${c.name}</div>
+          <div style="font-size:10px;color:#cbd5e1;margin-top:2px;">${c.desc}</div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  renderRightPanel();
+  updateAllUI();
+}
+
+function openSkillSynthModal() {
+  playSFX('click');
+  renderSkillSynthModal();
+  document.getElementById('skillSynthModal').classList.add('open');
+}
+
+function toggleSkillEquipOrSelect(id) {
+  const card = state.skillCards.find(c => c.id === id);
+  if (!card) return;
+  playSFX('click');
+  if (card.equipped) {
+    card.equipped = false;
+  } else {
+    const eqCnt = state.skillCards.filter(c => c.equipped).length;
+    if (eqCnt < 4) {
+      card.equipped = true;
+      state.selectedCardIds = state.selectedCardIds.filter(x => x !== id);
+    } else {
+      const idx = state.selectedCardIds.indexOf(id);
+      if (idx >= 0) state.selectedCardIds.splice(idx, 1);
+      else state.selectedCardIds.push(id);
+    }
+  }
+  renderSkillSynthModal();
+  renderRightPanel();
+}
+
+function selectAllUnequippedCards() {
+  playSFX('click');
+  state.selectedCardIds = state.skillCards.filter(c => !c.equipped).map(c => c.id);
+  renderSkillSynthModal();
+}
+
+function clearSelectedCards() {
+  playSFX('click');
+  state.selectedCardIds = [];
+  renderSkillSynthModal();
+}
+
+function renderSkillSynthModal() {
+  const uniqueNames = new Set(state.skillCards.map(c => c.name));
+  const codexPct = Math.round((uniqueNames.size / GACHA_POOL.length) * 100);
+  document.getElementById('skillCodexBar').textContent =
+    `📖 스킬카드 도감 수집률: ${uniqueNames.size}/${GACHA_POOL.length}종 (${codexPct}%) · 최대 4장 장착 가능`;
+
+  const grid = document.getElementById('skillCardGrid');
+  grid.innerHTML = state.skillCards.map(c => {
+    const isSel = state.selectedCardIds.includes(c.id);
+    return `
+      <div class="skill-card-sm ${c.equipped ? 'equipped' : ''} ${isSel ? 'selected' : ''}" onclick="toggleSkillEquipOrSelect('${c.id}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:10.5px;">
+          <span>${c.icon} ${c.name}</span>
+          <span style="color:${c.equipped?'var(--cyan)':'var(--gold)'};font-size:10px;">${c.equipped ? '장착중' : c.grade}</span>
+        </div>
+        <div style="font-size:9.5px;color:#cbd5e1;margin-top:2px;">${c.desc}</div>
+      </div>
+    `;
+  }).join('');
+
+  const cnt = state.selectedCardIds.length;
+  const batches = Math.floor(cnt / 3);
+  document.getElementById('synthPreviewBox').textContent =
+    `합성 선택된 미장착 카드: ${cnt}장 → ${batches}회 일괄 합성 가능`;
+}
+
+function executeBatchSynthesis() {
+  const cnt = state.selectedCardIds.length;
+  const batches = Math.floor(cnt / 3);
+  if (batches < 1) { alert('합성할 미장착 스킬카드를 3장 이상 선택해주세요!'); return; }
+  const useCount = batches * 3;
+  const toConsume = new Set(state.selectedCardIds.slice(0, useCount));
+  state.skillCards = state.skillCards.filter(c => !toConsume.has(c.id));
+  state.selectedCardIds = state.selectedCardIds.slice(useCount);
+
+  const highPool = GACHA_POOL.filter(c => c.grade === 'UR' || c.grade === 'SSR' || c.grade === 'SR');
+  for (let i = 0; i < batches; i++) {
+    const pick = highPool[Math.floor(Math.random() * highPool.length)];
+    state.skillCards.push({
+      id: 'syn_' + Date.now() + '_' + i,
+      name: pick.name, grade: pick.grade, icon: pick.icon, desc: pick.desc, equipped: false
+    });
+  }
+  playSFX('synth');
+  addNews(`🃏 스킬카드 ${useCount}장 일괄 합성 완료! 상위 등급 ${batches}장 획득!`);
+  renderSkillSynthModal();
+  renderRightPanel();
+}
+
+// =========================================================
+// 13. 스토브리그 · KBO 드래프트 · FA 이적시장 (이적시장 날짜 외 이적 불가)
+// =========================================================
+function openStoveModal() {
+  playSFX('click');
+  updateTransferWindowSchedule();
+
+  const noticeEl = document.getElementById('transferWindowNotice');
+  const acceptBtn = document.getElementById('btnAcceptContract');
+
+  if (!state.isTransferWindowOpen) {
+    noticeEl.style.background = 'rgba(239, 68, 68, 0.16)';
+    noticeEl.style.border = '1px solid #ef4444';
+    noticeEl.style.color = '#fca5a5';
+    noticeEl.textContent = state.transferWindowReason;
+    acceptBtn.disabled = true;
+  } else {
+    noticeEl.style.background = 'rgba(34, 197, 94, 0.16)';
+    noticeEl.style.border = '1px solid #22c55e';
+    noticeEl.style.color = '#86efac';
+    noticeEl.textContent = state.transferWindowReason;
+    acceptBtn.disabled = false;
+  }
+
+  const avg = state.career.hits / Math.max(1, state.career.ab);
+  const list = [];
+  if (state.stage === 'HIGH') {
+    if (avg >= 0.300 || state.stats.contact >= 5) {
+      list.push({ stage:'KBO', team:'KIA 타이거즈', desc:'KBO 신인 드래프트 1라운드 지명', sal: 30000 });
+      list.push({ stage:'MLB', team:'LA 다저스', desc:'MLB 국제 아마추어 직행 오퍼', sal: 150000 });
+    }
+    list.push({ stage:'KBO', team:'삼성 라이온즈', desc:'KBO 신인 드래프트 지명 오퍼', sal: 10000 });
+    list.push({ stage:'UNIV', team:'연세대', desc:'대학야구 U-리그 특기자 진학', sal: 2000 });
+  } else {
+    list.push({ stage:'KBO', team: state.teamName, desc:'원소속팀 비FA 다년계약 오퍼', sal: 120000 });
+    list.push({ stage:'KBO', team:'LG 트윈스', desc:'KBO 외부 FA 대형 계약 오퍼', sal: 180000 });
+    list.push({ stage:'MLB', team:'샌프란시스코 자이언츠', desc:'한·미 포스팅 시스템 메이저 계약', sal: 1100000 });
+  }
+  state.offers = list;
+  state.selOffer = 0;
+  renderOffers();
+  document.getElementById('stoveModal').classList.add('open');
+}
+
+function renderOffers() {
+  document.getElementById('stoveOffers').innerHTML = state.offers.map((o, i) => `
+    <div class="offer-item ${i===state.selOffer?'active':''}" onclick="state.selOffer=${i};renderOffers();">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+        ${getClubLogoSVG(o.team, 26)}
+        <div><strong>${o.team}</strong> <span style="color:var(--gold);">[${o.stage}]</span></div>
+      </div>
+      <div style="color:#e2e8f0;">${o.desc}</div>
+      <div style="color:#22c55e;font-weight:800;margin-top:2px;">제시액: ${o.sal.toLocaleString()}만 원</div>
+    </div>
+  `).join('');
+  document.getElementById('sSalary').value = state.offers[state.selOffer].sal;
+}
+
+function acceptContract() {
+  updateTransferWindowSchedule();
+  if (!state.isTransferWindowOpen) {
+    alert(state.transferWindowReason);
+    return;
+  }
+  const o = state.offers[state.selOffer];
+  const req = parseInt(document.getElementById('sSalary').value, 10) || o.sal;
+  if (req > o.sal * 1.35) { alert('구단 샐러리캡 한도를 초과했습니다.'); return; }
+  playSFX('synth');
+  state.stage = o.stage;
+  state.teamName = o.team;
+  state.year = 1;
+  state.gameNum = 1;
+  state.maxGames = o.stage === 'KBO' ? 144 : (o.stage === 'MLB' ? 162 : 20);
+  state.money += req;
+  state.isTransferWindowOpen = false;
+  match.homeName = o.team;
+  addNews(`[오피셜] ${o.team} 이적/계약 체결 완료! (계약금 ${req.toLocaleString()}만 원)`);
+  closeModal('stoveModal');
+  updateTransferWindowSchedule();
+  renderRightPanel();
+  updateAllUI();
+}
+
+function rejectContract() {
+  playSFX('click');
+  const o = state.offers[state.selOffer];
+  addNews(`[협상 결렬] ${o.team} 오퍼 거절`);
+  state.offers.splice(state.selOffer, 1);
+  if (!state.offers.length) closeModal('stoveModal');
+  else { state.selOffer = 0; renderOffers(); }
+}
+
+// =========================================================
+// 14. 우측 패널 렌더링 (능력·스킬 / 훈련·야구알바 / 목표 / 교우·연애 / 구단·메뉴)
+// =========================================================
+let activeTab = 'info';
+function switchTab(t, btn) {
+  playSFX('click');
+  activeTab = t;
+  document.querySelectorAll('.rtab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderRightPanel();
+}
+
+function renderRightPanel() {
+  const el = document.getElementById('rightContent');
+  if (activeTab === 'info') {
+    const equippedSkills = state.skillCards.filter(c => c.equipped);
+    const statItems = [
+      ['[타격] 컨택', state.stats.contact, state.statExp.contact, '#3b82f6'],
+      ['[타격] 파워', state.stats.power,   state.statExp.power,   '#ef4444'],
+      ['[투구] 구속', state.stats.velocity,state.statExp.velocity,'#f59e0b'],
+      ['[투구] 제구', state.stats.control, state.statExp.control, '#a855f7'],
+      ['[패시브] 수비', state.stats.defense, state.statExp.defense, '#22c55e'],
+      ['[패시브] 민첩', state.stats.speed,   state.statExp.speed,   '#06b6d4']
+    ];
+
+    el.innerHTML = `
+      <div class="sec-hd"><span>능력치 기본정보 (홈화면 캐릭터 연동)</span></div>
+      <div style="display:grid;grid-template-columns:84px 1fr;gap:7px;background:#0a0e17;border:1px solid #1e293b;border-radius:8px;padding:6px;margin-bottom:7px;align-items:center;">
+        <div style="height:80px;background:radial-gradient(circle,#1e293b,#060911);border-radius:6px;overflow:hidden;">
+          <canvas id="statHero3d" style="width:100%;height:100%;display:block;"></canvas>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;">
+          ${statItems.map(([label, lv, exp, col]) => {
+            const req = getRequiredExpForLevel(lv);
+            const pct = Math.min(100, Math.round((exp / req) * 100));
+            return `
+              <div style="font-size:10px;">
+                <div style="display:flex;justify-content:space-between;font-weight:800;">
+                  <span style="color:#cbd5e1;">${label}</span>
+                  <span style="color:${col};">Lv.${lv}</span>
+                </div>
+                <div class="bar-track" style="height:4px;margin-top:1px;"><div class="bar-val" style="width:${pct}%;background:${col};"></div></div>
+                <div style="font-size:8.5px;color:#64748b;text-align:right;">${exp}/${req} XP</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="sec-hd">
+        <span>장착 스킬카드 (${equippedSkills.length}/4)</span>
+        <div style="display:flex;gap:4px;">
+          <button style="background:#facc15;color:#000;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer;" onclick="openGachaModal()">뽑기</button>
+          <button style="background:#7c3aed;color:#fff;border:none;border-radius:4px;padding:2px 6px;font-size:10px;font-weight:800;cursor:pointer;" onclick="openSkillSynthModal()">교체·도감·조합</button>
+        </div>
+      </div>
+      <div class="compact-grid-2" style="margin-bottom:7px;">
+        ${equippedSkills.map(s => `
+          <div class="compact-card" onclick="openSkillSynthModal()">
+            <div class="badge-3d" style="font-size:12px;">${s.icon}</div>
+            <div class="cc-body">
+              <div class="cc-top"><span>${s.name}</span><span style="color:var(--gold);font-size:9.5px;">${s.grade}</span></div>
+              <div class="cc-sub">${s.desc}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="sec-hd"><span>장착 아이템 장비 (3D)</span></div>
+      <div class="compact-grid-2">
+        ${state.items.map(it => `
+          <div class="compact-card">
+            <div class="badge-3d">${get3DItemSVG(it.svgType)}</div>
+            <div class="cc-body">
+              <div class="cc-top"><span>${it.name}</span><span style="color:var(--cyan);font-size:9.5px;">${it.grade}</span></div>
+              <div class="cc-sub">${it.desc}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (activeTab === 'train') {
+    el.innerHTML = `
+      <div class="sec-hd">
+        <span>훈련시설 (모드별 HP 하락·상승 & Lv.1~5)</span>
+        <span style="color:${state.isMatchDay?'#ef4444':'#22c55e'};font-size:10px;">${state.isMatchDay?'경기중 잠금':'실행 가능'}</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        ${FACILITY_META.map((f, i) => {
+          const lv = f.key === 'recovery' ? 1 : state.facilityLevels[f.key];
+          const upCost = lv * 800;
+          return `
+            <div class="compact-card ${state.isMatchDay?'locked':''}" style="justify-content:space-between;">
+              <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;" onclick="runFacilityTraining(${i})">
+                <div class="badge-3d">${get3DItemSVG(f.svgType)}</div>
+                <div class="cc-body">
+                  <div class="cc-top"><span>${f.name} ${f.key!=='recovery'?`<strong style="color:var(--gold);">Lv.${lv}</strong>`:''}</span></div>
+                  <div class="cc-sub">${f.desc}</div>
+                </div>
+              </div>
+              ${f.key !== 'recovery' ? `
+                <button style="background:#1e293b;border:1px solid #475569;color:#38bdf8;border-radius:5px;padding:3px 6px;font-size:9.5px;font-weight:800;cursor:pointer;flex-shrink:0;" onclick="upgradeFacility('${f.key}')">
+                  ${lv>=5 ? 'MAX' : `증축(${upCost}만)`}
+                </button>
+              ` : ''}
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="sec-hd" style="margin-top:6px;">
+        <span>⚾ 야구 관련 아르바이트 (직업 Lv & 능력치 비례 수익)</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        ${state.partTimeJobs.map((job, idx) => {
+          const pay = getPartTimePay(job);
+          const reqExp = job.level * 100;
+          return `
+            <div class="compact-card ${state.isMatchDay?'locked':''}" onclick="runPartTimeJob(${idx})">
+              <div class="badge-3d">${get3DItemSVG('job')}</div>
+              <div class="cc-body">
+                <div class="cc-top">
+                  <span>${job.name} <strong style="color:var(--cyan);">Lv.${job.level}</strong></span>
+                  <span style="color:#22c55e;">+${pay.toLocaleString()}만</span>
+                </div>
+                <div class="cc-sub">${job.desc} · 숙련도 ${job.exp}/${reqExp} (HP ${job.hpDelta}%)</div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+
+      <div class="sec-hd" style="margin-top:6px;"><span>팬수 · 연애/결혼 특수 이벤트</span></div>
+      <div class="compact-grid-2">
+        <div class="compact-card ${state.isMatchDay?'locked':''}" onclick="runFanEvent('signing')">
+          <div class="badge-3d">${get3DItemSVG('fan')}</div>
+          <div class="cc-body">
+            <div class="cc-top"><span>✍️ 팬사인회</span><span style="color:var(--gold);font-size:9px;">팬2천↑</span></div>
+            <div class="cc-sub">팬수·후원금 증가</div>
+          </div>
+        </div>
+        <div class="compact-card ${state.isMatchDay?'locked':''}" onclick="runFanEvent('meeting')">
+          <div class="badge-3d">${get3DItemSVG('fan')}</div>
+          <div class="cc-body">
+            <div class="cc-top"><span>🎤 팬미팅</span><span style="color:var(--gold);font-size:9px;">팬5천↑</span></div>
+            <div class="cc-sub">대규모 팬덤 확보</div>
+          </div>
+        </div>
+        <div class="compact-card ${state.isMatchDay?'locked':''}" style="grid-column:span 2;" onclick="runRomanceTrainingEvent()">
+          <div class="badge-3d">${get3DItemSVG('heart')}</div>
+          <div class="cc-body">
+            <div class="cc-top"><span>💑 연애·결혼 커플 동반 훈련 이벤트</span><span style="color:#fda4af;font-size:9.5px;">전분야 +25XP</span></div>
+            <div class="cc-sub">연애중/기혼 시 컨디션·동기 +20% 및 특별 훈련</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="trainLog" style="margin-top:6px;padding:6px;background:#0a0e17;border:1px solid #1e293b;border-radius:7px;font-size:10.5px;color:#e2e8f0;">
+        ${state.isMatchDay ? '⚠️ 오늘은 공식 경기일입니다. 경기를 먼저 완료해야 훈련·알바가 개방됩니다.' : '✅ 훈련 & 야구 아르바이트 진행 가능!'}
+      </div>
+      ${!state.isMatchDay ? `<button class="btn btn-blue" style="margin-top:6px;" onclick="startNextMatchDay()">📅 다음 경기일정 진행 (${state.gameNum+1}차전)</button>` : ''}
+    `;
+  } else if (activeTab === 'goal') {
+    const isBat = state.posRole.includes('타자') || state.posRole.includes('유격수') || state.posRole.includes('루수');
+    const isPit = state.posRole.includes('투수');
+
+    const visibleGoals = state.goals.filter(g => {
+      if (g.role === 'ALL') return true;
+      if (g.role === 'BATTER' && isBat) return true;
+      if (g.role === 'PITCHER' && isPit) return true;
+      return false;
+    });
+
+    const order = { claimable: 0, progress: 1, claimed: 2 };
+    const sorted = [...visibleGoals].sort((a, b) => order[a.status] - order[b.status]);
+    const hasClaimable = sorted.some(g => g.status === 'claimable');
+
+    el.innerHTML = `
+      <div class="sec-hd">
+        <span>미션·트로피·${isBat && isPit ? '이도류' : (isPit ? '투수' : '타자')} 퀘스트</span>
+        <button class="btn btn-gold" style="width:auto;margin:0;padding:2px 7px;font-size:10px;" ${hasClaimable?'':'disabled'} onclick="claimAllGoals()">🎁 일괄수령</button>
+      </div>
+      <div class="goal-scroll-compact">
+        ${sorted.map(g => {
+          const cur = Math.min(g.target, g.getCur());
+          return `
+            <div class="g-item-mini ${g.status}" onclick="claimSingleGoal('${g.id}')">
+              <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;">
+                <span style="color:${g.role==='PITCHER'?'#38bdf8':(g.role==='BATTER'?'#facc15':'#a855f7')};font-weight:800;">[${g.cat}]</span>
+                <span>${g.title} (${cur}/${g.target})</span>
+              </div>
+              <span style="font-weight:800;color:${g.status==='claimable'?'#facc15':'#94a3b8'};flex-shrink:0;">
+                ${g.status==='claimable'?'[수령]':(g.status==='claimed'?'완료':g.rewardText)}
+              </span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } else if (activeTab === 'social') {
+    el.innerHTML = `
+      <div class="sec-hd"><span>교우 · 연애 · 결혼 (3D 입체 인물)</span></div>
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${state.friends.map((f, i) => `
+          <div class="compact-card" style="padding:5px 7px;" onclick="interactFriend(${i})">
+            <div class="portrait-3d">${get3DPortraitSVG(f.variant)}</div>
+            <div class="cc-body">
+              <div class="cc-top" style="font-size:11.5px;">
+                <span>${f.name}</span>
+                <span style="color:${f.status==='결혼'?'#f43f5e':(f.status==='연애중'?'#fda4af':'var(--gold)')};">${f.status} · ${f.aff}%</span>
+              </div>
+              <div class="cc-sub" style="font-size:10px;">${f.desc}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  } else if (activeTab === 'clubops') {
+    updateTransferWindowSchedule();
+    el.innerHTML = `
+      <div class="sec-hd"><span>구단 이적시장 · 캐릭터 슬롯 · 명예의 전당</span></div>
+      <div style="background:#0a0e17;border:1px solid ${state.isTransferWindowOpen?'#22c55e':'#475569'};border-radius:7px;padding:7px;font-size:10.5px;margin-bottom:6px;color:${state.isTransferWindowOpen?'#86efac':'#cbd5e1'};">
+        ${state.transferWindowReason}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="btn btn-blue" onclick="openStoveModal()">🤝 공식 이적시장 · KBO 드래프트 · FA 협상</button>
+        <button class="btn btn-purple" onclick="openCharCreateModal()">👤 신규 캐릭터 생성 및 슬롯 관리</button>
+        <button class="btn btn-dark" onclick="openHallOfFameModal()">🏛️ 통산 기록 · 명예의 전당 · 저장/불러오기</button>
+      </div>
+    `;
+  }
+}
+
+// =========================================================
+// 15. 전체 UI 갱신 & 목표 체크
+// =========================================================
+function checkGoalsProgress() {
+  let anyClaimable = false;
+  state.goals.forEach(g => {
+    if (g.status === 'progress' && g.getCur() >= g.target) {
+      g.status = 'claimable';
+    }
+    if (g.status === 'claimable') anyClaimable = true;
+  });
+  document.getElementById('goalDot').classList.toggle('show', anyClaimable);
+}
+
+function claimAllGoals() {
+  let count = 0, totalMoney = 0, totalFans = 0;
+  state.goals.forEach(g => {
+    if (g.status === 'claimable') {
+      g.status = 'claimed';
+      state.money += g.money;
+      state.fans += (g.fans || 0);
+      state.motivation = Math.min(100, state.motivation + g.moti);
+      totalMoney += g.money;
+      totalFans += (g.fans || 0);
+      count++;
+    }
+  });
+  if (count > 0) {
+    playSFX('synth');
+    document.getElementById('goalDot').classList.remove('show');
+    addNews(`🎉 목표 ${count}건 일괄 수령 완료! (+${totalMoney.toLocaleString()}만 원 · 팬 +${totalFans.toLocaleString()}명)`);
+    renderRightPanel();
+    updateAllUI();
+  }
+}
+
+function claimSingleGoal(id) {
+  const g = state.goals.find(x => x.id === id);
+  if (g && g.status === 'claimable') {
+    playSFX('synth');
+    g.status = 'claimed';
+    state.money += g.money;
+    state.fans += (g.fans || 0);
+    state.motivation = Math.min(100, state.motivation + g.moti);
+    checkGoalsProgress();
+    renderRightPanel();
+    updateAllUI();
+  }
+}
+
+function renderMatchScreen() {
+  document.getElementById('scoreBoardBody').innerHTML = `
+    <tr>
+      <td class="t-name">${match.awayName}</td>
+      ${match.awayInn.map((v, i) => `<td class="${i===match.inning-1 && match.isTop?'inn-now':''}">${v}</td>`).join('')}
+      <td class="r-val">${match.awayR}</td><td>${match.awayH}</td><td>${match.awayE}</td><td>${match.awayB}</td>
+    </tr>
+    <tr>
+      <td class="t-name">${match.homeName}</td>
+      ${match.homeInn.map((v, i) => `<td class="${i===match.inning-1 && !match.isTop?'inn-now':''}">${v}</td>`).join('')}
+      <td class="r-val">${match.homeR}</td><td>${match.homeH}</td><td>${match.homeE}</td><td>${match.homeB}</td>
+    </tr>
+  `;
+
+  document.getElementById('awayHudLbl').innerHTML = `${getClubLogoSVG(match.awayName, 16)} ${match.awayName}`;
+  document.getElementById('homeHudLbl').innerHTML = `${match.homeName} ${getClubLogoSVG(match.homeName, 16)}`;
+  document.getElementById('awayHudScore').textContent = match.awayR;
+  document.getElementById('homeHudScore').textContent = match.homeR;
+  document.getElementById('innHudTitle').textContent = `${match.inning}회${match.isTop?'초':'말'}`;
+  document.getElementById('outLbl').textContent = `${match.outs}OUT`;
+
+  const wp = Math.min(96, Math.max(4, 50 + (match.awayR - match.homeR) * 11));
+  document.getElementById('probL').textContent = `${wp}%`;
+  document.getElementById('probR').textContent = `${100 - wp}%`;
+  document.getElementById('probBar').style.width = `${wp}%`;
+
+  ['bL1','bL2','bL3','bL4'].forEach((id, i) => document.getElementById(id).classList.toggle('on', match.balls > i));
+  ['sL1','sL2','sL3'].forEach((id, i) => document.getElementById(id).classList.toggle('on', match.strikes > i));
+  ['oL1','oL2','oL3'].forEach((id, i) => document.getElementById(id).classList.toggle('on', match.outs > i));
+  document.getElementById('oDot1').classList.toggle('on', match.outs > 0);
+  document.getElementById('oDot2').classList.toggle('on', match.outs > 1);
+
+  document.getElementById('sq1').classList.toggle('on', match.bases[0]);
+  document.getElementById('sq2').classList.toggle('on', match.bases[1]);
+  document.getElementById('sq3').classList.toggle('on', match.bases[2]);
+
+  const curBat = match.isTop ? match.awayLineup[match.awayIdx] : match.homeLineup[match.homeIdx];
+  document.getElementById('nowBatterBanner').textContent = `${match.inning}회${match.isTop?'초':'말'} ${curBat.name}`;
+  document.getElementById('batNameTxt').textContent = curBat.name;
+  document.getElementById('batPosTxt').textContent = curBat.pos;
+  document.getElementById('batAvgTxt').textContent = curBat.avg.toFixed(3);
+
+  const statBonusPct = Math.round((state.stats.contact + state.stats.power) * 0.4);
+  document.getElementById('batStatBonusTxt').textContent = curBat.isMe ? `+${statBonusPct}%` : `+${Math.round(statBonusPct*0.25)}%`;
+
+  document.getElementById('pitNameTxt').textContent = match.isTop ? `${state.charName} (투수)` : '상대 에이스';
+  document.getElementById('pitIpTxt').textContent = `${Math.floor(match.ipOuts/3)}.${match.ipOuts%3}`;
+  document.getElementById('pitCntTxt').textContent = match.pitchCnt;
+  document.getElementById('pitSoTxt').textContent = match.pitSo;
+
+  const mkRow = (arr, actIdx, isBat) => arr.map((p, i) => {
+    const cls = p.tag === '홈런' ? 'hr' : (p.tag.includes('타') ? 'hit' : (p.tag === '볼넷' ? 'bb' : ''));
+    return `
+      <div class="lu-row ${isBat && i===actIdx ? 'now-bat' : ''}">
+        <span class="lu-tag ${cls}">${p.tag}</span>
+        <span><strong style="color:#94a3b8;">${p.pos}</strong> ${p.name}</span>
+        <span style="color:var(--gold);font-weight:800;">${p.avg.toFixed(3)}</span>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('awayLuTitle').innerHTML = `${getClubLogoSVG(match.awayName, 15)} ${match.awayName}`;
+  document.getElementById('homeLuTitle').innerHTML = `${getClubLogoSVG(match.homeName, 15)} ${match.homeName}`;
+  document.getElementById('awayLuList').innerHTML = mkRow(match.awayLineup, match.awayIdx, match.isTop);
+  document.getElementById('homeLuList').innerHTML = mkRow(match.homeLineup, match.homeIdx, !match.isTop);
+
+  document.getElementById('myHitSummary').textContent = `${match.myAb}타수 ${match.myHits}안타`;
+  document.getElementById('myBadgesBox').innerHTML = match.myTags.length
+    ? match.myTags.map(t => `<span class="p-tag ${t.type}">${t.inn} ${t.label}</span>`).join(' ')
+    : '지금 타석 대기';
+}
+
+function updateAllUI() {
+  updateTransferWindowSchedule();
+  document.getElementById('stageLabel').textContent = state.postseasonStage || (state.stage === 'HIGH' ? '고교야구' : state.stage);
+  const intlEl = document.getElementById('intlBadge');
+  if (state.intlActive) { intlEl.textContent = `🇰🇷 ${state.intlActive}`; intlEl.classList.add('active'); }
+  else intlEl.classList.remove('active');
+
+  document.getElementById('calText').textContent = `${state.stage==='HIGH'?'고':''}${state.year}년차 · ${state.gameNum}/${state.maxGames}경기`;
+  document.getElementById('moneyText').textContent = `${state.money.toLocaleString()}만`;
+  document.getElementById('stamText').textContent = state.stamina;
+
+  const clubObj = REAL_CLUBS[state.teamName] || REAL_CLUBS['덕수고'];
+  document.getElementById('clubBanner').innerHTML = `
+    ${getClubLogoSVG(state.teamName, 34)}
+    <div>
+      <div style="font-size:12.5px;font-weight:900;">${state.teamName} · ${state.charName}</div>
+      <div style="font-size:10.5px;color:var(--sub);">${clubObj.league} · ${state.isMatchDay ? '오늘 경기일정' : (state.isTransferWindowOpen ? '이적시장 오픈' : '훈련·알바일')}</div>
+    </div>
+  `;
+
+  document.getElementById('homeFanBadge').textContent = `💖 팬수 ${state.fans.toLocaleString()}명`;
+  document.getElementById('homeRelBadge').textContent = state.relationshipStatus;
+
+  const alertEl = document.getElementById('matchdayAlert');
+  if (state.isMatchDay) {
+    alertEl.style.borderColor = '#facc15';
+    alertEl.style.color = '#fef08a';
+    alertEl.innerHTML = `<span>🏟️ 경기일정일: 경기 먼저 진행!</span><button style="background:#facc15;color:#000;border:none;border-radius:5px;padding:3px 8px;font-size:10.5px;font-weight:900;cursor:pointer;" onclick="skipWholeGame()">경기완료</button>`;
+  } else {
+    alertEl.style.borderColor = '#22c55e';
+    alertEl.style.color = '#86efac';
+    alertEl.innerHTML = `<span>✅ 경기완료! 훈련·야구알바 가능</span><button style="background:#22c55e;color:#000;border:none;border-radius:5px;padding:3px 8px;font-size:10.5px;font-weight:900;cursor:pointer;" onclick="startNextMatchDay()">다음경기▶</button>`;
+  }
+
+  document.getElementById('restBtn').disabled = state.isMatchDay;
+  document.getElementById('heroRoleText').textContent = `${state.charName} (${state.posRole})`;
+  document.getElementById('heroStyleTag').textContent = clubObj.league;
+
+  document.getElementById('hpMiniTxt').textContent = `${state.stamina}%`;
+  document.getElementById('hpMiniFill').style.width = `${state.stamina}%`;
+  document.getElementById('motiTxt').textContent = `${state.motivation}%`;
+  document.getElementById('motiFill').style.width = `${state.motivation}%`;
+  document.getElementById('condTxt').textContent = `${state.condition}%`;
+  document.getElementById('condFill').style.width = `${state.condition}%`;
+
+  if (activeTab === 'info') renderRightPanel();
+  renderMatchScreen();
+}
+
+function doRest() {
+  if (state.isMatchDay) { alert('경기일정 날에는 경기를 먼저 마쳐야 휴식할 수 있습니다!'); return; }
+  playSFX('click');
+  state.stamina = Math.min(100, state.stamina + 35);
+  state.condition = Math.min(100, state.condition + 15);
+  state.motivation = Math.min(100, state.motivation + 4);
+  updateAllUI();
+}
+
+function openCharCreateModal() {
+  playSFX('click');
+  document.getElementById('charSlotList').innerHTML = state.characters.map((ch, idx) => `
+    <div style="display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:5px 7px;border-radius:5px;border:1px solid #334155;">
+      <span><strong>${ch.name}</strong> (${ch.pos} · ${ch.team})</span>
+      <button style="background:#3b82f6;color:#fff;border:none;border-radius:4px;padding:2px 7px;font-size:10.5px;font-weight:800;cursor:pointer;" onclick="switchCharacterSlot(${idx})">선택</button>
+    </div>
+  `).join('');
+  document.getElementById('charCreateModal').classList.add('open');
+}
+
+function acceptNewCharacter() {
+  const name = document.getElementById('newCharName').value.trim() || '신인선수';
+  const pos = document.getElementById('newCharPos').value;
+  const school = document.getElementById('newCharSchool').value;
+
+  state.charName = name;
+  state.posRole = pos;
+  state.teamName = school;
+  state.stage = 'HIGH';
+  state.year = 1;
+  state.gameNum = 1;
+  match.homeName = school;
+  match.homeLineup[3].name = name;
+  state.characters.push({ name, pos, team: school });
+
+  playSFX('synth');
+  addNews(`👤 신규 선수 [${name}] (${pos} · ${school} 1학년) 생성 완료!`);
+  closeModal('charCreateModal');
+  renderRightPanel();
+  updateAllUI();
+}
+
+function switchCharacterSlot(idx) {
+  const ch = state.characters[idx];
+  if (!ch) return;
+  state.charName = ch.name;
+  state.posRole = ch.pos;
+  state.teamName = ch.team;
+  match.homeName = ch.team;
+  match.homeLineup[3].name = ch.name;
+  playSFX('click');
+  closeModal('charCreateModal');
+  renderRightPanel();
+  updateAllUI();
+}
+
+function openHallOfFameModal() {
+  playSFX('click');
+  const avg = (state.career.hits / Math.max(1, state.career.ab)).toFixed(3);
+  document.getElementById('hofModalBody').innerHTML = `
+    <div style="background:#1e293b;padding:9px;border-radius:8px;">
+      <strong style="color:var(--gold);">🏛️ ${state.charName} 통산 레전드 & 팬덤 기록</strong>
+      <div style="margin-top:5px;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <div>• 통산 타율: <strong>${avg}</strong> (${state.career.hits}안타)</div>
+        <div>• 홈런 / 타점: <strong>${state.career.hr}홈런 / ${state.career.rbi}타점</strong></div>
+        <div>• 탈삼진 / 승리: <strong>${state.career.strikeOuts}K / ${state.career.wins}승</strong></div>
+        <div>• 공식 팬수: <strong style="color:#fda4af;">${state.fans.toLocaleString()}명</strong></div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+      <button class="btn btn-green" onclick="localStorage.setItem('baseball_v8',JSON.stringify(state));playSFX('synth');alert('✅ 저장 완료!');">💾 현재 커리어 저장</button>
+      <button class="btn btn-blue" onclick="const r=localStorage.getItem('baseball_v8');if(r){Object.assign(state,JSON.parse(r));playSFX('synth');closeModal('hofModal');renderRightPanel();updateAllUI();alert('📂 불러오기 완료!');}">📂 저장 불러오기</button>
+    </div>
+  `;
+  document.getElementById('hofModal').classList.add('open');
+}
+
+function openClubModal() {
+  playSFX('click');
+  const clubNames = Object.keys(REAL_CLUBS);
+  document.getElementById('clubModalBody').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+      ${clubNames.map(n => `
+        <div style="background:#1e293b;padding:6px;border-radius:7px;display:flex;align-items:center;gap:7px;">
+          ${getClubLogoSVG(n, 28)}
+          <div>
+            <div style="font-size:11.5px;font-weight:800;">${n}</div>
+            <div style="font-size:9.5px;color:#94a3b8;">${REAL_CLUBS[n].league}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('clubModal').classList.add('open');
+}
+
+let timer = setInterval(() => tickMatch(false), 1100);
+function setSpeed(s, btn) {
+  playSFX('click');
+  state.simSpeed = s; match.paused = false;
+  document.querySelectorAll('.c-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  clearInterval(timer);
+  timer = setInterval(() => tickMatch(false), Math.round(1100 / s));
+}
+function togglePause(btn) { playSFX('click'); match.paused = !match.paused; btn.classList.toggle('active', match.paused); }
+function addNews(t) { state.news.unshift({ title: t, body: t }); document.getElementById('newsHeadline').textContent = t; }
+function openNewsModal() {
+  playSFX('click');
+  document.getElementById('newsList').innerHTML = state.news.map(n => `
+    <div style="background:#1e293b;padding:8px;border-radius:7px;">
+      <strong style="color:var(--gold);">${n.title}</strong>
+      <p style="color:#e2e8f0;margin-top:2px;">${n.body}</p>
+    </div>
+  `).join('');
+  document.getElementById('newsModal').classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+updateTransferWindowSchedule();
+checkGoalsProgress();
+renderRightPanel();
+updateAllUI();
+</script>
+</body>
+</html>

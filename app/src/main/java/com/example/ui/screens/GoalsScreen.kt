@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.GameCatalog
@@ -41,11 +44,47 @@ fun GoalsScreen(
     onClaimAllGoals: () -> Unit
 ) {
     val claimedSet = remember(state.claimedQuestIds) { state.claimedQuestIds.toHashSet() }
+    val role = state.player.role
+    val roleFilteredCatalog = remember(role) {
+        val allowed = if (role == "batter") {
+            setOf("hits", "hr", "sb", "rbi", "games", "trains", "moneyEarned", "fans")
+        } else {
+            setOf("so", "wins", "games", "trains", "moneyEarned", "fans")
+        }
+        GameCatalog.QUESTS_DB.filter { it.statKey in allowed }
+    }
     val allQuests = remember(state.bonusQuests) { state.bonusQuests + GameCatalog.QUESTS_DB }
-    val goalStatus = remember(state.missions, state.trophies, state.careerStats, state.seasonStats, claimedSet, state.bonusQuests, state.stats, state.player.leagueIdx, state.titles, state.hofScore) {
+    val visibleQuests = remember(state.bonusQuests, roleFilteredCatalog) {
+        state.bonusQuests + roleFilteredCatalog
+    }
+    val goalStatus = remember(
+        state.missions,
+        state.trophies,
+        state.careerStats,
+        state.seasonStats,
+        claimedSet,
+        state.bonusQuests,
+        state.stats,
+        state.player.leagueIdx,
+        state.titles,
+        state.hofScore,
+        state.fans
+    ) {
         BaseballEngine.getGoalAlertStatus(state)
     }
-    val claimableCount = remember(state.missions, state.trophies, state.careerStats, state.seasonStats, claimedSet, state.bonusQuests, state.stats, state.player.leagueIdx, state.titles, state.hofScore) {
+    val claimableCount = remember(
+        state.missions,
+        state.trophies,
+        state.careerStats,
+        state.seasonStats,
+        claimedSet,
+        state.bonusQuests,
+        state.stats,
+        state.player.leagueIdx,
+        state.titles,
+        state.hofScore,
+        state.fans
+    ) {
         val mCnt = state.missions.count { !it.claimed && it.current >= it.target }
         val tCnt = state.trophies.count { !it.unlocked && BaseballEngine.isTrophyUnlockable(state, it.id) }
         val qCnt = allQuests.count { q -> q.id !in claimedSet && BaseballEngine.getQuestCurrentVal(state, q.statKey) >= q.target }
@@ -68,39 +107,45 @@ fun GoalsScreen(
             tabs = listOf(
                 GoalSubTab.MISSION to "미션",
                 GoalSubTab.TROPHY to "트로피",
-                GoalSubTab.QUEST to "퀘스트 (1000)"
+                GoalSubTab.QUEST to "퀘스트 (${roleFilteredCatalog.size})"
             ),
             selected = subTab,
             badgeKeys = goalBadges,
             onSelect = onSelectSubTab
         )
 
+        // Compact Claim-All & Fan Milestone strip
         Surface(
             color = Color(0xFF0C1018),
-            border = androidx.compose.foundation.BorderStroke(1.dp, if (claimableCount > 0) Color(0x55EAB308) else BorderColor),
+            border = BorderStroke(1.dp, if (claimableCount > 0) Color(0x55EAB308) else BorderColor),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-            shape = RoundedCornerShape(10.dp)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+            shape = RoundedCornerShape(9.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (claimableCount > 0) "수령 가능한 달성 목표 ${claimableCount}건!" else "달성 목표 자동 상단 정렬",
-                        fontSize = 12.sp,
+                        text = if (claimableCount > 0) "수령 가능 목표 ${claimableCount}건" else "달성 목표 자동 정렬 · ${if (role == "batter") "타자" else "투수"} 맞춤",
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (claimableCount > 0) AccentGold else Color.White
+                        color = if (claimableCount > 0) AccentGold else Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    val fandomTier = remember(state.fans) { BaseballEngine.getFandomTierInfo(state.fans) }
                     Text(
-                        text = "미션 · 트로피 · 퀘스트 보상을 한 번에 수령할 수 있습니다",
-                        fontSize = 10.sp,
-                        color = TextSecondary
+                        text = "💖 ${fandomTier.tierName} · 다음 목표 ${GameCatalog.formatNumber(fandomTier.nextTarget)}명 (스폰서 +${GameCatalog.formatNumber(fandomTier.sponsorBonus)}원)",
+                        fontSize = 9.5.sp,
+                        color = Color(0xFFF9A8D4),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -123,7 +168,15 @@ fun GoalsScreen(
             }
         }
 
-        val sortedTrophies = remember(state.trophies, state.seasonStats, state.careerStats, state.stats, state.player.leagueIdx, state.titles, state.hofScore) {
+        val sortedTrophies = remember(
+            state.trophies,
+            state.seasonStats,
+            state.careerStats,
+            state.stats,
+            state.player.leagueIdx,
+            state.titles,
+            state.hofScore
+        ) {
             state.trophies.sortedBy { t ->
                 when {
                     !t.unlocked && BaseballEngine.isTrophyUnlockable(state, t.id) -> 0
@@ -133,8 +186,8 @@ fun GoalsScreen(
             }
         }
 
-        val filteredQuests = remember(allQuests, claimedSet, questFilter, state.careerStats) {
-            val base = allQuests.filter { q ->
+        val filteredQuests = remember(visibleQuests, claimedSet, questFilter, state.careerStats, state.fans) {
+            val base = visibleQuests.filter { q ->
                 if (questFilter == "active") q.id !in claimedSet else q.id in claimedSet
             }
             val ordered = if (questFilter == "active") {
@@ -142,221 +195,391 @@ fun GoalsScreen(
                     if (BaseballEngine.getQuestCurrentVal(state, q.statKey) >= q.target) 0 else 1
                 }
             } else base
-            ordered.take(50)
+            ordered.take(60)
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            when (subTab) {
-                GoalSubTab.MISSION -> {
-                    item {
+            // v12 커리어 마일스톤 & 특전 (실시간 달성 현황)
+            item {
+                val playerOvr = remember(state.stats, state.equippedItems, state.skills, state.player.role) {
+                    BaseballEngine.calculateOVR(state)
+                }
+                val milestones = remember(
+                    state.careerStats.hits,
+                    state.careerStats.hr,
+                    state.goldMedals,
+                    state.titles,
+                    playerOvr
+                ) {
+                    listOf(
+                        Triple("통산 100안타 돌파", state.careerStats.hits >= 100, "${state.careerStats.hits} / 100안타"),
+                        Triple("통산 30홈런 돌파", state.careerStats.hr >= 30, "${state.careerStats.hr} / 30홈런"),
+                        Triple("국제대회 국가대표 메달리스트", state.goldMedals >= 1, "메달 ${state.goldMedals}개"),
+                        Triple("리그 챔피언십 우승 달성", state.titles.isNotEmpty(), if (state.titles.isNotEmpty()) "${state.titles.size}회 우승" else "도전 중"),
+                        Triple("월드클래스 슈퍼스타 (OVR 85+)", playerOvr >= 85, "현재 OVR $playerOvr")
+                    )
+                }
+                val doneCount = milestones.count { it.second }
+                Surface(
+                    color = Color(0xFF0E1420),
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, Color(0x5538BDF8)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                        .testTag("goals_milestones_card")
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "이달의 미션 & 시즌 목표 (달성 시 상단 고정)",
+                                text = "🏅 커리어 마일스톤 & 특전",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentCyan
+                            )
+                            Text(
+                                text = "$doneCount / ${milestones.size} 달성",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (doneCount == milestones.size) AccentLime else AccentGold,
+                                fontFamily = JetBrainsMonoFamily
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            milestones.forEach { (label, done, progress) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${if (done) "✅" else "⬜"} $label",
+                                        fontSize = 10.sp,
+                                        fontWeight = if (done) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (done) AccentLime else Color(0xFFE5E7EB),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (done) "달성!" else progress,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (done) AccentLime else TextSecondary,
+                                        fontFamily = JetBrainsMonoFamily
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Fan Milestones compact card (visible on Mission & Quest tabs)
+            if (subTab != GoalSubTab.TROPHY) {
+                item {
+                    Surface(
+                        color = Color(0xFF14101B),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0x44F472B6)),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(10_000, 50_000, 100_000).forEach { goal ->
+                                val reached = state.fans >= goal
+                                val pct = min(100, (state.fans * 100) / goal)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "팬 ${goal / 10000}만",
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (reached) AccentLime else Color(0xFFFBCFE8)
+                                        )
+                                        Text(
+                                            text = if (reached) "달성" else "$pct%",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (reached) AccentLime else TextSecondary
+                                        )
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(3.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(BgTrack)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(pct / 100f)
+                                                .background(if (reached) AccentLime else Color(0xFFF472B6))
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            when (subTab) {
+                GoalSubTab.MISSION -> {
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "이달의 미션 & 시즌 목표",
                                 fontSize = 11.sp,
                                 color = TextSecondary,
-                                modifier = Modifier.weight(1f)
+                                fontWeight = FontWeight.Bold
                             )
-                            SecondaryDarkButton(text = "미션 갱신", onClick = onRefreshMissions)
+                            CompactPillAction(label = "갱신", bgColor = Color(0xFF1F2430), fgColor = Color.White, enabled = true, onClick = onRefreshMissions)
                         }
                     }
 
                     items(sortedMissions, key = { it.id }) { m ->
                         val done = m.current >= m.target
+                        val claimable = !m.claimed && done
                         val pct = min(100, ((m.current.toDouble() / m.target.coerceAtLeast(1)) * 100).toInt())
-                        SectionBox(borderColor = if (!m.claimed && done) AccentGold else BorderColor) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(m.type, fontSize = 11.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
-                                Text(
-                                    text = "보상: +${m.exp} EXP${if (m.card) " + 랜덤 스킬카드" else ""}",
-                                    fontSize = 11.sp,
-                                    color = AccentGold
-                                )
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(m.title, fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                            Spacer(Modifier.height(5.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("진행도: ${m.current} / ${m.target}", fontSize = 11.sp, color = TextSecondary)
-                                Text("$pct%", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Spacer(Modifier.height(5.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(BgTrack)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(pct / 100f)
-                                        .background(if (done) AccentGold else AccentLime)
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            if (m.claimed) {
-                                SecondaryDarkButton(
-                                    text = "보상 수령 완료",
-                                    enabled = false,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = {}
-                                )
-                            } else {
-                                PrimaryLimeButton(
-                                    text = if (done) "보상 받기" else "진행 중",
-                                    enabled = done,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = { onClaimMission(m.id) }
-                                )
-                            }
-                        }
+                        CompactGoalRow(
+                            tag = "미션",
+                            tagColor = AccentLime,
+                            title = m.title,
+                            progressText = "${m.current}/${m.target}",
+                            rewardText = "+${m.exp}XP${if (m.card) "+카드" else ""}",
+                            pct = pct,
+                            highlight = claimable,
+                            actionLabel = when {
+                                m.claimed -> "완료"
+                                done -> "수령"
+                                else -> "$pct%"
+                            },
+                            actionEnabled = claimable,
+                            onAction = { onClaimMission(m.id) }
+                        )
                     }
                 }
 
                 GoalSubTab.TROPHY -> {
                     item {
                         Text(
-                            text = "모든 리그 제패 및 메이저 타이틀 달성 시 영구 트로피와 대량 경험치 획득",
-                            fontSize = 11.sp,
-                            color = TextSecondary
+                            text = "리그 제패 및 타이틀 영구 트로피",
+                            fontSize = 10.5.sp,
+                            color = TextSecondary,
+                            modifier = Modifier.padding(bottom = 2.dp)
                         )
                     }
                     items(sortedTrophies, key = { it.id }) { t ->
                         val unlockable = !t.unlocked && BaseballEngine.isTrophyUnlockable(state, t.id)
-                        SectionBox(borderColor = if (unlockable) AccentGold else BorderColor) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "🏆 ${t.name}",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = if (t.unlocked || unlockable) AccentGold else Color.White
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(t.desc, fontSize = 11.sp, color = TextSecondary)
-                                    Spacer(Modifier.height(3.dp))
-                                    Text("보상: +${t.exp} EXP", fontSize = 11.sp, color = AccentLime)
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                when {
-                                    t.unlocked -> {
-                                        Text("달성완료", fontSize = 11.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                    unlockable -> {
-                                        PrimaryLimeButton(
-                                            text = "보상 받기",
-                                            onClick = { onCheckTrophy(t.id) }
-                                        )
-                                    }
-                                    else -> {
-                                        SecondaryDarkButton(
-                                            text = "달성확인",
-                                            onClick = { onCheckTrophy(t.id) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        CompactGoalRow(
+                            tag = "트로피",
+                            tagColor = AccentGold,
+                            title = "${t.name} · ${t.desc}",
+                            progressText = if (t.unlocked) "달성" else if (unlockable) "가능" else "도전",
+                            rewardText = "+${t.exp}XP",
+                            pct = if (t.unlocked || unlockable) 100 else 0,
+                            highlight = unlockable,
+                            actionLabel = when {
+                                t.unlocked -> "완료"
+                                unlockable -> "수령"
+                                else -> "확인"
+                            },
+                            actionEnabled = !t.unlocked,
+                            onAction = { onCheckTrophy(t.id) }
+                        )
                     }
                 }
 
                 GoalSubTab.QUEST -> {
                     item {
-                        SectionBox {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("통산 커리어 퀘스트 (총 1,000종)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "달성 완료: ${claimedSet.size} / 1,000",
-                                        fontSize = 11.sp,
-                                        color = AccentLime,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                                PrimaryLimeButton(text = "+ 랜덤 퀘스트", onClick = onAddBonusQuest)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                FilterChipPill("진행/가능", questFilter == "active") { onSelectQuestFilter("active") }
+                                FilterChipPill("완료 (${claimedSet.size})", questFilter == "claimed") { onSelectQuestFilter("claimed") }
                             }
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChipPill("진행/달성 가능", questFilter == "active") { onSelectQuestFilter("active") }
-                                FilterChipPill("완료된 퀘스트 (${claimedSet.size})", questFilter == "claimed") { onSelectQuestFilter("claimed") }
-                            }
+                            CompactPillAction(
+                                label = "+ 보너스",
+                                bgColor = AccentLime,
+                                fgColor = BgMain,
+                                enabled = true,
+                                onClick = onAddBonusQuest
+                            )
                         }
                     }
 
                     items(filteredQuests, key = { it.id }) { q ->
                         val cur = BaseballEngine.getQuestCurrentVal(state, q.statKey)
                         val done = cur >= q.target
-                        val isClaimable = q.id !in claimedSet && done
+                        val isClaimed = q.id in claimedSet
+                        val isClaimable = !isClaimed && done
                         val pct = min(100, ((cur.toDouble() / q.target.coerceAtLeast(1)) * 100).toInt())
-                        SectionBox(borderColor = if (isClaimable) AccentGold else BorderColor) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("QUEST #${q.id}", fontSize = 11.sp, color = if (isClaimable) AccentGold else TextSecondary, fontWeight = FontWeight.Bold)
-                                Text("+${q.exp} EXP${if (q.cardReward) " + 스킬카드" else ""}", fontSize = 11.sp, color = AccentGold)
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text(q.title, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                            Spacer(Modifier.height(5.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("${GameCatalog.formatNumber(cur)} / ${GameCatalog.formatNumber(q.target)}", fontSize = 11.sp, color = TextSecondary)
-                                Text("$pct%", fontSize = 11.sp, color = TextSecondary)
-                            }
-                            Spacer(Modifier.height(5.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(RoundedCornerShape(3.dp))
-                                    .background(BgTrack)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(pct / 100f)
-                                        .background(if (isClaimable) AccentGold else AccentLime)
-                                )
-                            }
-                            if (isClaimable) {
-                                Spacer(Modifier.height(8.dp))
-                                PrimaryLimeButton(
-                                    text = "퀘스트 보상 수령",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = { onClaimQuest(q) }
-                                )
-                            }
+                        val (qTag, qTagColor) = when (q.statKey) {
+                            "hits", "hr", "sb", "rbi" -> "타자" to AccentCyan
+                            "so", "wins" -> "투수" to Color(0xFFA855F7)
+                            "fans" -> "팬덤" to Color(0xFFF472B6)
+                            else -> "공통" to AccentLime
                         }
+                        CompactGoalRow(
+                            tag = qTag,
+                            tagColor = qTagColor,
+                            title = q.title,
+                            progressText = "${GameCatalog.formatNumber(cur)}/${GameCatalog.formatNumber(q.target)}",
+                            rewardText = "+${q.exp}XP${if (q.cardReward) "+카드" else ""}",
+                            pct = pct,
+                            highlight = isClaimable,
+                            actionLabel = when {
+                                isClaimed -> "완료"
+                                isClaimable -> "수령"
+                                else -> "$pct%"
+                            },
+                            actionEnabled = isClaimable,
+                            onAction = { onClaimQuest(q) }
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CompactGoalRow(
+    tag: String,
+    tagColor: Color,
+    title: String,
+    progressText: String,
+    rewardText: String,
+    pct: Int,
+    highlight: Boolean,
+    actionLabel: String,
+    actionEnabled: Boolean,
+    onAction: () -> Unit
+) {
+    Surface(
+        color = if (highlight) Color(0x1AEAB308) else BgCard,
+        shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(1.dp, if (highlight) AccentGold else BorderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    color = tagColor.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(3.dp)
+                ) {
+                    Text(
+                        text = tag,
+                        fontSize = 8.5.sp,
+                        fontWeight = FontWeight.Black,
+                        color = tagColor,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                }
+                Text(
+                    text = title,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (highlight) AccentGold else Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "($progressText)",
+                    fontSize = 9.5.sp,
+                    color = TextSecondary,
+                    fontFamily = JetBrainsMonoFamily,
+                    maxLines = 1
+                )
+                Text(
+                    text = rewardText,
+                    fontSize = 9.sp,
+                    color = AccentGold,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                CompactPillAction(
+                    label = actionLabel,
+                    bgColor = if (actionEnabled) (if (highlight) AccentGold else AccentLime) else Color(0xFF1F2430),
+                    fgColor = if (actionEnabled) Color.Black else TextSecondary,
+                    enabled = actionEnabled,
+                    onClick = onAction
+                )
+            }
+            Spacer(Modifier.height(3.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(BgTrack)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(pct / 100f)
+                        .background(if (highlight) AccentGold else tagColor)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactPillAction(
+    label: String,
+    bgColor: Color,
+    fgColor: Color,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        color = bgColor,
+        shape = RoundedCornerShape(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
+        Text(
+            text = label,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = fgColor,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+            maxLines = 1
+        )
     }
 }

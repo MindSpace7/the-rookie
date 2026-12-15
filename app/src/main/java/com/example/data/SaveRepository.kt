@@ -153,6 +153,7 @@ class SaveRepository(private val context: Context) {
             team = state.player.team,
             ovr = BaseballEngine.calculateOVR(state),
             leagueName = leagueName,
+            jerseyNumber = state.player.jerseyNumber.coerceIn(1, 99),
             updatedAt = System.currentTimeMillis()
         )
     }
@@ -189,7 +190,7 @@ class SaveRepository(private val context: Context) {
 
     companion object {
         fun migrateToV2(state: GameState): GameState {
-            val skillById = GameCatalog.SKILL_CARDS_DB.associateBy { it.id }
+            val skillById = GameCatalog.SKILL_BY_ID
             val upgradedSkills = state.skills.map { sk ->
                 val refIcon = skillById[sk.id]?.icon ?: sk.icon
                 if (sk.icon != refIcon) sk.copy(icon = refIcon) else sk
@@ -203,13 +204,82 @@ class SaveRepository(private val context: Context) {
             val archive = state.newsArchive.ifEmpty {
                 GameCatalog.DEFAULT_NEWS_ARCHIVE
             }
+            val defaultFacLevels = mapOf("batting" to 1, "pitching" to 1, "defense" to 1)
+            val normalizedFacLevels = if (state.facilityLevels.isEmpty()) {
+                defaultFacLevels
+            } else {
+                defaultFacLevels + state.facilityLevels.mapValues { (_, v) -> v.coerceIn(1, 5) }
+            }
+            val discoveredIds = if (state.discoveredSkillIds.isEmpty()) {
+                upgradedSkills.map { it.id }.distinct()
+            } else {
+                (state.discoveredSkillIds + upgradedSkills.map { it.id }).distinct()
+            }
+            val refBonds = GameCatalog.INITIAL_BONDS.associateBy { it.id }
+            val syncedBonds = if (state.bonds.isEmpty()) {
+                GameCatalog.INITIAL_BONDS
+            } else {
+                state.bonds.map { bond ->
+                    val ref = refBonds[bond.id]
+                    val normalizedStatus = when {
+                        bond.status == "결혼" || bond.status == "연애중" -> bond.status
+                        bond.status.isBlank() || bond.status == "지인" -> ref?.status ?: "지인"
+                        else -> bond.status
+                    }
+                    bond.copy(
+                        status = normalizedStatus,
+                        romanceable = bond.romanceable || (ref?.romanceable == true)
+                    )
+                }
+            }
+            val normalizedRelStatus = state.relationshipStatus.ifBlank { "싱글" }
+            val normalizedFans = state.fans.coerceAtLeast(0)
+            val normalizedJobs = state.partTimeJobs.ifEmpty { GameCatalog.INITIAL_PART_TIME_JOBS }
+            val normalizedJersey = if (state.player.jerseyNumber in 1..99) state.player.jerseyNumber else 7
+            val normalizedOrder = state.battingOrder.coerceIn(1, 9)
+            val normalizedRivalName = state.rivalName.ifBlank { "김도영" }
+            val normalizedRivalOvr = if (state.rivalOvr <= 0) 63 else state.rivalOvr.coerceIn(1, 99)
+            val normalizedInvestments = state.investments
+            val normalizedMode = if (state.mode == "MANAGER") "MANAGER" else "PLAYER"
+            val normalizedAlmaMater = state.almaMater.ifBlank { state.player.school.ifBlank { "휘문고" } }
+            val normalizedProspectName = state.managerProspectName.ifBlank { "차세대 에이스" }
+            val normalizedProspectOvr = if (state.managerProspectOvr <= 0) 64 else state.managerProspectOvr.coerceIn(1, 99)
+            val normalizedWeatherName = state.weatherName.ifBlank { "맑음" }
+            val normalizedWeatherIcon = state.weatherIcon.ifBlank { "☀️" }
+            val normalizedVenue = state.venue.ifBlank { "구장 메인 그라운드" }
+            val normalizedBuffId = if (state.activeBuffId != null && state.activeBuffId in GameCatalog.RANDOM_BUFFS_BY_ID) {
+                state.activeBuffId
+            } else {
+                GameCatalog.RANDOM_BUFFS_DB.first().id
+            }
             return state.copy(
                 version = "2.0",
+                player = state.player.copy(jerseyNumber = normalizedJersey),
                 skills = upgradedSkills,
                 teamStandings = standings,
                 currentTrainings = trainings,
                 newsArchive = archive,
-                activeSlotId = state.activeSlotId.ifBlank { "slot_default" }
+                activeSlotId = state.activeSlotId.ifBlank { "slot_default" },
+                fans = normalizedFans,
+                relationshipStatus = normalizedRelStatus,
+                facilityLevels = normalizedFacLevels,
+                discoveredSkillIds = discoveredIds,
+                bonds = syncedBonds,
+                partTimeJobs = normalizedJobs,
+                battingOrder = normalizedOrder,
+                rivalName = normalizedRivalName,
+                rivalOvr = normalizedRivalOvr,
+                investments = normalizedInvestments,
+                mode = normalizedMode,
+                almaMater = normalizedAlmaMater,
+                injuryWeeks = state.injuryWeeks.coerceAtLeast(0),
+                slumpScore = state.slumpScore.coerceAtLeast(0),
+                managerProspectName = normalizedProspectName,
+                managerProspectOvr = normalizedProspectOvr,
+                weatherName = normalizedWeatherName,
+                weatherIcon = normalizedWeatherIcon,
+                venue = normalizedVenue,
+                activeBuffId = normalizedBuffId
             )
         }
     }

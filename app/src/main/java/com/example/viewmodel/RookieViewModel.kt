@@ -39,12 +39,17 @@ data class RookieV1UiState(
     val matchSim: MatchSimState? = null,
     val simSpeed: Int = 1,
     val careerModalMode: String? = null, // "DRAFT" | "FA"
+    val careerModalForceOpen: Boolean = false,
     val activeOffers: List<ContractOffer> = emptyList(),
+    val lastClauseProposal: ClauseProposalResult? = null,
     val showCreateModal: Boolean = false,
     val showNewsModal: Boolean = false,
     val showLeagueModal: Boolean = false,
     val showHallOfFameModal: Boolean = false,
     val showGachaModal: Boolean = false,
+    val showRetirementModal: Boolean = false,
+    val retirementIsManual: Boolean = false,
+    val retirementFinalized: Boolean = false,
     val lastGachaDrawn: List<OwnedSkill> = emptyList(),
     val characterSlots: List<CharacterSlot> = emptyList(),
     val toastMessage: String? = null
@@ -184,7 +189,15 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         persist(next)
     }
 
+    fun openCareerModal() {
+        openCareerNegotiationInternal(forceOpen = false)
+    }
+
     fun openTestCareerModal() {
+        openCareerNegotiationInternal(forceOpen = true)
+    }
+
+    private fun openCareerNegotiationInternal(forceOpen: Boolean) {
         soundEngine.playLevelUp()
         val st = _uiState.value.gameState
         val isDraft = st.player.leagueIdx <= 2
@@ -196,7 +209,9 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update {
             it.copy(
                 careerModalMode = if (isDraft) "DRAFT" else "FA",
-                activeOffers = offers
+                careerModalForceOpen = forceOpen,
+                activeOffers = offers,
+                lastClauseProposal = null
             )
         }
     }
@@ -213,6 +228,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     gameState = nextState,
                     careerModalMode = "DRAFT",
+                    careerModalForceOpen = true,
                     activeOffers = offers
                 )
             }
@@ -222,7 +238,17 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                 it.copy(
                     gameState = nextState,
                     careerModalMode = "FA",
+                    careerModalForceOpen = true,
                     activeOffers = offers
+                )
+            }
+        } else if (nextState.mode == "PLAYER" && nextState.player.leagueIdx >= 3 && nextState.player.age >= 38 && nextState.date.month == 11 && nextState.date.day == 1) {
+            _uiState.update {
+                it.copy(
+                    gameState = nextState,
+                    showRetirementModal = true,
+                    retirementIsManual = false,
+                    retirementFinalized = false
                 )
             }
         } else {
@@ -296,6 +322,23 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         matchTickerJob?.cancel()
         val pausedSim = if (sim.autoPlay) sim.copy(autoPlay = false) else sim
         val stepped = BaseballEngine.stepMatchSimulation(ui.gameState, pausedSim)
+        stepped.lastSoundCue?.let { cue ->
+            soundEngine.playMatchCue(cue, isHighSchool = ui.gameState.player.leagueIdx <= 2)
+        }
+        if (stepped.finished) {
+            finishLiveMatch(ui.gameState, stepped)
+        } else {
+            _uiState.update { it.copy(matchSim = stepped) }
+        }
+    }
+
+    fun executeManualMatchPlay(mode: String) {
+        val ui = _uiState.value
+        val sim = ui.matchSim ?: return
+        if (sim.finished) return
+        matchTickerJob?.cancel()
+        val boostedSim = sim.copy(autoPlay = false, manualBoost = mode)
+        val stepped = BaseballEngine.stepPitchSimulation(ui.gameState, boostedSim)
         stepped.lastSoundCue?.let { cue ->
             soundEngine.playMatchCue(cue, isHighSchool = ui.gameState.player.leagueIdx <= 2)
         }
@@ -395,13 +438,69 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         if (res.accepted) {
             soundEngine.playLevelUp()
             _uiState.update {
-                it.copy(gameState = res.state, careerModalMode = null, activeOffers = emptyList())
+                it.copy(
+                    gameState = res.state,
+                    careerModalMode = null,
+                    activeOffers = emptyList(),
+                    lastClauseProposal = null
+                )
             }
             showToast(res.message)
             persist(res.state)
         } else {
             soundEngine.playClick()
             showToast(res.message)
+        }
+    }
+
+    fun proposeContractClauses(
+        offer: ContractOffer,
+        selectedClauses: List<String>,
+        agentExtraOption: Boolean
+    ): ClauseProposalResult {
+        val ui = _uiState.value
+        val result = BaseballEngine.evaluateClauseProposal(
+            state = ui.gameState,
+            offer = offer,
+            selectedClauses = selectedClauses,
+            agentExtraOption = agentExtraOption
+        )
+        if (result.fullyAccepted) {
+            soundEngine.playLevelUp()
+        } else {
+            soundEngine.playClick()
+        }
+        val updatedOffers = if (!result.fullyAccepted && result.counterSalary > offer.salary) {
+            ui.activeOffers.map { if (it.id == offer.id) it.copy(salary = result.counterSalary) else it }
+        } else {
+            ui.activeOffers
+        }
+        _uiState.update {
+            it.copy(
+                activeOffers = updatedOffers,
+                lastClauseProposal = result
+            )
+        }
+        showToast(
+            if (result.fullyAccepted) "🎉 ${offer.team} 구단이 옵션을 전면 수용했습니다!"
+            else "⚠️ 일부 옵션 조정 및 연봉 +5% 자동 역제안!"
+        )
+        return result
+    }
+
+    fun clearClauseProposal() {
+        _uiState.update { it.copy(lastClauseProposal = null) }
+    }
+
+    fun closeCareerModal() {
+        soundEngine.playClick()
+        _uiState.update {
+            it.copy(
+                careerModalMode = null,
+                careerModalForceOpen = false,
+                activeOffers = emptyList(),
+                lastClauseProposal = null
+            )
         }
     }
 
@@ -416,7 +515,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             val isDraft = ui.careerModalMode == "DRAFT"
             val (next, msg) = BaseballEngine.rejectAllOffers(ui.gameState, listOf(offer.team), isDraft)
             _uiState.update {
-                it.copy(gameState = next, careerModalMode = null, activeOffers = emptyList())
+                it.copy(gameState = next, careerModalMode = null, careerModalForceOpen = false, activeOffers = emptyList())
             }
             showToast(msg)
             persist(next)
@@ -619,6 +718,64 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         persist(next)
     }
 
+    fun upgradeCoreFacility(key: String) {
+        val current = _uiState.value.gameState
+        val (next, msg) = BaseballEngine.upgradeCoreFacility(current, key)
+        if (next != current) soundEngine.playLevelUp() else soundEngine.playClick()
+        _uiState.update { it.copy(gameState = next) }
+        showToast(msg)
+        persist(next)
+    }
+
+    fun buyInvestment(key: String) {
+        val current = _uiState.value.gameState
+        val (next, msg) = BaseballEngine.buyInvestment(current, key)
+        if (next != current) soundEngine.playLevelUp() else soundEngine.playClick()
+        _uiState.update { it.copy(gameState = next) }
+        showToast(msg)
+        persist(next)
+    }
+
+    fun runCoreFacilityTraining(key: String) {
+        val current = _uiState.value.gameState
+        val outcome = BaseballEngine.runCoreFacilityTraining(current, key)
+        val isHs = current.player.leagueIdx <= 2
+        when (outcome.soundHint) {
+            BaseballEngine.TrainingSoundHint.LEVEL_UP -> soundEngine.playLevelUp()
+            BaseballEngine.TrainingSoundHint.BAT_CRACK -> soundEngine.playBatCrack(isHomeRun = false, isHighSchool = isHs)
+            BaseballEngine.TrainingSoundHint.MITT_POP -> soundEngine.playMittPop()
+            BaseballEngine.TrainingSoundHint.CLICK -> soundEngine.playClick()
+        }
+        applyCareerTriggersAndSave(outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
+    }
+
+    fun runFanEvent(type: String) {
+        val current = _uiState.value.gameState
+        val (next, msg) = BaseballEngine.runFanEvent(current, type)
+        if (next != current) soundEngine.playCrowdCheer(0.7f) else soundEngine.playClick()
+        _uiState.update { it.copy(gameState = next) }
+        showToast(msg)
+        persist(next)
+    }
+
+    fun runRomanceTrainingEvent() {
+        val current = _uiState.value.gameState
+        val (next, msg) = BaseballEngine.runRomanceTrainingEvent(current)
+        if (next != current) soundEngine.playLevelUp() else soundEngine.playClick()
+        _uiState.update { it.copy(gameState = next) }
+        showToast(msg)
+        persist(next)
+    }
+
+    fun runPartTimeJob(jobId: String) {
+        val current = _uiState.value.gameState
+        val (next, msg) = BaseballEngine.runPartTimeJob(current, jobId)
+        if (next != current) soundEngine.playLevelUp() else soundEngine.playClick()
+        _uiState.update { it.copy(gameState = next) }
+        showToast(msg)
+        persist(next)
+    }
+
     fun openCreateModal() {
         soundEngine.playClick()
         _uiState.update { it.copy(showCreateModal = true) }
@@ -657,6 +814,79 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     fun closeHallOfFameModal() {
         soundEngine.playClick()
         _uiState.update { it.copy(showHallOfFameModal = false) }
+    }
+
+    fun openRetirementModal(isManual: Boolean = true) {
+        soundEngine.playClick()
+        _uiState.update {
+            it.copy(
+                showRetirementModal = true,
+                retirementIsManual = isManual,
+                retirementFinalized = false
+            )
+        }
+    }
+
+    fun closeRetirementModal() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showRetirementModal = false, retirementFinalized = false) }
+    }
+
+    fun negotiateContractExtension(option: String) {
+        val current = _uiState.value.gameState
+        val (next, accepted) = BaseballEngine.negotiateContractExtension(current, option)
+        if (accepted) {
+            soundEngine.playLevelUp()
+            _uiState.update {
+                it.copy(
+                    gameState = next,
+                    showRetirementModal = false,
+                    retirementFinalized = false
+                )
+            }
+            showToast("🔥 만 ${current.player.age}세 현역 연장 계약 체결! (팬 +15,000명)")
+        } else {
+            soundEngine.playClick()
+            _uiState.update {
+                it.copy(
+                    gameState = next,
+                    retirementFinalized = true
+                )
+            }
+            showToast("💔 협상 결렬 · 명예의 전당 정산 심사로 이동합니다.")
+        }
+        persist(next)
+    }
+
+    fun finalizeRetirement() {
+        val current = _uiState.value.gameState
+        val inducted = BaseballEngine.calcHofInductionScore(current) >= 300
+        val next = current.copy(hofInducted = inducted)
+        soundEngine.playLevelUp()
+        _uiState.update {
+            it.copy(
+                gameState = next,
+                retirementFinalized = true
+            )
+        }
+        showToast(if (inducted) "👑 명예의 전당(HOF) 영구 헌액 확정!" else "🎖️ 위대한 현역 커리어 정산 완료!")
+        persist(next)
+    }
+
+    fun startManagerMode() {
+        val current = _uiState.value.gameState
+        val next = BaseballEngine.startManagerMode(current)
+        soundEngine.playLevelUp()
+        _uiState.update {
+            it.copy(
+                gameState = next,
+                showRetirementModal = false,
+                retirementFinalized = false,
+                activeTab = MainTab.HOME
+            )
+        }
+        showToast("👔 ${next.player.team} 구단주 겸 감독 부임 완료! 2회차를 시작합니다.")
+        persist(next)
     }
 
     fun saveCurrentToSlot() {
@@ -703,11 +933,12 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun createNewPlayer(name: String, role: String, pos: String, school: String, trait: String) {
+    fun createNewPlayer(name: String, role: String, pos: String, school: String, trait: String, jerseyNumber: Int = 7) {
         val prev = _uiState.value.gameState
         val preservedSound = prev.soundEnabled
         val newSlotId = "slot_${System.currentTimeMillis()}"
-        val next = BaseballEngine.createDefaultState(name, role, pos, school, trait, slotId = newSlotId)
+        val safeJersey = jerseyNumber.coerceIn(1, 99)
+        val next = BaseballEngine.createDefaultState(name, role, pos, school, trait, slotId = newSlotId, jerseyNumber = safeJersey)
             .copy(soundEnabled = preservedSound)
         soundEngine.enabled = preservedSound
         soundEngine.playLevelUp()
@@ -721,7 +952,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                 careerModalMode = null
             )
         }
-        showToast("✅ $school 1학년 ${next.player.name} 선수 생성 수락 완료!")
+        showToast("🎲 출신 고교 [${next.almaMater}] 배정 · #${next.player.jerseyNumber} ${next.player.name} 생성 완료! (팬 0명 시작)")
         viewModelScope.launch {
             repository.saveSlotState(prev)
             repository.saveGame(next)

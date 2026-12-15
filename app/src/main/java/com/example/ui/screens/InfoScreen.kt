@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,7 @@ fun InfoScreen(
     onSelectSkillGrade: (String) -> Unit,
     onToggleEquipSkill: (String) -> Unit,
     onDrawSkillCards: (Int) -> Unit,
+    onOpenGachaModal: () -> Unit,
     onToggleCombine: (String) -> Unit,
     onSelectAllCombine: () -> Unit,
     onClearCombine: () -> Unit,
@@ -51,6 +53,12 @@ fun InfoScreen(
     onBuyEquipment: (String) -> Unit,
     onToggleEquipItem: (String) -> Unit,
     onBuyFacility: (String) -> Unit,
+    onTrainCoreFacility: (String) -> Unit,
+    onUpgradeCoreFacility: (String) -> Unit,
+    onBuyInvestment: (String) -> Unit,
+    onRunFanEvent: (String) -> Unit,
+    onRunRomanceTraining: () -> Unit,
+    onRunPartTimeJob: (String) -> Unit,
     onInteractBond: (String) -> Unit
 ) {
     Column(
@@ -80,6 +88,7 @@ fun InfoScreen(
                 onSelectGrade = onSelectSkillGrade,
                 onToggleEquip = onToggleEquipSkill,
                 onDraw = onDrawSkillCards,
+                onOpenGachaModal = onOpenGachaModal,
                 onToggleCombine = onToggleCombine,
                 onSelectAllCombine = onSelectAllCombine,
                 onClearCombine = onClearCombine,
@@ -91,9 +100,19 @@ fun InfoScreen(
                 onSelectMode = onSelectItemMode,
                 onBuyEquipment = onBuyEquipment,
                 onToggleEquipItem = onToggleEquipItem,
-                onBuyFacility = onBuyFacility
+                onBuyFacility = onBuyFacility,
+                onTrainCoreFacility = onTrainCoreFacility,
+                onUpgradeCoreFacility = onUpgradeCoreFacility,
+                onBuyInvestment = onBuyInvestment,
+                onRunFanEvent = onRunFanEvent,
+                onRunRomanceTraining = onRunRomanceTraining,
+                onRunPartTimeJob = onRunPartTimeJob
             )
-            InfoSubTab.BONDS -> BondsSubContent(state, onInteractBond = onInteractBond)
+            InfoSubTab.BONDS -> BondsSubContent(
+                state = state,
+                onInteractBond = onInteractBond,
+                onRunRomanceTraining = onRunRomanceTraining
+            )
         }
     }
 }
@@ -124,20 +143,36 @@ private fun StatsSubContent(state: GameState) {
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, Color(0xFF374151))
                     ) {
+                        val brand = remember(state.activeIntlEvent, p.team) {
+                            GameCatalog.getTeamBrand(if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team)
+                        }
+                        val powerStatVal = remember(state.stats, state.equippedItems, state.skills) {
+                            BaseballEngine.getEffectiveStat(state, "power")
+                        }
+                        val weatherOpt = remember(state.weatherName) {
+                            BaseballEngine.getWeatherOption(state)
+                        }
                         HeroRoomCanvas(
                             isPro = p.leagueIdx >= 3,
                             isDay = state.date.timeSlot == "주간",
                             role = p.role,
                             pos = p.pos,
                             condition = state.resources.condition,
-                            teamColor = Color(GameCatalog.getTeamBrand(if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team).accentHex)
+                            teamColor = Color(brand.accentHex),
+                            jerseyNumber = p.jerseyNumber,
+                            teamCode = brand.code,
+                            ovr = ovr,
+                            powerStat = powerStatVal,
+                            weatherTopColor = Color(weatherOpt.skyTopHex),
+                            weatherBottomColor = Color(weatherOpt.skyBottomHex)
                         )
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(p.name, fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Text("${p.jerseyNumber} ${p.name}", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        val squadSuffix = if (state.isFuturesLeague) " · 2군 퓨처스" else ""
                         Text(
-                            text = if (p.role == "batter") "${p.team} · ${p.pos} 타자" else "${p.pos} · 투수",
+                            text = if (p.role == "batter") "${p.team}$squadSuffix · ${p.pos} · ${state.battingOrder}번타자" else "${p.team}$squadSuffix · ${p.pos} 투수",
                             fontSize = 11.sp,
                             color = TextSecondary
                         )
@@ -164,6 +199,52 @@ private fun StatsSubContent(state: GameState) {
                                 MetaCell("명성", p.fameRank, Modifier.weight(1f))
                                 MetaCell("평균구속", "$avgVel km/h", Modifier.weight(1f))
                                 MetaCell("최고구속", "$maxVel km/h", Modifier.weight(1f), valueColor = AccentLime)
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MetaCell("팬수", "${GameCatalog.formatNumber(state.fans)}명", Modifier.weight(1f), valueColor = Color(0xFFF472B6))
+                            val relLabel = if (!state.spouseName.isNullOrBlank()) {
+                                "${state.relationshipStatus} (${state.spouseName.substringBefore(" ")})"
+                            } else {
+                                state.relationshipStatus
+                            }
+                            MetaCell(
+                                "연애/결혼",
+                                relLabel,
+                                Modifier.weight(1f),
+                                valueColor = if (state.relationshipStatus == "싱글") Color.White else Color(0xFFFB7185)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        val fandomTier = remember(state.fans) { BaseballEngine.getFandomTierInfo(state.fans) }
+                        Surface(
+                            color = Color(0xFF171020),
+                            shape = RoundedCornerShape(7.dp),
+                            border = BorderStroke(1.dp, Color(0x55F472B6)),
+                            modifier = Modifier.fillMaxWidth().testTag("info_fandom_tier_card")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "💖 ${fandomTier.tierName} (다음 ${GameCatalog.formatNumber(fandomTier.nextTarget)}명)",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFBCFE8),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "스폰서 +${GameCatalog.formatNumber(fandomTier.sponsorBonus)}원",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AccentLime,
+                                    fontFamily = JetBrainsMonoFamily
+                                )
                             }
                         }
                     }

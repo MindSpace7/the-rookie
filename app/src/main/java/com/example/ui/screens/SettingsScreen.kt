@@ -26,7 +26,9 @@ fun SettingsScreen(
     onImportSave: () -> Unit,
     onToggleSound: () -> Unit,
     onJumpToMatchDay: () -> Unit,
-    onOpenTestCareerModal: () -> Unit
+    onOpenTestCareerModal: () -> Unit,
+    onOpenHallOfFame: () -> Unit,
+    onOpenRetirementModal: () -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -65,6 +67,18 @@ fun SettingsScreen(
                     text = "📂 백업 세이브 데이터 불러오기",
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onImportSave
+                )
+                Spacer(Modifier.height(10.dp))
+                SecondaryDarkButton(
+                    text = "🏛️ 명예의 전당(HOF) 기록 열람",
+                    modifier = Modifier.fillMaxWidth().testTag("settings_hof_button"),
+                    onClick = onOpenHallOfFame
+                )
+                Spacer(Modifier.height(10.dp))
+                SecondaryDarkButton(
+                    text = "🎖️ 현역 은퇴 심사 & 2회차 감독/구단주",
+                    modifier = Modifier.fillMaxWidth().testTag("settings_retirement_button"),
+                    onClick = onOpenRetirementModal
                 )
             }
         }
@@ -119,8 +133,9 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "• 타이틀: THE ROOKIE 3D 야구 육성 시뮬레이션\n" +
-                        "• 엔진 버전: v7.0 (Hardcore Training · 2-View Broadcast · Skill Gacha · SafeArea)\n" +
-                        "• 활성 선수: ${state.player.name} (${state.player.team} · ${state.player.pos})\n" +
+                        "• 엔진 버전: v14.0 (날씨/장소 배경 · 랜덤 버프 · 세부 능력치 8항목 · 전 리그 콜업 · 모달 상단 버튼)\n" +
+                        "• 활성 선수: ${state.player.name} (${state.player.team} · ${state.player.pos} · 출신: ${state.almaMater})\n" +
+                        "• 현재 모드: ${if (state.mode == "MANAGER") "👔 감독/구단주 2회차" else "⚾ 현역 선수 커리어"}\n" +
                         "• 자동 저장 상태: 기기 내 로컬 저장소 실시간 동기화 중",
                     fontSize = 12.sp,
                     color = TextSecondary,

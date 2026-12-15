@@ -325,12 +325,15 @@ private fun MiniDiamondGraphic(bases: List<Boolean>) {
 }
 
 @Composable
-internal fun MatchLineupSplitPanel(sim: MatchSimState) {
+internal fun MatchLineupSplitPanel(
+    sim: MatchSimState,
+    modifier: Modifier = Modifier.fillMaxSize()
+) {
     Surface(
         color = Color(0xFF090D16),
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
-        modifier = Modifier.fillMaxSize()
+        modifier = modifier
     ) {
         Row(
             modifier = Modifier

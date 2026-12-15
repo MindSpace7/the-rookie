@@ -41,6 +41,7 @@ import com.example.ui.modals.CareerNegotiationModal
 import com.example.ui.modals.CreatePlayerModal
 import com.example.ui.modals.HallOfFameModal
 import com.example.ui.modals.LeagueSystemModal
+import com.example.ui.modals.RetirementModal
 import com.example.ui.modals.MatchSimulationModal
 import com.example.ui.modals.NewsArchiveModal
 import com.example.ui.modals.SkillGachaModal
@@ -102,6 +103,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
     BackHandler(enabled = uiState.showCreateModal) {
         viewModel.closeCreateModal()
     }
+    BackHandler(enabled = uiState.careerModalMode != null) {
+        viewModel.closeCareerModal()
+    }
     BackHandler(
         enabled = !uiState.showCreateModal &&
             !uiState.showNewsModal &&
@@ -127,7 +131,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
         return
     }
 
-    val hasClaimableGoal = remember(state.missions, state.trophies, state.careerStats, state.seasonStats, state.claimedQuestIds, state.bonusQuests, state.stats, state.player.leagueIdx, state.titles, state.hofScore) {
+    val hasClaimableGoal = remember(state.missions, state.trophies, state.careerStats, state.seasonStats, state.claimedQuestIds, state.bonusQuests, state.stats, state.player.leagueIdx, state.titles, state.hofScore, state.fans) {
         BaseballEngine.getGoalAlertStatus(state).any
     }
 
@@ -188,11 +192,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenInfo = { viewModel.switchMainTab(MainTab.INFO) },
                             onOpenNews = viewModel::openNewsModal,
                             onOpenLeague = viewModel::openLeagueModal,
-                            onOpenCareerModal = viewModel::openTestCareerModal,
+                            onOpenCareerModal = viewModel::openCareerModal,
                             onOpenHallOfFame = viewModel::openHallOfFameModal,
                             onOpenCreateModal = viewModel::openCreateModal,
-                            onOpenGachaModal = viewModel::openGachaModal,
-                            onOpenCombineTab = viewModel::openCombineTabFromHome,
                             onToast = viewModel::showToast
                         )
                         MainTab.INFO -> InfoScreen(
@@ -207,6 +209,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onSelectSkillGrade = viewModel::setSkillFilterGrade,
                             onToggleEquipSkill = viewModel::toggleEquipSkill,
                             onDrawSkillCards = viewModel::drawSkillCards,
+                            onOpenGachaModal = viewModel::openGachaModal,
                             onToggleCombine = viewModel::toggleSelectCombine,
                             onSelectAllCombine = viewModel::selectAllCombinableCards,
                             onClearCombine = viewModel::clearCombineSelection,
@@ -215,6 +218,12 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onBuyEquipment = viewModel::buyEquipment,
                             onToggleEquipItem = viewModel::toggleEquipItem,
                             onBuyFacility = viewModel::buyFacility,
+                            onTrainCoreFacility = viewModel::runCoreFacilityTraining,
+                            onUpgradeCoreFacility = viewModel::upgradeCoreFacility,
+                            onBuyInvestment = viewModel::buyInvestment,
+                            onRunFanEvent = viewModel::runFanEvent,
+                            onRunRomanceTraining = viewModel::runRomanceTrainingEvent,
+                            onRunPartTimeJob = viewModel::runPartTimeJob,
                             onInteractBond = viewModel::interactWithBond
                         )
                         MainTab.SETTINGS -> SettingsScreen(
@@ -224,7 +233,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onImportSave = { importLauncher.launch(arrayOf("application/json", "*/*")) },
                             onToggleSound = viewModel::toggleSound,
                             onJumpToMatchDay = viewModel::jumpToMatchDay,
-                            onOpenTestCareerModal = viewModel::openTestCareerModal
+                            onOpenTestCareerModal = viewModel::openTestCareerModal,
+                            onOpenHallOfFame = viewModel::openHallOfFameModal,
+                            onOpenRetirementModal = { viewModel.openRetirementModal(isManual = true) }
                         )
                     }
                 }
@@ -249,6 +260,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             simSpeed = uiState.simSpeed,
             onPitchClick = viewModel::stepSinglePitch,
             onAtBatClick = viewModel::stepSingleAtBat,
+            onManualPlay = viewModel::executeManualMatchPlay,
             onToggleAutoPlay = viewModel::toggleMatchAutoPlay,
             onSetSpeed = viewModel::setSimSpeed,
             onSkipToEnd = viewModel::skipToEndMatch,
@@ -257,11 +269,31 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
     }
 
     uiState.careerModalMode?.let { mode ->
+        val transferStatus = remember(
+            state.player.leagueIdx,
+            state.player.gradeYear,
+            state.seasonStats.games,
+            state.date.daysToNextMatch
+        ) {
+            BaseballEngine.getTransferWindowStatus(state)
+        }
+        val effectiveOpen = transferStatus.isOpen || uiState.careerModalForceOpen
+        val effectiveReason = if (uiState.careerModalForceOpen && !transferStatus.isOpen) {
+            "🧪 테스트/공식 이벤트 모드: 협상 진행 가능"
+        } else {
+            transferStatus.reason
+        }
         CareerNegotiationModal(
             mode = mode,
             offers = uiState.activeOffers,
+            isTransferOpen = effectiveOpen,
+            transferReason = effectiveReason,
+            lastClauseProposal = uiState.lastClauseProposal,
+            onProposeClauses = viewModel::proposeContractClauses,
+            onClearClauseProposal = viewModel::clearClauseProposal,
             onNegotiateOffer = viewModel::negotiateContractOffer,
-            onRejectOffer = viewModel::rejectContractOffer
+            onRejectOffer = viewModel::rejectContractOffer,
+            onDismiss = viewModel::closeCareerModal
         )
     }
 
@@ -276,6 +308,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
         LeagueSystemModal(
             currentLeagueIdx = state.player.leagueIdx,
             currentTeam = state.player.team,
+            currentYear = state.date.year,
             onDismiss = viewModel::closeLeagueModal
         )
     }
@@ -306,6 +339,22 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             drawnCards = uiState.lastGachaDrawn,
             onDraw = viewModel::drawSkillCards,
             onDismiss = viewModel::closeGachaModal
+        )
+    }
+
+    if (uiState.showRetirementModal) {
+        RetirementModal(
+            state = state,
+            isManualReview = uiState.retirementIsManual,
+            isFinalized = uiState.retirementFinalized,
+            onNegotiateExtension = viewModel::negotiateContractExtension,
+            onFinalizeRetirement = viewModel::finalizeRetirement,
+            onStartManagerMode = viewModel::startManagerMode,
+            onOpenNewPlayer = {
+                viewModel.closeRetirementModal()
+                viewModel.openCreateModal()
+            },
+            onDismiss = viewModel::closeRetirementModal
         )
     }
 }

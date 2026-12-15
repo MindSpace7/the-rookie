@@ -36,7 +36,33 @@ data class GameState(
     val goldMedals: Int = 0,
     val hofScore: Int = 0,
     val titles: List<String> = emptyList(),
-    val activeSlotId: String = "slot_default"
+    val activeSlotId: String = "slot_default",
+    val fans: Int = 0,
+    val relationshipStatus: String = "싱글",
+    val spouseName: String? = null,
+    val facilityLevels: Map<String, Int> = mapOf(
+        "batting" to 1,
+        "pitching" to 1,
+        "defense" to 1
+    ),
+    val discoveredSkillIds: List<String> = emptyList(),
+    val partTimeJobs: List<PartTimeJob> = emptyList(),
+    val isFuturesLeague: Boolean = false,
+    val battingOrder: Int = 4,
+    val rivalName: String = "김도영",
+    val rivalOvr: Int = 63,
+    val investments: Map<String, Boolean> = emptyMap(),
+    val mode: String = "PLAYER", // "PLAYER" | "MANAGER"
+    val almaMater: String = "휘문고",
+    val injuryWeeks: Int = 0,
+    val slumpScore: Int = 0,
+    val hofInducted: Boolean = false,
+    val managerProspectName: String = "차세대 에이스",
+    val managerProspectOvr: Int = 64,
+    val weatherName: String = "맑음",
+    val weatherIcon: String = "☀️",
+    val venue: String = "구장 메인 그라운드",
+    val activeBuffId: String? = "sharp_eye"
 )
 
 @JsonClass(generateAdapter = true)
@@ -48,6 +74,7 @@ data class CharacterSlot(
     val team: String,
     val ovr: Int,
     val leagueName: String = "고교 1학년 주말리그",
+    val jerseyNumber: Int = 7,
     val updatedAt: Long = 0L
 )
 
@@ -78,7 +105,8 @@ data class PlayerProfile(
     val leagueIdx: Int = 0,
     val contractYears: Int = 3,
     val salary: Long = 0L,
-    val contractOptions: List<String> = emptyList()
+    val contractOptions: List<String> = emptyList(),
+    val jerseyNumber: Int = 7
 )
 
 @JsonClass(generateAdapter = true)
@@ -134,7 +162,105 @@ data class BondPerson(
     val role: String,
     val aff: Int,
     val maxAff: Int = 100,
-    val bonusDesc: String
+    val bonusDesc: String,
+    val status: String = "지인",
+    val romanceable: Boolean = false
+)
+
+data class CoreFacilityDefinition(
+    val key: String,
+    val name: String,
+    val stats: List<String>,
+    val desc: String,
+    val hpDelta: Int = -20,
+    val motiDelta: Int = 4,
+    val condDelta: Int = -3
+)
+
+@JsonClass(generateAdapter = true)
+data class PartTimeJob(
+    val id: String,
+    val name: String,
+    val level: Int = 1,
+    val exp: Int = 0,
+    val basePay: Long,
+    val hpDelta: Int,
+    val motiDelta: Int,
+    val condDelta: Int,
+    val reqStat: String,
+    val desc: String
+)
+
+data class TransferWindowStatus(
+    val isOpen: Boolean,
+    val reason: String
+)
+
+data class FandomTierInfo(
+    val tierName: String,
+    val sponsorBonus: Long,
+    val nextTarget: Int
+)
+
+data class ContractClauseOption(
+    val id: String,
+    val label: String,
+    val difficultyPct: Int
+)
+
+data class ClauseProposalResult(
+    val fullyAccepted: Boolean,
+    val acceptedClauses: List<String>,
+    val rejectedClauses: List<String>,
+    val counterSalary: Long,
+    val acceptProbPct: Int,
+    val message: String
+)
+
+data class IntlTournamentSchedule(
+    val id: String,
+    val name: String,
+    val shortName: String,
+    val month: Int,
+    val cycleLabel: String,
+    val eligibleLabel: String,
+    val minOvr: Int,
+    val rewardMoney: Long,
+    val rewardExp: Int,
+    val desc: String
+)
+
+data class InvestmentDefinition(
+    val key: String,
+    val name: String,
+    val cost: Long,
+    val reqOvr: Int,
+    val desc: String
+)
+
+data class WeatherOption(
+    val name: String,
+    val icon: String,
+    val skyTopHex: Long,
+    val skyBottomHex: Long
+)
+
+data class RandomBuffDefinition(
+    val id: String,
+    val label: String,
+    val statKey: String,
+    val delta: Int
+)
+
+data class SubStats(
+    val exitVelo: Int,
+    val eyeDiscipline: Int,
+    val fastballVelo: Int,
+    val breakingBall: Int,
+    val rangeFactor: Int,
+    val armStrength: Int,
+    val stealSense: Int,
+    val clutchFocus: Int
 )
 
 @JsonClass(generateAdapter = true)
@@ -398,5 +524,6 @@ data class MatchSimState(
     val summaryStr: String = "",
     val expGained: Int = 0,
     val raisedStats: List<String> = emptyList(),
-    val matchPay: Long = 0L
+    val matchPay: Long = 0L,
+    val manualBoost: String? = null // "power" | "contact" | "fastball" | "slider"
 )

@@ -7,13 +7,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -21,12 +24,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.*
 import com.example.engine.BaseballEngine
+import com.example.engine.MatchEngine
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import java.util.Locale
 import kotlin.math.roundToInt
-
-private enum class MatchDeckTab { BROADCAST, LINEUPS }
 
 @Composable
 fun MatchSimulationModal(
@@ -35,15 +37,15 @@ fun MatchSimulationModal(
     simSpeed: Int,
     onPitchClick: () -> Unit,
     onAtBatClick: () -> Unit,
+    onManualPlay: (String) -> Unit,
     onToggleAutoPlay: () -> Unit,
     onSetSpeed: (Int) -> Unit,
     onSkipToEnd: () -> Unit,
     onClose: () -> Unit
 ) {
-    var deckTab by remember { mutableStateOf(MatchDeckTab.BROADCAST) }
     val logListState = rememberLazyListState()
     LaunchedEffect(sim.logs.size) {
-        if (sim.logs.isNotEmpty() && deckTab == MatchDeckTab.BROADCAST) {
+        if (sim.logs.isNotEmpty()) {
             logListState.animateScrollToItem(sim.logs.lastIndex)
         }
     }
@@ -131,6 +133,14 @@ fun MatchSimulationModal(
                         "${(base + 4).coerceIn(35, 95)}/${(base + 1).coerceIn(32, 95)}"
                     }
 
+                    val effConVal = remember(state.stats, state.equippedItems, state.skills) {
+                        BaseballEngine.getEffectiveStat(state, "contact")
+                    }
+                    val effPowVal = remember(state.stats, state.equippedItems, state.skills) {
+                        BaseballEngine.getEffectiveStat(state, "power")
+                    }
+                    val statBonusPct = ((effConVal * 0.5 + effPowVal * 0.5 - 20.0) * 0.45).roundToInt().coerceAtLeast(0)
+
                     Surface(
                         color = Color(0xFF151922),
                         shape = RoundedCornerShape(9.dp),
@@ -138,14 +148,35 @@ fun MatchSimulationModal(
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(modifier = Modifier.padding(7.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (isHeroBatterNow) "BATTER · 내 타석" else "BATTER · 타석 타자",
+                                    fontSize = 9.sp,
+                                    color = AccentGold,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Surface(
+                                    color = Color(0x28B4F51E),
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        text = "보정 +${statBonusPct}%",
+                                        fontSize = 8.sp,
+                                        color = AccentLime,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
                             Text(
-                                text = if (isHeroBatterNow) "BATTER · 내 타석" else "BATTER · 타석 타자",
-                                fontSize = 9.sp,
-                                color = AccentGold,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = curBatter?.let { "${it.name} (${it.pos})" } ?: "${state.player.name} (${state.player.pos})",
+                                text = curBatter?.let {
+                                    val prefix = if (it.isHero) "#${state.player.jerseyNumber} " else ""
+                                    "$prefix${it.name} (${it.pos})"
+                                } ?: "#${state.player.jerseyNumber} ${state.player.name} (${state.player.pos})",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Black,
                                 color = if (isHeroBatterNow) AccentLime else Color.White,
@@ -170,7 +201,7 @@ fun MatchSimulationModal(
 
                     val isHeroPitchingNow = !sim.isBottom && state.player.role == "pitcher"
                     val pitcherTitle = when {
-                        isHeroPitchingNow -> "${state.player.name} (마운드)"
+                        isHeroPitchingNow -> "#${state.player.jerseyNumber} ${state.player.name} (마운드)"
                         !sim.isBottom -> "${sim.myTeam} 투수진"
                         else -> sim.oppPitcherName
                     }
@@ -194,7 +225,8 @@ fun MatchSimulationModal(
                         !sim.isBottom -> sim.myStaffSo
                         else -> sim.oppPitcherSo
                     }
-                    val pitcherStatLine = "${speedKmh}km · ${displayIpOuts / 3}.${displayIpOuts % 3}IP · ${displayPitches}구 · ${displaySo}K"
+                    val staminaPct = (100 - (displayPitches * 0.85).roundToInt()).coerceIn(10, 100)
+                    val pitcherStatLine = "${speedKmh}km · ${displayIpOuts / 3}.${displayIpOuts % 3}IP · ${displayPitches}구(${staminaPct}%) · ${displaySo}K"
                     Surface(
                         color = Color(0xFF151922),
                         shape = RoundedCornerShape(9.dp),
@@ -234,61 +266,139 @@ fun MatchSimulationModal(
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(5.dp))
 
-                // 5. Streamlined 2-View Switcher: [실전 중계 (타자·피처)] | [양팀 선발 타순]
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChipPill("📡 실전 중계 (타자·피처)", deckTab == MatchDeckTab.BROADCAST, Modifier.weight(1f)) {
-                        deckTab = MatchDeckTab.BROADCAST
+                // 4.5. v10 실시간 수동 작전 지시 & 구종·코스 볼배합 박스
+                if (!sim.finished) {
+                    val activePitchCount = if (!sim.isBottom && state.player.role == "pitcher") {
+                        sim.hero.pitches
+                    } else if (!sim.isBottom) {
+                        sim.myStaffPitches
+                    } else {
+                        sim.oppPitcherPitches
                     }
-                    FilterChipPill("📋 양팀 선발 타순", deckTab == MatchDeckTab.LINEUPS, Modifier.weight(1f)) {
-                        deckTab = MatchDeckTab.LINEUPS
+                    val fatiguePenPct = (MatchEngine.getPitcherFatiguePenalty(activePitchCount) * 100).roundToInt()
+                    val (fatigueLabel, fatigueColor) = when {
+                        activePitchCount > 95 -> "피로 위험 -${fatiguePenPct}%" to AccentRed
+                        activePitchCount > 75 -> "피로 주의 -${fatiguePenPct}%" to AccentGold
+                        else -> "피로도 정상" to TextSecondary
                     }
-                }
-                Spacer(Modifier.height(6.dp))
 
-                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    when (deckTab) {
-                        MatchDeckTab.BROADCAST -> {
-                            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                MatchFieldCanvas(
-                                    bases = sim.bases,
-                                    ballAnimActive = sim.ballAnimActive,
-                                    ballAnimType = sim.ballAnimType,
-                                    animTriggerKey = sim.logs.size + sim.balls + sim.strikes,
-                                    modifier = Modifier.height(136.dp)
+                    Surface(
+                        color = Color(0xFF111827),
+                        shape = RoundedCornerShape(9.dp),
+                        border = BorderStroke(1.dp, Color(0x5538BDF8)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "⚡ 타석 작전 & 마운드 구종·코스 볼배합",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AccentCyan,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                Surface(
-                                    color = Color(0xFF0B0D11),
-                                    shape = RoundedCornerShape(9.dp),
-                                    border = BorderStroke(1.dp, BorderColor),
-                                    modifier = Modifier.fillMaxWidth().weight(1f)
-                                ) {
-                                    LazyColumn(
-                                        state = logListState,
-                                        contentPadding = PaddingValues(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = fatigueLabel,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = fatigueColor,
+                                    modifier = Modifier.testTag("pitcher_fatigue_badge")
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                val actions = listOf(
+                                    Triple("💥 강공", "power", "manual_play_power"),
+                                    Triple("🎯 컨택", "contact", "manual_play_contact"),
+                                    Triple("🔥 하이볼", "fastball", "manual_play_fastball"),
+                                    Triple("🌀 슬라", "slider", "manual_play_slider")
+                                )
+                                actions.forEach { (label, key, tag) ->
+                                    OutlinedButton(
+                                        onClick = { onManualPlay(key) },
+                                        enabled = !sim.finished,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .testTag(tag),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, Color(0xFF32384B)),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color(0xFF222634),
+                                            contentColor = Color.White
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 6.dp)
                                     ) {
-                                        items(sim.logs) { line ->
-                                            val col = when (line.kind) {
-                                                "hero-event" -> AccentLime
-                                                "score-event" -> AccentGold
-                                                else -> TextPrimary
-                                            }
-                                            Text(
-                                                text = line.text,
-                                                fontSize = 11.5.sp,
-                                                color = col,
-                                                fontWeight = if (line.kind.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
-                                                lineHeight = 15.sp
-                                            )
-                                            HorizontalDivider(color = Color(0xFF1D212B))
-                                        }
+                                        Text(
+                                            text = label,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
                         }
-                        MatchDeckTab.LINEUPS -> MatchLineupSplitPanel(sim)
+                    }
+                    Spacer(Modifier.height(5.dp))
+                }
+
+                // 5. v8 Unified Broadcast View: Field Canvas + Both Starting Lineups + Live Play Log (No tab switching)
+                Column(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    MatchFieldCanvas(
+                        bases = sim.bases,
+                        ballAnimActive = sim.ballAnimActive,
+                        ballAnimType = sim.ballAnimType,
+                        animTriggerKey = sim.logs.size + sim.balls + sim.strikes,
+                        modifier = Modifier.fillMaxWidth().height(92.dp)
+                    )
+                    MatchLineupSplitPanel(
+                        sim = sim,
+                        modifier = Modifier.fillMaxWidth().weight(1.05f)
+                    )
+                    Surface(
+                        color = Color(0xFF0B0D11),
+                        shape = RoundedCornerShape(9.dp),
+                        border = BorderStroke(1.dp, BorderColor),
+                        modifier = Modifier.fillMaxWidth().weight(0.95f)
+                    ) {
+                        LazyColumn(
+                            state = logListState,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            items(sim.logs) { line ->
+                                val col = when (line.kind) {
+                                    "hero-event" -> AccentLime
+                                    "score-event" -> AccentGold
+                                    else -> TextPrimary
+                                }
+                                Text(
+                                    text = line.text,
+                                    fontSize = 11.sp,
+                                    color = col,
+                                    fontWeight = if (line.kind.isNotEmpty()) FontWeight.Bold else FontWeight.Normal,
+                                    lineHeight = 14.sp
+                                )
+                                HorizontalDivider(color = Color(0xFF1D212B))
+                            }
+                        }
                     }
                 }
 
@@ -350,46 +460,96 @@ fun CreatePlayerModal(
     activeSlotId: String,
     onSelectSlot: (String) -> Unit,
     onDismiss: () -> Unit,
-    onCreatePlayer: (name: String, role: String, pos: String, school: String, trait: String) -> Unit
+    onCreatePlayer: (name: String, role: String, pos: String, school: String, trait: String, jerseyNumber: Int) -> Unit
 ) {
     var name by remember { mutableStateOf("이제한") }
+    var jerseyInput by remember { mutableStateOf("7") }
     var role by remember { mutableStateOf("batter") }
     var pos by remember { mutableStateOf("1B") }
-    var school by remember { mutableStateOf("덕상고") }
+    var school by remember { mutableStateOf("RANDOM") }
     var trait by remember { mutableStateOf("balanced") }
+    var statSeed by remember { mutableIntStateOf(1) }
 
     val posList = if (role == "batter") GameCatalog.BATTER_POSITIONS else GameCatalog.PITCHER_POSITIONS
+    val previewStats = remember(role, trait, statSeed) {
+        val rng = kotlin.random.Random(statSeed * 997 + role.hashCode() * 31 + trait.hashCode())
+        val base = if (role == "batter") {
+            listOf("컨택", "파워", "선구안", "주력", "수비범위", "어깨")
+        } else {
+            listOf("구속", "제구", "변화구", "체력", "탈삼진", "멘탈")
+        }
+        base.mapIndexed { idx, label ->
+            val bonus = when {
+                trait == "power" && idx in listOf(1, 0) -> 6
+                trait == "speed" && idx in listOf(3, 4) -> 6
+                trait == "control" && idx in listOf(1, 2) -> 6
+                trait == "stamina" && idx in listOf(3, 5) -> 6
+                else -> 2
+            }
+            label to (46 + bonus + rng.nextInt(0, 14)).coerceIn(40, 68)
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xEB050608)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xF5070A10)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .systemBarsPadding()
-                    .padding(16.dp)
+                    .statusBarsPadding()
+                    .imePadding()
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("CHARACTER SLOTS & NEW HERO", fontSize = 11.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
-                        Text("캐릭터 슬롯 전환 & 신규 생성", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("CHARACTER SLOTS & NEW HERO", fontSize = 10.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = "캐릭터 슬롯 & 신규 생성",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    SecondaryDarkButton("닫기", onClick = onDismiss)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                val jerseyNum = jerseyInput.toIntOrNull()?.coerceIn(1, 99) ?: 7
+                                onCreatePlayer(name, role, pos, school, trait, jerseyNum)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = BgMain),
+                            shape = RoundedCornerShape(8.dp),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 36.dp).testTag("create_player_top_confirm")
+                        ) {
+                            Text("✅ 생성 수락", fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, BorderColor),
+                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
+                            modifier = Modifier.heightIn(min = 36.dp)
+                        ) {
+                            Text("닫기", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
                 }
-                Spacer(Modifier.height(12.dp))
                 HorizontalDivider(color = BorderColor)
-                Spacer(Modifier.height(12.dp))
 
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     if (characterSlots.isNotEmpty()) {
@@ -413,7 +573,7 @@ fun CreatePlayerModal(
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = "${slot.name} (${slot.pos} · OVR ${slot.ovr})",
+                                                    text = "#${slot.jerseyNumber} ${slot.name} (${slot.pos} · OVR ${slot.ovr})",
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = if (isCurrent) AccentLime else Color.White,
@@ -443,23 +603,54 @@ fun CreatePlayerModal(
                     }
 
                     SectionBox {
-                        Text("선수 이름", fontSize = 12.sp, color = TextSecondary)
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { if (it.length <= 10) name = it },
-                            singleLine = true,
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = Color(0xFF0D0F14),
-                                unfocusedContainerColor = Color(0xFF0D0F14),
-                                focusedBorderColor = AccentLime,
-                                unfocusedBorderColor = BorderColor,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        )
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1.8f)) {
+                                Text("선수 이름", fontSize = 12.sp, color = TextSecondary)
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedTextField(
+                                    value = name,
+                                    onValueChange = { if (it.length <= 10) name = it },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("create_name_input"),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = Color(0xFF0D0F14),
+                                        unfocusedContainerColor = Color(0xFF0D0F14),
+                                        focusedBorderColor = AccentLime,
+                                        unfocusedBorderColor = BorderColor,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("등번호 (1~99)", fontSize = 12.sp, color = TextSecondary)
+                                Spacer(Modifier.height(6.dp))
+                                OutlinedTextField(
+                                    value = jerseyInput,
+                                    onValueChange = { input ->
+                                        val digits = input.filter { it.isDigit() }.take(2)
+                                        jerseyInput = digits
+                                    },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    placeholder = { Text("7", color = TextMuted) },
+                                    modifier = Modifier.fillMaxWidth().testTag("create_jersey_input"),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = Color(0xFF0D0F14),
+                                        unfocusedContainerColor = Color(0xFF0D0F14),
+                                        focusedBorderColor = AccentLime,
+                                        unfocusedBorderColor = BorderColor,
+                                        focusedTextColor = AccentGold,
+                                        unfocusedTextColor = AccentGold
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                            }
+                        }
                     }
 
                     SectionBox {
@@ -494,8 +685,15 @@ fun CreatePlayerModal(
                     }
 
                     SectionBox {
-                        Text("출신 고교", fontSize = 12.sp, color = TextSecondary)
+                        Text("출신 고교 (v13 랜덤 배정 지원)", fontSize = 12.sp, color = TextSecondary)
                         Spacer(Modifier.height(6.dp))
+                        SecondaryDarkButton(
+                            text = "🎲 전국 12개 명문고 무작위(랜덤) 자동 배정",
+                            active = school == "RANDOM",
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("create_school_random")
+                        ) {
+                            school = "RANDOM"
+                        }
                         GameCatalog.SCHOOLS.chunked(2).forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -522,14 +720,103 @@ fun CreatePlayerModal(
                             }
                         }
                     }
+
+                    // v14 Randomizer Controls & Live 6-Stat Preview Grid
+                    SectionBox(borderColor = AccentCyan.copy(alpha = 0.6f)) {
+                        Text("🎲 빠른 랜덤 설정 & 초기 능력치 미리보기", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            SecondaryDarkButton(
+                                text = "🎲 학교 랜덤",
+                                modifier = Modifier.weight(1f).testTag("create_school_random_btn")
+                            ) {
+                                val picked = GameCatalog.SCHOOLS.random()
+                                school = picked.first
+                            }
+                            SecondaryDarkButton(
+                                text = "🎲 포지션·특성",
+                                modifier = Modifier.weight(1.1f).testTag("create_pos_trait_random_btn")
+                            ) {
+                                val nextRole = if (kotlin.random.Random.nextBoolean()) "batter" else "pitcher"
+                                role = nextRole
+                                val pList = if (nextRole == "batter") GameCatalog.BATTER_POSITIONS else GameCatalog.PITCHER_POSITIONS
+                                pos = pList.random().first
+                                trait = GameCatalog.TRAIT_ORIGINS.random().first
+                                statSeed += 1
+                            }
+                            SecondaryDarkButton(
+                                text = "🎲 능력치",
+                                modifier = Modifier.weight(0.9f).testTag("create_stats_random_btn")
+                            ) {
+                                statSeed += 1
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Column(
+                            modifier = Modifier.fillMaxWidth().testTag("create_stats_preview"),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            previewStats.chunked(3).forEach { rowItems ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    rowItems.forEach { (label, valNum) ->
+                                        Surface(
+                                            color = Color(0xFF0D111A),
+                                            shape = RoundedCornerShape(8.dp),
+                                            border = BorderStroke(1.dp, BorderColor),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Text(label, fontSize = 9.5.sp, color = TextSecondary)
+                                                Text(
+                                                    text = "$valNum",
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    color = if (valNum >= 60) AccentLime else Color.White
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
-                Spacer(Modifier.height(10.dp))
-                PrimaryLimeButton(
-                    text = "✅ 캐릭터 생성 수락 (고교 1학년 시작)",
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { onCreatePlayer(name, role, pos, school, trait) }
-                )
+                // Dedicated Sticky Footer (always visible on mobile)
+                HorizontalDivider(color = BorderColor)
+                Surface(color = Color(0xFF0E131D)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SecondaryDarkButton(
+                            text = "취소",
+                            modifier = Modifier.weight(0.75f),
+                            onClick = onDismiss
+                        )
+                        PrimaryLimeButton(
+                            text = "✅ 캐릭터 생성 수락",
+                            modifier = Modifier.weight(1.5f).testTag("create_player_confirm"),
+                            onClick = {
+                                val jerseyNum = jerseyInput.toIntOrNull()?.coerceIn(1, 99) ?: 7
+                                onCreatePlayer(name, role, pos, school, trait, jerseyNum)
+                            }
+                        )
+                    }
+                }
             }
         }
     }

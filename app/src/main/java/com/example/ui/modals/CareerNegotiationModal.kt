@@ -1,7 +1,6 @@
 package com.example.ui.modals
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.ClauseProposalResult
 import com.example.data.ContractOffer
 import com.example.data.GameCatalog
 import com.example.ui.components.ClubLogoBadge
@@ -37,6 +37,15 @@ import kotlin.math.max
 fun CareerNegotiationModal(
     mode: String,
     offers: List<ContractOffer>,
+    isTransferOpen: Boolean = true,
+    transferReason: String = "",
+    lastClauseProposal: ClauseProposalResult? = null,
+    onProposeClauses: (
+        offer: ContractOffer,
+        selectedClauses: List<String>,
+        agentExtraOption: Boolean
+    ) -> ClauseProposalResult? = { _, _, _ -> null },
+    onClearClauseProposal: () -> Unit = {},
     onNegotiateOffer: (
         offer: ContractOffer,
         contractYears: Int,
@@ -44,15 +53,16 @@ fun CareerNegotiationModal(
         selectedClauses: List<String>,
         agentExtraOption: Boolean
     ) -> Unit,
-    onRejectOffer: (ContractOffer) -> Unit
+    onRejectOffer: (ContractOffer) -> Unit,
+    onDismiss: (() -> Unit)? = null
 ) {
     if (offers.isEmpty()) return
     val isDraft = mode == "DRAFT"
     val title = if (isDraft) "KBO 신인 드래프트 & 해외 직행 오퍼" else "스토브리그 FA & 해외 리그 이적 협상"
     val sub = if (isDraft) {
-        "고교 3년 활약을 바탕으로 프로 구단들의 지명 및 영입 제안이 도착했습니다. 구단과 조건을 직접 협상하세요."
+        "영입 구단을 선택하고 세부 옵션 조항을 제안하세요. 요구가 과도하면 구단이 자동 조율된 역제안을 보냅니다."
     } else {
-        "다년 계약 기간, 희망 연봉, 특별 조항을 선택해 구단 단장과 계약을 조율하세요."
+        "다년 계약 기간, 희망 연봉, 세부 옵션 조항을 선택해 구단 단장과 협상하세요."
     }
 
     var selectedOfferId by remember(offers) { mutableStateOf(offers.first().id) }
@@ -61,118 +71,229 @@ fun CareerNegotiationModal(
     var contractYears by remember(selectedOffer.id, mode) { mutableIntStateOf(if (isDraft) 3 else 4) }
     var salaryInput by remember(selectedOffer.id) { mutableStateOf(selectedOffer.salary.toString()) }
     var selectedClauses by remember(selectedOffer.id) {
-        mutableStateOf(
-            setOf(GameCatalog.CONTRACT_CLAUSE_OPTIONS.first(), GameCatalog.CONTRACT_CLAUSE_OPTIONS[2])
-        )
+        mutableStateOf(emptySet<String>())
     }
     var agentExtraOpt by remember(selectedOffer.id) { mutableStateOf(false) }
+
+    // Keep salary input in sync if ViewModel updates offer salary from a counter-offer
+    LaunchedEffect(selectedOffer.salary) {
+        salaryInput = selectedOffer.salary.toString()
+    }
 
     val requestedSalary = salaryInput.toLongOrNull()?.coerceAtLeast(0L) ?: selectedOffer.salary
     val salaryStep = max(1_000_000L, selectedOffer.salary / 10L)
 
     Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        onDismissRequest = { onDismiss?.invoke() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xEB050608)) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xF5070A10)) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .systemBarsPadding()
-                    .padding(16.dp)
+                    .statusBarsPadding()
+                    .imePadding()
             ) {
-                Text("CAREER NEGOTIATION", fontSize = 11.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
-                Text(sub, fontSize = 12.sp, color = TextSecondary)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "※ 이적 및 계약 체결 시 선수 고유 능력치는 변동 없이 그대로 유지됩니다.",
-                    fontSize = 11.sp,
-                    color = AccentCyan,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider(color = BorderColor)
-                Spacer(Modifier.height(10.dp))
-
-                // 1. Selectable Club Offer Cards with 3D Emblem Badges
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(offers, key = { it.id }) { off ->
-                        val isSelected = off.id == selectedOffer.id
-                        Surface(
-                            modifier = Modifier
-                                .width(196.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { selectedOfferId = off.id },
-                            color = if (isSelected) Color(0xFF1A2212) else BgCard,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) AccentLime else BorderColor)
+                // Sticky Header
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("CAREER NEGOTIATION", fontSize = 10.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                text = title,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            Button(
+                                onClick = {
+                                    onNegotiateOffer(
+                                        selectedOffer,
+                                        contractYears,
+                                        requestedSalary,
+                                        selectedClauses.toList(),
+                                        agentExtraOpt
+                                    )
+                                },
+                                enabled = isTransferOpen,
+                                colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = BgMain),
+                                shape = RoundedCornerShape(7.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 34.dp).testTag("career_top_accept_button")
+                            ) {
+                                Text("✅ 수락", fontSize = 10.5.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = { onRejectOffer(selectedOffer) },
+                                enabled = isTransferOpen,
+                                shape = RoundedCornerShape(7.dp),
+                                border = BorderStroke(1.dp, Color(0x88EF4444)),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 34.dp).testTag("career_top_reject_button")
+                            ) {
+                                Text("❌ 거절", fontSize = 10.5.sp, color = Color(0xFFFCA5A5), fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            if (onDismiss != null) {
+                                OutlinedButton(
+                                    onClick = onDismiss,
+                                    shape = RoundedCornerShape(7.dp),
+                                    border = BorderStroke(1.dp, BorderColor),
+                                    contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp),
+                                    modifier = Modifier.heightIn(min = 34.dp).testTag("career_modal_close_button")
                                 ) {
-                                    ClubLogoBadge(teamName = off.team, size = 34.dp)
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = GameCatalog.LEAGUES[off.leagueIdx].name,
-                                            fontSize = 9.sp,
-                                            color = TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = off.team,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                    Text("닫기", fontSize = 10.5.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                 }
-                                Spacer(Modifier.height(6.dp))
-                                Text(off.round, fontSize = 10.sp, color = AccentGold, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text(
-                                    text = "연봉 ${GameCatalog.formatNumber(off.salary)}원",
-                                    fontSize = 11.sp,
-                                    color = Color(0xFFE5E7EB),
-                                    fontFamily = JetBrainsMonoFamily
-                                )
-                                Text(
-                                    text = "계약금 ${GameCatalog.formatNumber(off.bonus)}원",
-                                    fontSize = 10.sp,
-                                    color = TextSecondary,
-                                    fontFamily = JetBrainsMonoFamily
-                                )
                             }
                         }
                     }
+                    Spacer(Modifier.height(4.dp))
+                    Text(sub, fontSize = 11.5.sp, color = TextSecondary)
+                    if (transferReason.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Surface(
+                            color = if (isTransferOpen) Color(0x2222C55E) else Color(0x22EF4444),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, if (isTransferOpen) Color(0x6622C55E) else Color(0x66EF4444)),
+                            modifier = Modifier.fillMaxWidth().testTag("transfer_window_banner")
+                        ) {
+                            Text(
+                                text = transferReason,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isTransferOpen) Color(0xFF86EFAC) else Color(0xFFFCA5A5),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
                 }
+                HorizontalDivider(color = BorderColor)
 
-                Spacer(Modifier.height(12.dp))
-
-                // 2. Interactive Negotiation Controls
+                // Scrollable Body
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // 1. Selectable Club Offer Cards
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(offers, key = { it.id }) { off ->
+                            val isSelected = off.id == selectedOffer.id
+                            Surface(
+                                modifier = Modifier
+                                    .width(196.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        selectedOfferId = off.id
+                                        onClearClauseProposal()
+                                    },
+                                color = if (isSelected) Color(0xFF1A2212) else BgCard,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) AccentLime else BorderColor)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        ClubLogoBadge(teamName = off.team, size = 34.dp)
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = GameCatalog.LEAGUES[off.leagueIdx].name,
+                                                fontSize = 9.sp,
+                                                color = TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = off.team,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(off.round, fontSize = 10.sp, color = AccentGold, fontWeight = FontWeight.Bold, maxLines = 1)
+                                    Text(
+                                        text = "연봉 ${GameCatalog.formatNumber(off.salary)}원",
+                                        fontSize = 11.sp,
+                                        color = Color(0xFFE5E7EB),
+                                        fontFamily = JetBrainsMonoFamily
+                                    )
+                                    Text(
+                                        text = "계약금 ${GameCatalog.formatNumber(off.bonus)}원",
+                                        fontSize = 10.sp,
+                                        color = TextSecondary,
+                                        fontFamily = JetBrainsMonoFamily
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Selected Offer Terms & Reject Action
                     SectionBox(borderColor = AccentLime) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ClubLogoBadge(teamName = selectedOffer.team, size = 38.dp)
-                            Column {
-                                Text(selectedOffer.team, fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                Text("${selectedOffer.round} · 기본 제시 연봉 ${GameCatalog.formatNumber(selectedOffer.salary)}원", fontSize = 11.sp, color = TextSecondary)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                ClubLogoBadge(teamName = selectedOffer.team, size = 38.dp)
+                                Column {
+                                    Text(selectedOffer.team, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                    Text(
+                                        text = "기본 제시 ${GameCatalog.formatNumber(selectedOffer.salary)}원",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    onClearClauseProposal()
+                                    onRejectOffer(selectedOffer)
+                                },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("negotiate_reject_button"),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, AccentRed),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = Color(0xFF281216),
+                                    contentColor = AccentRed
+                                ),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Text("오퍼 거절", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
 
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
                         Text("계약 기간 (Contract Years)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -186,8 +307,8 @@ fun CareerNegotiationModal(
                             }
                         }
 
-                        Spacer(Modifier.height(12.dp))
-                        Text("희망 연봉 조율 (샐러리캡 초과 시 단장 거절 가능)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+                        Text("희망 연봉 조율 (샐러리캡 초과 시 거절)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -239,59 +360,116 @@ fun CareerNegotiationModal(
                         )
                     }
 
+                    // 3. v11 Detailed Clauses with Difficulty %
                     SectionBox {
-                        Text("세부 계약 옵션 조항", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(4.dp))
-                        GameCatalog.CONTRACT_CLAUSE_OPTIONS.forEach { clause ->
-                            val checked = clause in selectedClauses
-                            ClauseCheckRow(clause, checked) {
-                                selectedClauses = if (checked) selectedClauses - clause else selectedClauses + clause
-                            }
+                        Text("📑 선수 추가 세부 옵션 조항", fontSize = 12.5.sp, color = Color.White, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "하단 [옵션 포함 제안하기]로 구단 승인 여부를 먼저 확인하세요.",
+                            fontSize = 10.5.sp,
+                            color = TextSecondary
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        GameCatalog.DETAILED_CONTRACT_CLAUSES.forEach { clause ->
+                            val checked = clause.label in selectedClauses
+                            DetailedClauseRow(
+                                label = clause.label,
+                                subtitle = "구단 승인 난이도 +${clause.difficultyPct}%",
+                                checked = checked,
+                                onToggle = {
+                                    selectedClauses = if (checked) selectedClauses - clause.label else selectedClauses + clause.label
+                                }
+                            )
                         }
                         HorizontalDivider(color = BorderColor, modifier = Modifier.padding(vertical = 4.dp))
-                        ClauseCheckRow(
+                        DetailedClauseRow(
                             label = "[에이전트 협상] 샐러리캡 한도 & 계약금 +15% 상향",
+                            subtitle = "구단 옵션 수용률 +10% 보정",
                             checked = agentExtraOpt,
-                            color = AccentGold
+                            color = AccentGold,
+                            onToggle = { agentExtraOpt = !agentExtraOpt }
+                        )
+                    }
+
+                    // 4. Club Counter-Offer Feedback Card
+                    if (lastClauseProposal != null) {
+                        val isAccepted = lastClauseProposal.fullyAccepted
+                        val boxColor = if (isAccepted) Color(0x1C10B981) else Color(0x1CF59E0B)
+                        val borderCol = if (isAccepted) Color(0xFF10B981) else AccentGold
+                        val titleText = if (isAccepted) {
+                            "🎉 ${selectedOffer.team} 프런트 전면 수용! (수용률 ${lastClauseProposal.acceptProbPct}%)"
+                        } else {
+                            "⚠️ 구단 일부 거부 및 자동 조율 역제안 (수용률 ${lastClauseProposal.acceptProbPct}%)"
+                        }
+                        Surface(
+                            color = boxColor,
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, borderCol),
+                            modifier = Modifier.fillMaxWidth().testTag("clause_proposal_result")
                         ) {
-                            agentExtraOpt = !agentExtraOpt
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(titleText, fontSize = 12.5.sp, fontWeight = FontWeight.Black, color = borderCol)
+                                Spacer(Modifier.height(4.dp))
+                                Text(lastClauseProposal.message, fontSize = 11.5.sp, color = Color(0xFFE5E7EB), lineHeight = 17.sp)
+                            }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = { onRejectOffer(selectedOffer) },
+                // Dedicated Sticky Footer (never obscured by bottom navigation or keyboard)
+                HorizontalDivider(color = BorderColor)
+                Surface(color = Color(0xFF0E131D)) {
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("negotiate_reject_button"),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, AccentRed),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color(0xFF281216),
-                            contentColor = AccentRed
-                        )
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("❌ 오퍼 거절", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    PrimaryLimeButton(
-                        text = "✅ ${contractYears}년 계약 수락",
-                        modifier = Modifier.weight(1.35f).testTag("negotiate_submit_button"),
-                        onClick = {
-                            onNegotiateOffer(
-                                selectedOffer,
-                                contractYears,
-                                requestedSalary,
-                                selectedClauses.toList(),
-                                agentExtraOpt
+                        OutlinedButton(
+                            onClick = {
+                                val res = onProposeClauses(selectedOffer, selectedClauses.toList(), agentExtraOpt)
+                                if (res != null) {
+                                    selectedClauses = res.acceptedClauses.toSet()
+                                    salaryInput = res.counterSalary.toString()
+                                }
+                            },
+                            enabled = isTransferOpen,
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("negotiate_propose_button"),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, BorderColor),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = Color(0xFF172033),
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = "📋 옵션 제안하기",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                    )
+                        PrimaryLimeButton(
+                            text = if (isTransferOpen) "✅ ${contractYears}년 계약 수락" else "🔒 기간 외 잠금",
+                            enabled = isTransferOpen,
+                            modifier = Modifier.weight(1.25f).testTag("negotiate_submit_button"),
+                            onClick = {
+                                onNegotiateOffer(
+                                    selectedOffer,
+                                    contractYears,
+                                    requestedSalary,
+                                    selectedClauses.toList(),
+                                    agentExtraOpt
+                                )
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -299,24 +477,39 @@ fun CareerNegotiationModal(
 }
 
 @Composable
-private fun ClauseCheckRow(
+private fun DetailedClauseRow(
     label: String,
+    subtitle: String,
     checked: Boolean,
     color: Color = Color.White,
     onToggle: () -> Unit
 ) {
-    Row(
+    Surface(
+        color = Color(0xFF0D111A),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, if (checked) AccentLime.copy(alpha = 0.6f) else Color(0xFF1E2638)),
         modifier = Modifier
             .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onToggle)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = { onToggle() },
-            colors = CheckboxDefaults.colors(checkedColor = AccentLime, checkmarkColor = BgMain)
-        )
-        Text(label, fontSize = 12.sp, color = color)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = color)
+                Text(subtitle, fontSize = 10.sp, color = TextSecondary)
+            }
+            Checkbox(
+                checked = checked,
+                onCheckedChange = { onToggle() },
+                colors = CheckboxDefaults.colors(checkedColor = AccentLime, checkmarkColor = BgMain)
+            )
+        }
     }
 }

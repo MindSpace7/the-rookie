@@ -42,6 +42,12 @@ fun HeroRoomCanvas(
     pos: String,
     condition: Int,
     teamColor: Color? = null,
+    jerseyNumber: Int = 7,
+    teamCode: String = "",
+    ovr: Int = 55,
+    powerStat: Int = 50,
+    weatherTopColor: Color? = null,
+    weatherBottomColor: Color? = null,
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "hero_breath")
@@ -60,145 +66,110 @@ fun HeroRoomCanvas(
         val w = size.width
         val h = size.height
         val isPitcher = role == "pitcher"
+        val cx = w * 0.48f
+        val cy = h * 0.56f + sin(breath) * (h * 0.01f)
+        val armSwayDeg = (sin(breath * 0.8f) * 2.2f)
+        val clubPrimary = teamColor ?: Color(0xFF2563EB)
+        val bulkScale = (0.96f + ((powerStat - 50) / 100f) * 0.26f).coerceIn(0.96f, 1.24f)
 
-        // 1. Day/Night 3D room wall gradient
+        // 1. v14 Weather & venue sky gradient backdrop
+        val skyTop = weatherTopColor ?: if (isDay) Color(0xFF131B2A) else Color(0xFF0E1420)
+        val skyBot = weatherBottomColor ?: if (isDay) Color(0xFF090C12) else Color(0xFF07090D)
+        val skyMid = Color(
+            red = (skyTop.red * 0.55f + skyBot.red * 0.45f),
+            green = (skyTop.green * 0.55f + skyBot.green * 0.45f),
+            blue = (skyTop.blue * 0.55f + skyBot.blue * 0.45f),
+            alpha = 1f
+        )
         drawRect(
-            brush = Brush.verticalGradient(
-                if (isDay) {
-                    listOf(Color(0xFF6C533E), Color(0xFF473526), Color(0xFF1A1613))
-                } else {
-                    listOf(Color(0xFF3E2E24), Color(0xFF261D17), Color(0xFF0F0E11))
-                }
-            )
+            brush = Brush.verticalGradient(listOf(skyTop, skyMid, skyBot))
         )
 
-        // Perspective wooden floor
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF291E16), Color(0xFF120E0B)),
-                startY = h * 0.72f,
-                endY = h
-            ),
-            topLeft = Offset(0f, h * 0.72f),
-            size = Size(w, h * 0.28f)
-        )
-
-        // Perspective floor plank lines converging toward vanishing point
-        for (i in -4..4) {
-            drawLine(
-                color = Color(0x73000000),
-                start = Offset(w * 0.45f + i * (w * 0.08f), h * 0.72f),
-                end = Offset(w * 0.45f + i * (w * 0.19f), h),
-                strokeWidth = 2f
-            )
-        }
-
-        // Left 3D bookshelf + side bevel + books
-        val shelfX = w * 0.025f
-        val shelfY = h * 0.28f
-        val shelfW = w * 0.19f
-        val shelfH = h * 0.56f
-        drawRect(color = Color(0xFF241911), topLeft = Offset(shelfX, shelfY), size = Size(shelfW, shelfH))
-        val sidePath = Path().apply {
-            moveTo(shelfX + shelfW, shelfY)
-            lineTo(shelfX + shelfW + w * 0.024f, shelfY + h * 0.03f)
-            lineTo(shelfX + shelfW + w * 0.024f, shelfY + shelfH)
-            lineTo(shelfX + shelfW, shelfY + shelfH)
+        // Soft stadium silhouette arc across background
+        val arcPath = Path().apply {
+            moveTo(0f, h * 0.72f)
+            quadraticTo(w * 0.5f, h * 0.40f, w, h * 0.72f)
+            lineTo(w, h)
+            lineTo(0f, h)
             close()
         }
-        drawPath(sidePath, color = Color(0xFF36261A))
-
-        val bookColors = listOf(
-            Color(0xFFD97706), Color(0xFF2563EB), Color(0xFFDC2626), Color(0xFF10B981), Color(0xFFE5E7EB)
-        )
-        for (row in 0 until 3) {
-            val sy = shelfY + h * 0.035f + row * (shelfH * 0.30f)
-            drawRect(
-                color = Color(0xFF140E09),
-                topLeft = Offset(shelfX + w * 0.012f, sy),
-                size = Size(shelfW - w * 0.024f, shelfH * 0.23f)
+        drawPath(
+            path = arcPath,
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0x18FFFFFF), Color(0x28000000)),
+                startY = h * 0.40f,
+                endY = h
             )
-            for (b in 0 until 5) {
-                drawRect(
-                    color = bookColors[(row + b) % bookColors.size],
-                    topLeft = Offset(shelfX + w * 0.02f + b * (shelfW * 0.165f), sy + shelfH * 0.06f),
-                    size = Size(shelfW * 0.115f, shelfH * 0.165f)
-                )
-            }
-        }
-
-        // Right 3D bunk bed frame & ROOKIE 3D SIM poster
-        drawRect(
-            color = Color(0xFF261B13),
-            topLeft = Offset(w * 0.75f, h * 0.24f),
-            size = Size(w * 0.23f, h * 0.60f)
-        )
-        val posterLeft = w * 0.67f
-        val posterTop = h * 0.21f
-        val posterW = w * 0.095f
-        val posterH = h * 0.21f
-        drawRect(color = Color(0xFF111827), topLeft = Offset(posterLeft, posterTop), size = Size(posterW, posterH))
-        drawRect(
-            color = AccentLime,
-            topLeft = Offset(posterLeft, posterTop),
-            size = Size(posterW, posterH),
-            style = Stroke(width = 2.5f)
-        )
-        val rookieTxt = textMeasurer.measure(
-            "ROOKIE",
-            TextStyle(color = AccentLime, fontSize = 7.sp, fontWeight = FontWeight.Black, fontFamily = OutfitFontFamily)
-        )
-        val simTxt = textMeasurer.measure(
-            "3D SIM",
-            TextStyle(color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Bold, fontFamily = OutfitFontFamily)
-        )
-        drawText(
-            rookieTxt,
-            topLeft = Offset(posterLeft + (posterW - rookieTxt.size.width) / 2f, posterTop + posterH * 0.26f)
-        )
-        drawText(
-            simTxt,
-            topLeft = Offset(posterLeft + (posterW - simTxt.size.width) / 2f, posterTop + posterH * 0.54f)
         )
 
-        // Volumetric ceiling light glow
+        // Soft ambient rim spotlight behind player
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    teamColor?.copy(alpha = 0.22f)
-                        ?: if (isDay) Color(0x61FFF5D7) else Color(0x24B4F51E),
+                    clubPrimary.copy(alpha = 0.28f),
                     Color.Transparent
                 ),
-                center = Offset(w * 0.44f, h * 0.24f),
-                radius = w * 0.44f
+                center = Offset(cx, h * 0.48f),
+                radius = w * 0.46f
             )
         )
 
-        // 2. Stylized 3D player with breathing & arm sway animation
-        val cx = w * 0.44f
-        val cy = h * 0.56f + sin(breath) * (h * 0.01f)
-        val armSwayDeg = (sin(breath * 0.8f) * 2.4f)
-        val clubPrimary = teamColor ?: Color(0xFF2563EB)
-
-        // Ambient occlusion ground shadow
+        // Arena turf/mound stage disc under the player
         drawOval(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xA6000000), Color.Transparent),
-                center = Offset(cx, h * 0.89f),
-                radius = w * 0.14f
+                colors = listOf(
+                    Color(0xFF1E3A2F).copy(alpha = 0.78f),
+                    Color(0xFF0D1B17).copy(alpha = 0.45f),
+                    Color.Transparent
+                ),
+                center = Offset(cx, h * 0.87f),
+                radius = w * 0.36f
             ),
-            topLeft = Offset(cx - w * 0.13f, h * 0.855f),
-            size = Size(w * 0.26f, h * 0.075f)
+            topLeft = Offset(cx - w * 0.34f, h * 0.79f),
+            size = Size(w * 0.68f, h * 0.17f)
+        )
+        drawOval(
+            color = clubPrimary.copy(alpha = 0.24f),
+            topLeft = Offset(cx - w * 0.22f * bulkScale, h * 0.835f),
+            size = Size(w * 0.44f * bulkScale, h * 0.085f),
+            style = Stroke(width = 1.6f)
         )
 
+        // Dynamic Superstar Aura (OVR >= 75: Blue glow, OVR >= 88: Golden glow)
+        if (ovr >= 75) {
+            val auraAlpha = ((ovr - 70) / 25f).coerceIn(0.18f, 0.62f) + (sin(breath) * 0.06f)
+            val auraColor = if (ovr >= 88) Color(0xFFF59E0B) else Color(0xFF3B82F6)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(auraColor.copy(alpha = auraAlpha), Color.Transparent),
+                    center = Offset(cx, cy - h * 0.05f),
+                    radius = h * 0.50f
+                ),
+                radius = h * 0.50f,
+                center = Offset(cx, cy - h * 0.05f)
+            )
+        }
+
+        // Ground contact drop shadow
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xB8000000), Color.Transparent),
+                center = Offset(cx, h * 0.90f),
+                radius = w * 0.16f * bulkScale
+            ),
+            topLeft = Offset(cx - w * 0.14f * bulkScale, h * 0.86f),
+            size = Size(w * 0.28f * bulkScale, h * 0.075f)
+        )
+
+        // 2. Stylized 2.5D character with power-linked torso bulk scaling
         val sleeveTop = if (isPro) clubPrimary else Color(0xFFEBE5D8)
         val sleeveBottom = if (isPro) Color(0xFF0F172A) else Color(0xFFB8AFA0)
-        val armW = w * 0.044f
-        val armH = h * 0.22f
-        val shoulderOffset = w * 0.095f
+        val armW = w * 0.046f * (0.95f + (bulkScale - 0.9f) * 0.4f)
+        val armH = h * 0.23f
+        val shoulderOffset = w * 0.096f * bulkScale
         val armTopY = cy + h * 0.055f
 
-        // Left arm + 3D leather glove
+        // Left arm + leather glove
         withTransform({
             translate(left = cx - shoulderOffset, top = armTopY)
             rotate(degrees = armSwayDeg, pivot = Offset.Zero)
@@ -209,7 +180,6 @@ fun HeroRoomCanvas(
                 size = Size(armW, armH),
                 cornerRadius = CornerRadius(18f, 18f)
             )
-            // Leather glove
             val glvRx = w * 0.032f
             val glvRy = h * 0.058f
             val glvCy = armH - h * 0.005f
@@ -250,7 +220,7 @@ fun HeroRoomCanvas(
                     translate(left = w * 0.012f, top = handY)
                     rotate(degrees = -27f + sin(breath) * 1.8f, pivot = Offset.Zero)
                 }) {
-                    val batLen = h * 0.29f
+                    val batLen = h * 0.30f
                     val batPath = Path().apply {
                         moveTo(-w * 0.007f, h * 0.02f)
                         lineTo(-w * 0.015f, -batLen)
@@ -261,14 +231,14 @@ fun HeroRoomCanvas(
                     drawPath(
                         batPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color(0xFFF59E0B), Color(0xFFB45309), Color(0xFF451A03)),
+                            colors = listOf(Color(0xFFFBBF24), Color(0xFFD97706), Color(0xFF78350F)),
                             startY = -batLen,
                             endY = h * 0.02f
                         )
                     )
                 }
             } else {
-                val ballR = w * 0.02f
+                val ballR = w * 0.021f
                 val ballCenter = Offset(w * 0.006f, handY + h * 0.01f)
                 drawCircle(
                     brush = Brush.radialGradient(
@@ -291,9 +261,9 @@ fun HeroRoomCanvas(
             }
         }
 
-        // Torso with 3D radial shading + rim light
-        val torsoW = w * 0.175f
-        val torsoH = h * 0.355f
+        // Torso with power-scaled width & clean club placket (no jersey # on chest)
+        val torsoW = w * 0.175f * bulkScale
+        val torsoH = h * 0.36f
         val torsoLeft = cx - torsoW / 2f
         val torsoTop = cy - h * 0.018f
         drawRoundRect(
@@ -318,13 +288,43 @@ fun HeroRoomCanvas(
             style = Stroke(width = 2.2f)
         )
 
-        if (isPro) {
-            val posTxt = textMeasurer.measure(
-                pos.ifBlank { "PRO" },
-                TextStyle(color = AccentLime, fontSize = 11.sp, fontWeight = FontWeight.Black, fontFamily = OutfitFontFamily)
+        // Subtle center placket + buttons
+        drawLine(
+            color = if (isPro) Color(0x40FFFFFF) else Color(0x330F172A),
+            start = Offset(cx, torsoTop + 6f),
+            end = Offset(cx, torsoTop + torsoH - 4f),
+            strokeWidth = 2f
+        )
+        listOf(0.28f, 0.50f, 0.72f).forEach { frac ->
+            drawCircle(
+                color = if (isPro) Color.White.copy(alpha = 0.65f) else Color(0xFF334155),
+                radius = 2f,
+                center = Offset(cx, torsoTop + torsoH * frac)
             )
-            drawText(posTxt, topLeft = Offset(cx - posTxt.size.width / 2f, torsoTop + torsoH * 0.32f))
-        } else {
+        }
+
+        // Club emblem text on left chest (no #jerseyNumber)
+        val displayCode = teamCode.ifBlank { if (isPro) "PRO" else "" }.take(3)
+        if (displayCode.isNotEmpty()) {
+            val codeTxt = textMeasurer.measure(
+                displayCode,
+                TextStyle(
+                    color = if (isPro) Color.White else (teamColor ?: Color(0xFF1E293B)),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = OutfitFontFamily
+                )
+            )
+            drawText(
+                codeTxt,
+                topLeft = Offset(
+                    cx - torsoW * 0.25f - codeTxt.size.width / 2f,
+                    torsoTop + torsoH * 0.26f
+                )
+            )
+        }
+
+        if (!isPro) {
             val collar = Path().apply {
                 moveTo(cx - torsoW * 0.18f, torsoTop)
                 lineTo(cx, torsoTop + h * 0.055f)
@@ -383,8 +383,8 @@ fun HeroRoomCanvas(
                 size = Size(headRx * 2.24f, headRy * 0.44f)
             )
             val rBadge = textMeasurer.measure(
-                "R",
-                TextStyle(color = AccentLime, fontSize = 10.sp, fontWeight = FontWeight.Black, fontFamily = OutfitFontFamily)
+                teamCode.take(2).ifBlank { "R" },
+                TextStyle(color = AccentLime, fontSize = 8.5.sp, fontWeight = FontWeight.Black, fontFamily = OutfitFontFamily)
             )
             drawText(rBadge, topLeft = Offset(cx - rBadge.size.width / 2f, headCy - headRy * 1.02f))
         } else {

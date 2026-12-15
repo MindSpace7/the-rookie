@@ -32,8 +32,6 @@ import com.example.ui.components.RadarChart
 import com.example.ui.theme.*
 import java.util.Locale
 
-import kotlin.math.roundToInt
-
 @Composable
 fun HomeScreen(
     state: GameState,
@@ -48,8 +46,6 @@ fun HomeScreen(
     onOpenCareerModal: () -> Unit,
     onOpenHallOfFame: () -> Unit,
     onOpenCreateModal: () -> Unit,
-    onOpenGachaModal: () -> Unit,
-    onOpenCombineTab: () -> Unit,
     onToast: (String) -> Unit
 ) {
     val p = state.player
@@ -65,6 +61,10 @@ fun HomeScreen(
         BaseballEngine.getRadarAxes(state)
     }
     val isMatchToday = d.daysToNextMatch <= 0
+    val isTransferOpen = remember(p.leagueIdx, p.gradeYear, s.games, d.daysToNextMatch) {
+        BaseballEngine.getTransferWindowStatus(state).isOpen
+    }
+    val fandomTier = remember(state.fans) { BaseballEngine.getFandomTierInfo(state.fans) }
     val activeClubTeam = if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team
     val brand = remember(activeClubTeam) { GameCatalog.getTeamBrand(activeClubTeam) }
     val dDayLabel = if (isMatchToday) {
@@ -88,20 +88,32 @@ fun HomeScreen(
             .testTag("home_lazy_column"),
         contentPadding = PaddingValues(bottom = 20.dp)
     ) {
-        // 1. 상단 3D 룸 & 캐릭터 + 레이더 차트 + 사운드 토글 + 미니 성적 (콤팩트 236dp)
+        // 1. 상단 3D 룸 & 캐릭터 + 레이더 차트 + 사운드 토글 + 미니 성적 (v14 날씨/장소 배경)
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(236.dp)
+                    .height(256.dp)
             ) {
+                val powerStatVal = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
+                    BaseballEngine.getEffectiveStat(state, "power")
+                }
+                val weatherOpt = remember(state.weatherName) {
+                    BaseballEngine.getWeatherOption(state)
+                }
                 HeroRoomCanvas(
                     isPro = p.leagueIdx >= 3,
                     isDay = d.timeSlot == "주간",
                     role = p.role,
                     pos = p.pos,
                     condition = r.condition,
-                    teamColor = Color(brand.accentHex)
+                    teamColor = Color(brand.accentHex),
+                    jerseyNumber = p.jerseyNumber,
+                    teamCode = brand.code,
+                    ovr = ovr,
+                    powerStat = powerStatVal,
+                    weatherTopColor = Color(weatherOpt.skyTopHex),
+                    weatherBottomColor = Color(weatherOpt.skyBottomHex)
                 )
 
                 // Top Overlay: Date + Sound Toggle + Currencies
@@ -136,6 +148,20 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = "🇰🇷 국가대표",
+                                        fontSize = 8.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            } else if (state.isFuturesLeague) {
+                                Surface(
+                                    color = Color(0xFF7C3AED),
+                                    shape = RoundedCornerShape(4.dp),
+                                    modifier = Modifier.testTag("home_futures_badge")
+                                ) {
+                                    Text(
+                                        text = "2군 퓨처스",
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color.White,
@@ -230,6 +256,162 @@ fun HomeScreen(
                     )
                 }
 
+                // v8 Fan Count & Relationship Status Pills
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 14.dp, top = 76.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .testTag("home_fan_badge")
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                onToast("${fandomTier.tierName} · 다음 목표 ${GameCatalog.formatNumber(fandomTier.nextTarget)}명 · 경기 스폰서 +${GameCatalog.formatNumber(fandomTier.sponsorBonus)}원")
+                            },
+                        color = Color(0xCC1A1020),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Color(0x66F472B6))
+                    ) {
+                        Text(
+                            text = "💖 ${GameCatalog.formatNumber(state.fans)}명 (${fandomTier.tierName.substringBefore(" ")})",
+                            color = Color(0xFFFBCFE8),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                        )
+                    }
+                    val relIcon = when (state.relationshipStatus) {
+                        "결혼" -> "💍"
+                        "연애중" -> "❤️"
+                        else -> "💍"
+                    }
+                    val relBorder = when (state.relationshipStatus) {
+                        "결혼" -> Color(0x88F59E0B)
+                        "연애중" -> Color(0x88FB7185)
+                        else -> Color(0x5594A3B8)
+                    }
+                    val relText = if (!state.spouseName.isNullOrBlank()) {
+                        "$relIcon ${state.relationshipStatus} · ${state.spouseName.substringBefore(" ")}"
+                    } else {
+                        "$relIcon ${state.relationshipStatus}"
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .testTag("home_rel_badge")
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onToast("연애 상태: ${state.relationshipStatus} (교우 호감도 80% 연애 / 100% 결혼)") },
+                        color = Color(0xCC12141E),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, relBorder)
+                    ) {
+                        Text(
+                            text = relText,
+                            color = if (state.relationshipStatus == "싱글") Color(0xFFE2E8F0) else Color(0xFFFECDD3),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                        )
+                    }
+                }
+
+                // v12 National Team Status & Dynamic Rival Badges
+                val natStatusLabel = remember(state.goldMedals, ovr) {
+                    BaseballEngine.getNationalTeamStatusLabel(state)
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 14.dp, top = 102.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .testTag("home_nat_badge")
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onOpenLeague),
+                        color = Color(0xCC0D1B2A),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Color(0x6638BDF8))
+                    ) {
+                        Text(
+                            text = natStatusLabel,
+                            color = Color(0xFFBAE6FD),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .testTag("home_rival_badge")
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                onToast("라이벌 ${state.rivalName} (OVR ${state.rivalOvr}) · 매년 시즌 종료 시 함께 성장합니다!")
+                            },
+                        color = Color(0xCC221014),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Color(0x66EF4444))
+                    ) {
+                        Text(
+                            text = "⚔️ 라이벌: ${state.rivalName} (OVR ${state.rivalOvr})",
+                            color = Color(0xFFFECACA),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    // v14 Random Weather/Venue & Active Buff Badges
+                    val activeBuff = remember(state.activeBuffId) { BaseballEngine.getActiveBuff(state) }
+                    Surface(
+                        modifier = Modifier
+                            .widthIn(max = 212.dp)
+                            .testTag("home_env_badge")
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                onToast("${state.weatherIcon} ${state.weatherName} · ${dowNames.getOrElse(d.dow) { "일" }}요일 · ${state.venue}")
+                            },
+                        color = Color(0xCC0D1824),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Color(0x5594A3B8))
+                    ) {
+                        Text(
+                            text = "${state.weatherIcon} ${state.weatherName} · ${dowNames.getOrElse(d.dow) { "일" }}요일 · ${state.venue}",
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                    if (activeBuff != null) {
+                        Surface(
+                            modifier = Modifier
+                                .testTag("home_buff_badge")
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable {
+                                    onToast("일일 컨디션 버프 적용 중: ${activeBuff.label} (매 타임슬롯 변경)")
+                                },
+                            color = Color(0xCC122618),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, AccentLime.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                text = "✨ ${activeBuff.label}",
+                                color = AccentLime,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
                 // 5-axis Radar Widget
                 Surface(
                     modifier = Modifier
@@ -292,8 +474,8 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = p.name,
-                                fontSize = 19.sp,
+                                text = "${p.jerseyNumber} ${p.name}",
+                                fontSize = 18.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White
                             )
@@ -338,23 +520,35 @@ fun HomeScreen(
             HorizontalDivider(color = BorderColor)
         }
 
-        // 2. HP / 동기부여 / 컨디션 바 & 회복 버튼
+        // 2. v9 초슬림 3열 상태 스트립 (HP / 동기 / 컨디) & 회복 버튼
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(BgMain)
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Surface(
+                    color = BgCard,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, BorderColor),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("home_status_strip")
                 ) {
-                    StatusBarRow("♥ HP", r.hp, r.maxHp, AccentLime)
-                    StatusBarRow("⚡ 동기부여", r.motivation, 100, Color(0xFFF59E0B))
-                    StatusBarRow("⬡ 컨디션", r.condition, 100, AccentCyan)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MiniStatusGauge("❤️HP", r.hp, r.maxHp, AccentLime, Modifier.weight(1f))
+                        MiniStatusGauge("🔥동기", r.motivation, 100, Color(0xFFF59E0B), Modifier.weight(1f))
+                        MiniStatusGauge("💚컨디", r.condition, 100, AccentCyan, Modifier.weight(1f))
+                    }
                 }
 
                 Surface(
@@ -368,15 +562,16 @@ fun HomeScreen(
                     border = BorderStroke(1.dp, if (isMatchToday) BorderColor else AccentLime)
                 ) {
                     Box(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (isMatchToday) "회복\n잠금" else "회복",
+                            text = if (isMatchToday) "잠금" else "회복",
                             color = if (isMatchToday) TextSecondary else AccentLime,
-                            fontSize = if (isMatchToday) 10.sp else 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            lineHeight = 12.sp
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -402,10 +597,10 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isMatchToday) {
-                            "🏟️ 공식 경기일: 경기를 완료해야 훈련·휴식·교류가 개방됩니다"
-                        } else {
-                            "✅ 훈련·휴식 가능일 · 다음 경기 D-${d.daysToNextMatch}"
+                        text = when {
+                            isMatchToday -> "🏟️ 공식 경기일: 경기를 완료해야 훈련·휴식·교류가 개방됩니다"
+                            isTransferOpen -> "🟢 이적/드래프트 협상 개방 · 다음 경기 D-${d.daysToNextMatch}"
+                            else -> "✅ 훈련·휴식 가능일 · 다음 경기 D-${d.daysToNextMatch}"
                         },
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -436,153 +631,143 @@ fun HomeScreen(
             }
         }
 
-        // 2.5. 컴팩트 핵심 능력치 창 (OVR 제거 · 6대 능력치 + EXP%) + 빠른 스킬 뽑기/조합
+        // 2.3. v13 로스터 지위 / 부상 / 에이징 커브 상태 배지
         item {
-            data class HomeCoreStatUi(val label: String, val value: Int, val expPct: Int, val color: Color)
-            val coreStats = remember(state.stats, state.statExp, state.equippedItems, state.skills, p.role) {
-                val keys = if (p.role == "batter") {
-                    listOf(
-                        Triple("contact", "컨택", AccentCyan),
-                        Triple("power", "파워", AccentRed),
-                        Triple("eye", "선구안", AccentLime),
-                        Triple("speed", "주력", Color(0xFF38BDF8)),
-                        Triple("handling", "수비", Color(0xFFA855F7)),
-                        Triple("clutch", "클러치", AccentGold)
-                    )
-                } else {
-                    listOf(
-                        Triple("velocity", "구속", AccentGold),
-                        Triple("control", "제구", AccentCyan),
-                        Triple("movement", "구위", AccentLime),
-                        Triple("breaking", "변화구", Color(0xFFA855F7)),
-                        Triple("kRate", "삼진", AccentRed),
-                        Triple("pitchStamina", "체력", Color(0xFF38BDF8))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
+                    .testTag("home_v13_status_badges"),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val rosterLabel = when {
+                    state.mode == "MANAGER" -> "👔 감독/구단주 (${state.managerProspectName} OVR ${state.managerProspectOvr})"
+                    state.isFuturesLeague -> "2군(퓨처스) 조정중"
+                    else -> "1군 주전 로스터"
+                }
+                val rosterColor = when {
+                    state.mode == "MANAGER" -> AccentGold
+                    state.isFuturesLeague -> AccentGold
+                    else -> AccentLime
+                }
+                Surface(
+                    color = Color(0xFF101826),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, rosterColor.copy(alpha = 0.55f))
+                ) {
+                    Text(
+                        text = rosterLabel,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = rosterColor,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
-                keys.map { (k, label, col) ->
-                    val baseVal = state.stats[k] ?: 20
-                    val exp = state.statExp[k] ?: 0
-                    val req = BaseballEngine.getRequiredStatExp(baseVal).coerceAtLeast(1)
-                    val expPct = ((exp.toDouble() / req) * 100.0).roundToInt().coerceIn(0, 99)
-                    HomeCoreStatUi(label, BaseballEngine.getEffectiveStat(state, k), expPct, col)
+                Surface(
+                    color = if (state.injuryWeeks > 0) Color(0x28EF4444) else Color(0x2238BDF8),
+                    shape = RoundedCornerShape(6.dp),
+                    border = BorderStroke(1.dp, if (state.injuryWeeks > 0) Color(0xFFEF4444) else Color(0x6638BDF8))
+                ) {
+                    Text(
+                        text = if (state.injuryWeeks > 0) "🚑 부상 재활 (${state.injuryWeeks}주)" else "건강 양호",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (state.injuryWeeks > 0) Color(0xFFFCA5A5) else AccentCyan,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
                 }
+                if (state.mode == "PLAYER" && p.age >= 38) {
+                    Surface(
+                        color = Color(0x288B5CF6),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Color(0x888B5CF6))
+                    ) {
+                        Text(
+                            text = "⏳ 에이징 (${p.age}세)",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFC4B5FD),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2.4. v14 세부 능력치 (스카우팅 리포트 · 8항목)
+        item {
+            val subStats = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
+                BaseballEngine.computeSubStats(state)
+            }
+            val subItems = remember(subStats) {
+                listOf(
+                    "타구속도" to subStats.exitVelo,
+                    "선구/인내" to subStats.eyeDiscipline,
+                    "패스트볼" to subStats.fastballVelo,
+                    "변화구/제구" to subStats.breakingBall,
+                    "수비범위" to subStats.rangeFactor,
+                    "송구강도" to subStats.armStrength,
+                    "도루센스" to subStats.stealSense,
+                    "클러치집중" to subStats.clutchFocus
+                )
             }
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
-                    .testTag("compact_stats_card"),
+                    .testTag("home_substats_card"),
                 color = BgCard,
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, BorderColor)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "핵심 능력치",
+                            text = "🔬 세부 능력치 (스카우팅 리포트)",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = TextSecondary,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .clickable(onClick = onOpenInfo)
+                            color = Color.White
                         )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                modifier = Modifier
-                                    .testTag("home_hof_button")
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(onClick = onOpenHallOfFame),
-                                color = Color(0x2638BDF8),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, Color(0x6638BDF8))
-                            ) {
-                                Text(
-                                    text = "🏛️ 명예의전당",
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = AccentCyan,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                )
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .testTag("home_character_button")
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(onClick = onOpenCreateModal),
-                                color = Color(0x2622C55E),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, Color(0x6622C55E))
-                            ) {
-                                Text(
-                                    text = "👤 캐릭터",
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = AccentLime,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                )
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .testTag("home_stove_button")
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable(onClick = onOpenCareerModal),
-                                color = Color(0x26EAB308),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, Color(0x66EAB308))
-                            ) {
-                                Text(
-                                    text = "🤝 협상",
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = AccentGold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
+                        Text(
+                            text = "8항목 실시간 반영",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AccentCyan
+                        )
                     }
                     Spacer(Modifier.height(6.dp))
-                    coreStats.chunked(2).forEach { pair ->
+                    subItems.chunked(2).forEachIndexed { rowIdx, pair ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = if (rowIdx < 3) 4.dp else 0.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            pair.forEach { statItem ->
+                            pair.forEach { (label, value) ->
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
                                         Text(
-                                            text = "${statItem.label} (${statItem.expPct}%)",
-                                            fontSize = 10.sp,
+                                            text = label,
+                                            fontSize = 9.5.sp,
                                             color = TextSecondary,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${statItem.value}",
-                                            fontSize = 10.sp,
+                                            text = "$value",
+                                            fontSize = 9.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = Color.White,
-                                            maxLines = 1,
-                                            fontFamily = JetBrainsMonoFamily
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = if (value >= 70) AccentLime else if (value >= 50) AccentCyan else Color.White
                                         )
                                     }
                                     Spacer(Modifier.height(2.dp))
@@ -591,66 +776,21 @@ fun HomeScreen(
                                             .fillMaxWidth()
                                             .height(4.dp)
                                             .clip(RoundedCornerShape(2.dp))
-                                            .background(BgTrack)
+                                            .background(Color(0xFF1A2230))
                                     ) {
                                         Box(
                                             modifier = Modifier
+                                                .fillMaxWidth((value / 99f).coerceIn(0.05f, 1f))
                                                 .fillMaxHeight()
-                                                .fillMaxWidth((statItem.value / 100f).coerceIn(0f, 1f))
-                                                .background(statItem.color)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(
+                                                    Brush.horizontalGradient(
+                                                        listOf(Color(0xFF10B981), AccentLime)
+                                                    )
+                                                )
                                         )
                                     }
                                 }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(7.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("home_gacha_button")
-                                .clip(RoundedCornerShape(7.dp))
-                                .clickable(onClick = onOpenGachaModal),
-                            color = Color(0x22EAB308),
-                            shape = RoundedCornerShape(7.dp),
-                            border = BorderStroke(1.dp, Color(0x66EAB308))
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "🎰 스킬카드 뽑기",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = AccentGold
-                                )
-                            }
-                        }
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("home_combine_button")
-                                .clip(RoundedCornerShape(7.dp))
-                                .clickable(onClick = onOpenCombineTab),
-                            color = Color(0x24A855F7),
-                            shape = RoundedCornerShape(7.dp),
-                            border = BorderStroke(1.dp, Color(0x66A855F7))
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "🃏 미장착 일괄조합",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFD8B4FE)
-                                )
                             }
                         }
                     }
@@ -888,41 +1028,49 @@ private fun MiniStatCell(label: String, value: String, highlight: Boolean = fals
 }
 
 @Composable
-private fun StatusBarRow(label: String, value: Int, maxVal: Int, barColor: Color) {
+private fun MiniStatusGauge(
+    label: String,
+    value: Int,
+    maxVal: Int,
+    barColor: Color,
+    modifier: Modifier = Modifier
+) {
     val ratio = (value.toFloat() / maxVal.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextSecondary,
-            modifier = Modifier.width(64.dp),
-            maxLines = 1
-        )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextSecondary,
+                maxLines = 1
+            )
+            Text(
+                text = "$value",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextPrimary,
+                fontFamily = JetBrainsMonoFamily
+            )
+        }
         Box(
             modifier = Modifier
-                .weight(1f)
-                .height(6.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(3.dp))
                 .background(BgTrack)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
                     .fillMaxWidth(ratio)
-                    .background(barColor, RoundedCornerShape(4.dp))
+                    .background(barColor, RoundedCornerShape(3.dp))
             )
         }
-        Text(
-            text = "$value",
-            fontSize = 11.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = TextPrimary,
-            fontFamily = JetBrainsMonoFamily,
-            modifier = Modifier.width(26.dp)
-        )
     }
 }
+
