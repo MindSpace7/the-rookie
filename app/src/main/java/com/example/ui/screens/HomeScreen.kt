@@ -126,7 +126,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                         Text(
                             text = "${d.month}/${d.day} (${dowNames.getOrElse(d.dow) { "일" }}) ${d.timeSlot}",
                             fontSize = 16.sp,
@@ -382,7 +382,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
                         Surface(
                             modifier = Modifier
                                 .testTag("team_emblem_badge")

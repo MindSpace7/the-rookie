@@ -42,17 +42,17 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
     val maxCols = maxOf(9, sim.awayInnings.size, sim.homeInnings.size).coerceAtMost(12)
     Surface(
         color = Color(0xFF0B0F19),
-        shape = RoundedCornerShape(7.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
         modifier = Modifier.fillMaxWidth().testTag("linescore_table")
     ) {
-        Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "팀",
-                    modifier = Modifier.width(50.dp),
-                    fontSize = 8.5.sp,
-                    lineHeight = 10.sp,
+                    modifier = Modifier.width(44.dp),
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
                     color = TextSecondary,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -63,8 +63,9 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
                     Text(
                         text = "$i",
                         modifier = Modifier.weight(1f),
-                        fontSize = 8.5.sp,
-                        lineHeight = 10.sp,
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        fontFamily = NumericFontFamily,
                         color = if (active) AccentGold else TextSecondary,
                         fontWeight = if (active) FontWeight.Black else FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
@@ -75,9 +76,10 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
                 listOf("R", "H", "E", "B").forEach { col ->
                     Text(
                         text = col,
-                        modifier = Modifier.width(15.dp),
-                        fontSize = 8.5.sp,
-                        lineHeight = 10.sp,
+                        modifier = Modifier.width(16.dp),
+                        fontSize = 10.sp,
+                        lineHeight = 13.sp,
+                        fontFamily = NumericFontFamily,
                         color = AccentGold,
                         fontWeight = FontWeight.Black,
                         textAlign = TextAlign.Center,
@@ -86,7 +88,7 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
                     )
                 }
             }
-            HorizontalDivider(color = Color(0xFF1E293B), thickness = 0.5.dp, modifier = Modifier.padding(vertical = 1.5.dp))
+            HorizontalDivider(color = Color(0xFF1E293B), thickness = 1.dp, modifier = Modifier.padding(vertical = 3.dp))
             LinescoreRow(
                 teamName = sim.oppTeam,
                 innings = sim.awayInnings,
@@ -125,15 +127,19 @@ private fun LinescoreRow(
     b: Int,
     isHeroTeam: Boolean
 ) {
+    val numStyle = androidx.compose.ui.text.TextStyle(
+        fontFamily = NumericFontFamily,
+        fontFeatureSettings = "tnum"
+    )
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = teamName,
-            modifier = Modifier.width(50.dp),
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
+            modifier = Modifier.width(44.dp),
+            fontSize = 10.5.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             color = if (isHeroTeam) AccentLime else Color(0xFFE2E8F0),
             maxLines = 1,
@@ -146,9 +152,9 @@ private fun LinescoreRow(
             Text(
                 text = valStr,
                 modifier = Modifier.weight(1f),
-                fontSize = 9.sp,
-                lineHeight = 11.sp,
-                fontFamily = JetBrainsMonoFamily,
+                style = numStyle,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 fontWeight = if (isActive) FontWeight.Black else FontWeight.Medium,
                 color = if (isActive) AccentGold else TextPrimary,
                 textAlign = TextAlign.Center,
@@ -156,10 +162,10 @@ private fun LinescoreRow(
                 softWrap = false
             )
         }
-        Text("$r", Modifier.width(15.dp), fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Black, color = AccentGold, textAlign = TextAlign.Center, fontFamily = JetBrainsMonoFamily, maxLines = 1, softWrap = false)
-        Text("$h", Modifier.width(15.dp), fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, fontFamily = JetBrainsMonoFamily, maxLines = 1, softWrap = false)
-        Text("$e", Modifier.width(15.dp), fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, fontFamily = JetBrainsMonoFamily, maxLines = 1, softWrap = false)
-        Text("$b", Modifier.width(15.dp), fontSize = 9.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, fontFamily = JetBrainsMonoFamily, maxLines = 1, softWrap = false)
+        Text("$r", Modifier.width(16.dp), style = numStyle, fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, color = AccentGold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("$h", Modifier.width(16.dp), style = numStyle, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("$e", Modifier.width(16.dp), style = numStyle, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("$b", Modifier.width(16.dp), style = numStyle, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }
 
@@ -174,10 +180,10 @@ internal fun PlayBadgePill(pill: PlateHistoryPill) {
     Surface(color = bg, shape = RoundedCornerShape(4.dp)) {
         Text(
             text = pill.label,
-            fontSize = 9.sp,
+            fontSize = 8.5.sp,
             fontWeight = FontWeight.ExtraBold,
             color = fg,
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
             maxLines = 1
         )
     }
@@ -187,49 +193,72 @@ internal fun PlayBadgePill(pill: PlateHistoryPill) {
 internal fun WinProbabilityAndBsoHud(sim: MatchSimState) {
     val awayWinPct = (50 + (sim.oppScore - sim.myScore) * 11 + (sim.oppTeamOvr - sim.myTeamOvr) / 2).coerceIn(4, 96)
     val homeWinPct = 100 - awayWinPct
+    val numStyle = androidx.compose.ui.text.TextStyle(
+        fontFamily = NumericFontFamily,
+        fontFeatureSettings = "tnum"
+    )
 
     Surface(
         color = Color(0xFF0B0F19),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
         modifier = Modifier.fillMaxWidth().testTag("win_prob_hud")
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.width(76.dp), horizontalAlignment = Alignment.Start) {
+            Column(modifier = Modifier.width(68.dp), horizontalAlignment = Alignment.Start) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ClubLogoBadge(teamName = sim.oppTeam, size = 15.dp)
-                    Text(sim.oppTeam, fontSize = 9.sp, lineHeight = 11.sp, color = TextSecondary, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ClubLogoBadge(teamName = sim.oppTeam, size = 20.dp)
+                    Text(
+                        text = sim.oppTeam,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Text("${sim.oppScore}", fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, color = Color.White, fontFamily = JetBrainsMonoFamily)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
-                    repeat(3) { i ->
-                        Box(
-                            modifier = Modifier
-                                .size(5.5.dp)
-                                .clip(CircleShape)
-                                .background(if (i < sim.outs) Color(0xFFEF4444) else Color(0xFF334155))
-                        )
-                    }
-                    Text("${sim.outs}OUT", fontSize = 8.sp, lineHeight = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${sim.oppScore}",
+                    style = numStyle,
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
 
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("$awayWinPct%", fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                    Text(
+                        text = "$awayWinPct%",
+                        style = numStyle,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = AccentCyan,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .height(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
                             .background(Color(0xFF334155))
                     ) {
                         Box(
@@ -239,13 +268,33 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState) {
                                 .background(AccentCyan)
                         )
                     }
-                    Text("$homeWinPct%", fontSize = 8.sp, lineHeight = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
+                    Text(
+                        text = "$homeWinPct%",
+                        style = numStyle,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = AccentLime,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
-                Spacer(Modifier.height(2.dp))
-                Text("${sim.inning}회${if (sim.isBottom) "말" else "초"}", fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, color = AccentGold)
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.5.dp)) {
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "${sim.inning}회${if (sim.isBottom) "말" else "초"}",
+                        style = numStyle,
+                        fontSize = 13.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Black,
+                        color = AccentGold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         HudLedRow("B", sim.balls, 4, Color(0xFF22C55E))
                         HudLedRow("S", sim.strikes, 3, AccentGold)
                         HudLedRow("O", sim.outs, 3, Color(0xFFEF4444))
@@ -254,19 +303,30 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState) {
                 }
             }
 
-            Column(modifier = Modifier.width(76.dp), horizontalAlignment = Alignment.End) {
+            Column(modifier = Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(sim.myTeam, fontSize = 9.sp, lineHeight = 11.sp, color = AccentLime, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    ClubLogoBadge(teamName = sim.myTeam, size = 15.dp)
+                    Text(
+                        text = sim.myTeam,
+                        fontSize = 10.5.sp,
+                        lineHeight = 13.sp,
+                        color = AccentLime,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    ClubLogoBadge(teamName = sim.myTeam, size = 20.dp)
                 }
-                Text("${sim.myScore}", fontSize = 18.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, color = AccentLime, fontFamily = JetBrainsMonoFamily)
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = sim.lastPlayBanner,
-                    fontSize = 8.5.sp,
-                    lineHeight = 10.sp,
-                    color = TextSecondary,
+                    text = "${sim.myScore}",
+                    style = numStyle,
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
+                    fontWeight = FontWeight.Black,
+                    color = AccentLime,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false
                 )
             }
         }
@@ -275,12 +335,20 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState) {
 
 @Composable
 private fun HudLedRow(label: String, count: Int, maxDots: Int, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label, fontSize = 8.sp, lineHeight = 9.sp, fontWeight = FontWeight.Black, color = color, modifier = Modifier.width(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(
+            text = label,
+            fontSize = 9.5.sp,
+            lineHeight = 11.sp,
+            fontWeight = FontWeight.Black,
+            fontFamily = NumericFontFamily,
+            color = color,
+            modifier = Modifier.width(10.dp)
+        )
         repeat(maxDots) { idx ->
             Box(
                 modifier = Modifier
-                    .size(5.5.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
                     .background(if (idx < count) color else Color(0xFF282D3A))
             )
@@ -290,8 +358,8 @@ private fun HudLedRow(label: String, count: Int, maxDots: Int, color: Color) {
 
 @Composable
 private fun MiniDiamondGraphic(bases: List<Boolean>) {
-    Canvas(modifier = Modifier.size(width = 32.dp, height = 24.dp)) {
-        val bSize = 7.dp.toPx()
+    Canvas(modifier = Modifier.size(width = 38.dp, height = 28.dp)) {
+        val bSize = 8.5.dp.toPx()
         fun drawDiamondBase(cx: Float, cy: Float, active: Boolean) {
             rotate(degrees = 45f, pivot = Offset(cx, cy)) {
                 if (active) {
@@ -301,7 +369,7 @@ private fun MiniDiamondGraphic(bases: List<Boolean>) {
                         color = Color(0xFF64748B),
                         topLeft = Offset(cx - bSize / 2, cy - bSize / 2),
                         size = Size(bSize, bSize),
-                        style = Stroke(width = 1.4.dp.toPx())
+                        style = Stroke(width = 1.6.dp.toPx())
                     )
                 }
             }
@@ -315,11 +383,27 @@ private fun MiniDiamondGraphic(bases: List<Boolean>) {
 @Composable
 internal fun MatchLineupSplitPanel(
     sim: MatchSimState,
+    isPitcherRole: Boolean = false,
     modifier: Modifier = Modifier.fillMaxSize()
 ) {
+    val oppPitcherShort = sim.oppPitcherName.substringAfterLast(" ").ifBlank { sim.oppPitcherName }
+    val myPitcherRelieved = if (isPitcherRole) {
+        sim.myStaffPitches > sim.hero.pitches && sim.hero.pitches > 0
+    } else {
+        sim.myStaffPitches > 95
+    }
+    val myActivePitcherName = if (myPitcherRelieved) "불펜 계투" else sim.myPitcherName
+    val myActivePitchCount = if (isPitcherRole && !myPitcherRelieved) {
+        sim.hero.pitches
+    } else if (isPitcherRole && myPitcherRelieved) {
+        (sim.myStaffPitches - sim.hero.pitches).coerceAtLeast(1)
+    } else {
+        sim.myStaffPitches
+    }
+
     Surface(
         color = Color(0xFF090D16),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, Color(0xFF1E293B)),
         modifier = modifier
     ) {
@@ -327,19 +411,27 @@ internal fun MatchLineupSplitPanel(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             LineupColumn(
                 title = sim.oppTeam,
                 lineup = sim.awayLineup,
                 activeIdx = if (!sim.isBottom) sim.awayBatterIdx else -1,
+                pitcherName = oppPitcherShort,
+                pitchCount = sim.oppPitcherPitches,
+                isPitchingNow = sim.isBottom && !sim.finished,
+                pitcherFooterTag = "away_pitcher_footer",
                 modifier = Modifier.weight(1f)
             )
             LineupColumn(
                 title = sim.myTeam,
                 lineup = sim.homeLineup,
                 activeIdx = if (sim.isBottom) sim.homeBatterIdx else -1,
+                pitcherName = myActivePitcherName,
+                pitchCount = myActivePitchCount,
+                isPitchingNow = !sim.isBottom && !sim.finished,
+                pitcherFooterTag = "home_pitcher_footer",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -351,12 +443,20 @@ private fun LineupColumn(
     title: String,
     lineup: List<LineupPlayer>,
     activeIdx: Int,
+    pitcherName: String,
+    pitchCount: Int,
+    isPitchingNow: Boolean,
+    pitcherFooterTag: String,
     modifier: Modifier
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val numStyle = androidx.compose.ui.text.TextStyle(
+        fontFamily = NumericFontFamily,
+        fontFeatureSettings = "tnum"
+    )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = title,
-            fontSize = 10.sp,
+            fontSize = 9.5.sp,
             fontWeight = FontWeight.ExtraBold,
             color = TextSecondary,
             modifier = Modifier.fillMaxWidth(),
@@ -369,7 +469,7 @@ private fun LineupColumn(
             val isActive = idx == activeIdx
             val tagBg = when {
                 lp.lastTag == "홈런" -> AccentGold to Color.Black
-                lp.lastTag in listOf("안타", "2루타") -> Color(0xFF22C55E) to Color.Black
+                lp.lastTag in listOf("안타", "2루타", "3루타") -> Color(0xFF22C55E) to Color.Black
                 lp.lastTag == "볼넷" -> Color(0xFF3B82F6) to Color.White
                 else -> Color(0xFF1E293B) to Color(0xFF94A3B8)
             }
@@ -383,37 +483,97 @@ private fun LineupColumn(
                 border = if (isActive) BorderStroke(1.dp, Color(0xFFA3E635)) else null
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 1.5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(color = tagBg.first, shape = RoundedCornerShape(3.dp)) {
                         Text(
                             text = lp.lastTag,
-                            fontSize = 8.sp,
+                            fontSize = 7.5.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            fontFamily = NumericFontFamily,
                             color = tagBg.second,
-                            modifier = Modifier.widthIn(min = 24.dp).padding(horizontal = 3.dp, vertical = 1.dp),
-                            textAlign = TextAlign.Center
+                            modifier = Modifier.widthIn(min = 21.dp).padding(horizontal = 2.5.dp, vertical = 0.5.dp),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     Text(
                         text = "${lp.pos} ${lp.name}",
-                        fontSize = 9.5.sp,
+                        fontSize = 8.5.sp,
                         fontWeight = if (lp.isHero || isActive) FontWeight.ExtraBold else FontWeight.Medium,
                         color = if (lp.isHero) AccentLime else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
+                        modifier = Modifier.weight(1f).padding(horizontal = 3.dp)
                     )
                     Text(
+                        text = "${lp.todayAb} - ${lp.todayHits}",
+                        style = numStyle,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (lp.todayHits > 0) AccentCyan else TextSecondary,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
                         text = String.format(Locale.US, "%.3f", lp.avg),
-                        fontSize = 9.sp,
+                        style = numStyle,
+                        fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
                         color = AccentGold,
-                        fontFamily = JetBrainsMonoFamily
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
+            }
+        }
+        HorizontalDivider(color = Color(0xFF1E293B), modifier = Modifier.padding(top = 2.dp))
+        Surface(
+            color = if (isPitchingNow) Color(0x1A38BDF8) else Color(0xFF0E1422),
+            shape = RoundedCornerShape(5.dp),
+            border = BorderStroke(1.dp, if (isPitchingNow) AccentCyan.copy(alpha = 0.6f) else Color(0xFF1E293B)),
+            modifier = Modifier.fillMaxWidth().testTag(pitcherFooterTag)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (isPitchingNow) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(AccentCyan)
+                        )
+                    }
+                    Text(
+                        text = "투수 $pitcherName",
+                        fontSize = 8.5.sp,
+                        fontWeight = if (isPitchingNow) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        color = if (isPitchingNow) Color.White else TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "${pitchCount}구",
+                    style = numStyle,
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = if (isPitchingNow) AccentCyan else AccentGold,
+                    maxLines = 1,
+                    softWrap = false
+                )
             }
         }
     }
@@ -428,67 +588,70 @@ internal fun MyRecordAndSpeedControls(
     onToggleAutoPlay: () -> Unit,
     onSkipToEnd: () -> Unit
 ) {
-    Surface(
-        color = Color(0xFF0B0F19),
-        shape = RoundedCornerShape(7.dp),
-        border = BorderStroke(1.dp, Color(0xFF1E293B)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            color = Color(0xFF0B0F19),
+            shape = RoundedCornerShape(6.dp),
+            border = BorderStroke(1.dp, Color(0xFF1E293B)),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("내 기록", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = Color(0xFF22C55E))
-                if (sim.myTodayBadges.isEmpty()) {
-                    Text("타석 대기중", fontSize = 9.5.sp, color = TextSecondary)
-                } else {
-                    sim.myTodayBadges.forEach { PlayBadgePill(it) }
+                Row(
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("내 기록", fontSize = 9.sp, fontWeight = FontWeight.Black, color = Color(0xFF22C55E))
+                    if (sim.myTodayBadges.isEmpty()) {
+                        Text("타석 대기중", fontSize = 9.sp, color = TextSecondary)
+                    } else {
+                        sim.myTodayBadges.forEach { PlayBadgePill(it) }
+                    }
                 }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (isBatter) "${sim.hero.ab}타수 ${sim.hero.hits}안타" else "${sim.hero.ipOuts / 3}.${sim.hero.ipOuts % 3}이닝 ${sim.hero.so}K",
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White,
+                    fontFamily = NumericFontFamily
+                )
             }
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = if (isBatter) "${sim.hero.ab}타수 ${sim.hero.hits}안타" else "${sim.hero.ipOuts / 3}.${sim.hero.ipOuts % 3}이닝 ${sim.hero.so}K",
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                fontFamily = JetBrainsMonoFamily
-            )
         }
-    }
-    Spacer(Modifier.height(5.dp))
-    Row(
-        modifier = Modifier.fillMaxWidth().testTag("match_speed_controls_row"),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        listOf(1, 2, 5).forEach { spd ->
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth().testTag("match_speed_controls_row"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(1, 2, 5).forEach { spd ->
+                MatchSpeedButton(
+                    text = "x$spd",
+                    active = sim.autoPlay && simSpeed == spd,
+                    enabled = !sim.finished,
+                    modifier = Modifier.weight(1f).testTag("speed_${spd}_button"),
+                    onClick = { onSetSpeed(spd) }
+                )
+            }
             MatchSpeedButton(
-                text = "x$spd",
-                active = sim.autoPlay && simSpeed == spd,
+                text = if (sim.autoPlay) "||" else "▶",
+                active = !sim.autoPlay,
                 enabled = !sim.finished,
-                modifier = Modifier.weight(1f).testTag("speed_${spd}_button"),
-                onClick = { onSetSpeed(spd) }
+                modifier = Modifier.weight(1f).testTag("auto_play_button"),
+                onClick = onToggleAutoPlay
+            )
+            MatchSpeedButton(
+                text = "SKIP",
+                active = false,
+                enabled = !sim.finished,
+                modifier = Modifier.weight(1.25f).testTag("skip_match_button"),
+                onClick = onSkipToEnd
             )
         }
-        MatchSpeedButton(
-            text = if (sim.autoPlay) "||" else "▶",
-            active = !sim.autoPlay,
-            enabled = !sim.finished,
-            modifier = Modifier.weight(1f).testTag("auto_play_button"),
-            onClick = onToggleAutoPlay
-        )
-        MatchSpeedButton(
-            text = "SKIP",
-            active = false,
-            enabled = !sim.finished,
-            modifier = Modifier.weight(1.2f).testTag("skip_match_button"),
-            onClick = onSkipToEnd
-        )
     }
 }
 
@@ -500,24 +663,32 @@ private fun MatchSpeedButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    OutlinedButton(
+    Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.minimumInteractiveComponentSize(),
-        shape = RoundedCornerShape(9.dp),
-        border = BorderStroke(1.dp, if (active) AccentLime else Color(0xFF32384B)),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = if (active) Color(0xFF1A2512) else Color(0xFF222634),
-            contentColor = if (active) AccentLime else Color.White
-        ),
-        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp)
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 44.dp),
+        shape = RoundedCornerShape(8.dp),
+        color = if (active) Color(0xFF1A2512) else Color(0xFF222634),
+        border = BorderStroke(1.dp, if (active) AccentLime else Color(0xFF32384B))
     ) {
-        Text(
-            text = text,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-            softWrap = false
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                fontFamily = NumericFontFamily,
+                color = if (!enabled) TextMuted else if (active) AccentLime else Color.White,
+                maxLines = 1,
+                softWrap = false,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }

@@ -14,10 +14,17 @@ val OutfitFontFamily = FontFamily(
     Font(R.font.outfit, FontWeight.ExtraBold)
 )
 
-val JetBrainsMonoFamily = FontFamily(
-    Font(R.font.jetbrains_mono, FontWeight.Normal),
-    Font(R.font.jetbrains_mono, FontWeight.Bold)
+val NumericFontFamily = FontFamily(
+    Font(R.font.rubik, FontWeight.Normal),
+    Font(R.font.rubik, FontWeight.Medium),
+    Font(R.font.rubik, FontWeight.SemiBold),
+    Font(R.font.rubik, FontWeight.Bold),
+    Font(R.font.rubik, FontWeight.ExtraBold),
+    Font(R.font.rubik, FontWeight.Black)
 )
+
+// All numeric UI readouts reference JetBrainsMonoFamily or NumericFontFamily.
+val JetBrainsMonoFamily = NumericFontFamily
 
 val AppTypography = Typography(
     displaySmall = TextStyle(
@@ -46,9 +53,10 @@ val AppTypography = Typography(
         lineHeight = 18.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = JetBrainsMonoFamily,
+        fontFamily = NumericFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
-        lineHeight = 14.sp
+        lineHeight = 14.sp,
+        fontFeatureSettings = "tnum"
     )
 )

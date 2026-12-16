@@ -166,6 +166,9 @@ class ExampleRobolectricTest {
         assertEquals(0, composeTestRule.onAllNodesWithText("이 타자 이전").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithText("BATTER", substring = true).fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithText("PITCHER", substring = true).fetchSemanticsNodes().size)
+        assertEquals(true, composeTestRule.onAllNodesWithText("0 - 0").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(true, composeTestRule.onAllNodesWithTag("away_pitcher_footer").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(true, composeTestRule.onAllNodesWithTag("home_pitcher_footer").fetchSemanticsNodes().isNotEmpty())
 
         composeTestRule.onNodeWithTag("skip_match_button").performClick()
         waitForTag("match_result_settlement_card")

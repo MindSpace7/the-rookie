@@ -446,7 +446,10 @@ class BaseballEngineTest {
         assertTrue("Staff pitches should be tracked", sim.myStaffPitches > 0)
         assertTrue("Opponent pitcher pitches should be tracked", sim.oppPitcherPitches > 0)
         assertTrue("Opponent pitcher outs should be tracked", sim.oppPitcherOuts > 0)
+        assertTrue("My pitcher name should be populated", sim.myPitcherName.isNotBlank())
         assertTrue(sim.awayLineup.any { it.lastTag != "0-0" } || sim.homeLineup.any { it.lastTag != "0-0" })
+        assertTrue(sim.awayLineup.sumOf { it.todayAb } > 0 && sim.homeLineup.sumOf { it.todayAb } > 0)
+        assertTrue(sim.awayLineup.all { it.todayHits <= it.todayAb } && sim.homeLineup.all { it.todayHits <= it.todayAb })
     }
 
     @Test

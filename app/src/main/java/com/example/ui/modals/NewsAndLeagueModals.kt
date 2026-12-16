@@ -133,6 +133,7 @@ fun NewsArchiveModal(
         }
     }
 }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -704,4 +705,3 @@ fun LeagueSystemModal(
             }
         }
     }
-}

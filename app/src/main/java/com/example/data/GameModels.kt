@@ -517,7 +517,9 @@ data class LineupPlayer(
     val yr: String,
     val avg: Double,
     val lastTag: String = "0-0",
-    val isHero: Boolean = false
+    val isHero: Boolean = false,
+    val todayAb: Int = 0,
+    val todayHits: Int = 0
 )
 
 data class PlateHistoryPill(
@@ -561,6 +563,8 @@ data class MatchSimState(
     val oppPitcherVel: Int = 62,
     val oppPitcherCtrl: Int = 60,
     val oppPitcherEra: String = "3.10",
+    val myPitcherName: String = "선발 에이스",
+    val myPitcherEra: String = "3.40",
     val myStaffOuts: Int = 0,
     val myStaffPitches: Int = 0,
     val myStaffSo: Int = 0,

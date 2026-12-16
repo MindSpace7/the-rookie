@@ -82,6 +82,16 @@ object MatchEngine {
         val oppVel = (oppTeamOvr + random.nextInt(-4, 6)).coerceIn(38, 96)
         val oppCtrl = (oppTeamOvr + random.nextInt(-5, 5)).coerceIn(35, 95)
         val eraNum = (4.80 - (oppTeamOvr - 40) * 0.045).coerceIn(1.85, 5.40)
+        val myPitcherName = if (p.role == "pitcher") {
+            p.name
+        } else {
+            "${OPP_PITCHER_SURNAMES.random(random)}${OPP_PITCHER_GIVEN.random(random)}"
+        }
+        val myEraNum = if (p.role == "pitcher" && state.seasonStats.ipOuts > 0) {
+            ((state.seasonStats.er * 27.0) / state.seasonStats.ipOuts).coerceIn(0.0, 9.99)
+        } else {
+            (4.70 - (myTeamOvr - 40) * 0.042).coerceIn(1.90, 5.30)
+        }
 
         return MatchSimState(
             inning = 1,
@@ -126,6 +136,8 @@ object MatchEngine {
             oppPitcherVel = oppVel,
             oppPitcherCtrl = oppCtrl,
             oppPitcherEra = String.format(Locale.US, "%.2f", eraNum),
+            myPitcherName = myPitcherName,
+            myPitcherEra = String.format(Locale.US, "%.2f", myEraNum),
             batterLog = "타석 준비 완료: 노림수를 설정하고 투구를 기다립니다.",
             pitcherLog = "투구 분석: 포심 패스트볼과 변화구 위주 배합",
             lastSoundCue = MatchSoundCue.CROWD_CHEER,
@@ -143,7 +155,19 @@ object MatchEngine {
     private fun updateLineupTag(lineup: List<LineupPlayer>, idx: Int, tag: String): List<LineupPlayer> {
         if (lineup.isEmpty()) return lineup
         val safeIdx = idx % lineup.size
-        return lineup.mapIndexed { i, lp -> if (i == safeIdx) lp.copy(lastTag = tag) else lp }
+        val isWalk = tag == "볼넷"
+        val isHit = tag in listOf("안타", "2루타", "3루타", "홈런")
+        val abAdd = if (isWalk) 0 else 1
+        val hitAdd = if (isHit) 1 else 0
+        return lineup.mapIndexed { i, lp ->
+            if (i == safeIdx) {
+                lp.copy(
+                    lastTag = tag,
+                    todayAb = lp.todayAb + abAdd,
+                    todayHits = lp.todayHits + hitAdd
+                )
+            } else lp
+        }
     }
 
     private fun prependPill(pills: List<PlateHistoryPill>, label: String, type: String, limit: Int): List<PlateHistoryPill> =

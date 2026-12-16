@@ -40,15 +40,16 @@ fun MatchSimulationModal(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(sim.leagueName, fontSize = 9.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
+                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                    Text(sim.leagueName, fontSize = 9.sp, lineHeight = 10.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
                     Text(
                         text = "${sim.oppTeam} vs ${sim.myTeam}",
-                        fontSize = 13.5.sp,
+                        fontSize = 12.5.sp,
+                        lineHeight = 15.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
                         maxLines = 1,
@@ -57,63 +58,69 @@ fun MatchSimulationModal(
                 }
                 Surface(
                     color = Color(0xFF151922),
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(5.dp),
                     border = BorderStroke(1.dp, BorderColor)
                 ) {
                     Text(
-                        text = "동기부여 ${state.resources.motivation}% · 컨디션 ${state.resources.condition}%",
-                        fontSize = 9.sp,
+                        text = "동기 ${state.resources.motivation}% · 컨디션 ${state.resources.condition}%",
+                        fontSize = 8.5.sp,
+                        fontFamily = NumericFontFamily,
                         color = AccentCyan,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
 
-            // Adaptive Broadcast Body (compact linescore + win prob/BSO + dual lineup, no live play log)
+            // Adaptive Broadcast Body (2x linescore & win prob/BSO + dual lineup, no live play log)
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = 10.dp)
             ) {
-                val isCompactBody = maxHeight < 210.dp
+                val isPitcherRole = state.player.role == "pitcher"
+                val isCompactBody = maxHeight < 340.dp
                 if (isCompactBody) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         InningLinescoreTable(sim)
                         WinProbabilityAndBsoHud(sim)
                         MatchLineupSplitPanel(
                             sim = sim,
-                            modifier = Modifier.fillMaxWidth().height(160.dp)
+                            isPitcherRole = isPitcherRole,
+                            modifier = Modifier.fillMaxWidth().height(250.dp)
                         )
                     }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         InningLinescoreTable(sim)
                         WinProbabilityAndBsoHud(sim)
                         MatchLineupSplitPanel(
                             sim = sim,
+                            isPitcherRole = isPitcherRole,
                             modifier = Modifier.fillMaxWidth().weight(1f)
                         )
                     }
                 }
             }
 
-            // Dedicated Sticky Footer (guaranteed visible above system navigation bar)
-            HorizontalDivider(color = BorderColor, modifier = Modifier.padding(top = 5.dp))
+            // Dedicated Sticky Footer (always pinned and visible above system navigation bar)
+            HorizontalDivider(color = BorderColor, modifier = Modifier.padding(top = 4.dp))
             Surface(color = Color(0xFF0A0D14)) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     if (sim.finished) {
                         val resultWord = when {
@@ -123,27 +130,27 @@ fun MatchSimulationModal(
                         }
                         Surface(
                             color = Color(0xFF161B24),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(8.dp),
                             border = BorderStroke(1.dp, AccentLime),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("match_result_settlement_card")
                         ) {
-                            Column(modifier = Modifier.padding(9.dp)) {
-                                Text("경기 결과 정산 ($resultWord)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
-                                Spacer(Modifier.height(3.dp))
-                                Text("• 개인 성적: ${sim.summaryStr}", fontSize = 11.sp, color = Color(0xFFE5E7EB))
+                            Column(modifier = Modifier.padding(8.dp)) {
+                                Text("경기 결과 정산 ($resultWord)", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
+                                Spacer(Modifier.height(2.dp))
+                                Text("• 개인 성적: ${sim.summaryStr}", fontSize = 10.5.sp, color = Color(0xFFE5E7EB))
                                 Text(
                                     text = "• 획득 경험치: +${sim.expGained} EXP ${if (sim.raisedStats.isNotEmpty()) "(상승: ${sim.raisedStats.joinToString(", ")})" else ""}",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     color = Color(0xFFE5E7EB)
                                 )
                                 if (sim.matchPay > 0L) {
-                                    Text("• 경기 승리/출전 수당: +${GameCatalog.formatNumber(sim.matchPay)}원", fontSize = 11.sp, color = AccentGold)
+                                    Text("• 경기 승리/출전 수당: +${GameCatalog.formatNumber(sim.matchPay)}원", fontSize = 10.5.sp, color = AccentGold)
                                 }
                             }
                         }
-                        Spacer(Modifier.height(5.dp))
+                        Spacer(Modifier.height(4.dp))
                         PrimaryLimeButton(
                             text = "경기 종료 및 복귀",
                             modifier = Modifier
@@ -165,6 +172,7 @@ fun MatchSimulationModal(
             }
         }
     }
+}
 
 @Composable
 fun CreatePlayerModal(
@@ -575,7 +583,6 @@ fun CreatePlayerModal(
                             }
                         )
                     }
-                }
             }
         }
     }
