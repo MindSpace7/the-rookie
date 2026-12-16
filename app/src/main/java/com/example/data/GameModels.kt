@@ -108,7 +108,8 @@ data class PlayerProfile(
     val contractYears: Int = 3,
     val salary: Long = 0L,
     val contractOptions: List<String> = emptyList(),
-    val jerseyNumber: Int = 7
+    val jerseyNumber: Int = 7,
+    val worldLeagueId: String = "kr_hs"
 )
 
 @JsonClass(generateAdapter = true)
@@ -263,6 +264,41 @@ data class SubStats(
     val armStrength: Int,
     val stealSense: Int,
     val clutchFocus: Int
+)
+
+data class KoreanPoolPlayer(
+    val name: String,
+    val league: String,
+    val team: String,
+    val ovr: Int,
+    val ops: Double,
+    val war: Double
+)
+
+data class NationalRankingEntry(
+    val rank: Int,
+    val name: String,
+    val league: String,
+    val team: String,
+    val ovr: Int,
+    val ops: Double,
+    val war: Double,
+    val score: Double,
+    val isMe: Boolean
+)
+
+data class WorldLeagueTrackItem(
+    val id: String,
+    val country: String,
+    val countryFlag: String,
+    val shortName: String,
+    val fullName: String,
+    val gradeLabel: String,
+    val gamesPerSeason: Int,
+    val scaleLabel: String,
+    val reqOvr: Int,
+    val targetLeagueIdx: Int,
+    val teams: List<String>
 )
 
 @JsonClass(generateAdapter = true)

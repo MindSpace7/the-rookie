@@ -423,7 +423,8 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         contractYears: Int,
         requestedSalary: Long,
         selectedClauses: List<String>,
-        agentExtraOption: Boolean
+        agentExtraOption: Boolean,
+        incentiveTier: String = "std"
     ) {
         val ui = _uiState.value
         val isDraft = ui.careerModalMode == "DRAFT"
@@ -434,7 +435,8 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             requestedSalary = requestedSalary,
             selectedClauses = selectedClauses,
             agentExtraOption = agentExtraOption,
-            isDraft = isDraft
+            isDraft = isDraft,
+            incentiveTier = incentiveTier
         )
         if (res.accepted) {
             soundEngine.playLevelUp()
@@ -807,6 +809,20 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(showLeagueModal = false) }
     }
 
+    fun moveToWorldLeague(trackId: String) {
+        val current = _uiState.value.gameState
+        val (next, msg) = BaseballEngine.moveToWorldLeague(current, trackId)
+        if (next != current) {
+            soundEngine.playLevelUp()
+            _uiState.update { it.copy(gameState = next) }
+            showToast(msg)
+            persist(next)
+        } else {
+            soundEngine.playClick()
+            showToast(msg)
+        }
+    }
+
     fun openHallOfFameModal() {
         soundEngine.playClick()
         _uiState.update { it.copy(showHallOfFameModal = true) }
@@ -991,13 +1007,29 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun createNewPlayer(name: String, role: String, pos: String, school: String, trait: String, jerseyNumber: Int = 7) {
+    fun createNewPlayer(
+        name: String,
+        role: String,
+        pos: String,
+        school: String,
+        trait: String,
+        jerseyNumber: Int = 7,
+        initialStats: Map<String, Int>? = null
+    ) {
         val prev = _uiState.value.gameState
         val preservedSound = prev.soundEnabled
         val newSlotId = "slot_${System.currentTimeMillis()}"
         val safeJersey = jerseyNumber.coerceIn(1, 99)
-        val next = BaseballEngine.createDefaultState(name, role, pos, school, trait, slotId = newSlotId, jerseyNumber = safeJersey)
-            .copy(soundEnabled = preservedSound)
+        val next = BaseballEngine.createDefaultState(
+            name = name,
+            role = role,
+            pos = pos,
+            school = school,
+            trait = trait,
+            slotId = newSlotId,
+            jerseyNumber = safeJersey,
+            initialStats = initialStats
+        ).copy(soundEnabled = preservedSound)
         soundEngine.enabled = preservedSound
         soundEngine.playLevelUp()
         _uiState.update {

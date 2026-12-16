@@ -19,11 +19,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.engine.BaseballEngine
+import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SectionBox
@@ -56,16 +55,8 @@ fun RetirementModal(
     val s = state.seasonStats
     val avgStr = if (s.ab > 0) String.format(Locale.US, "%.3f", s.hits.toDouble() / s.ab) else ".000"
 
-    Dialog(
-        onDismissRequest = { if (isManualReview || isFinalized) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xF5070A10)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-            ) {
+    FullScreenModalOverlay(backgroundColor = Color(0xF5070A10)) {
+        Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -315,7 +306,6 @@ fun RetirementModal(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -363,4 +353,3 @@ fun RetirementModal(
             }
         }
     }
-}

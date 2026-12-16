@@ -53,8 +53,8 @@ internal fun SkillsSubContent(
     val codexPct = (discoveredCount * 100) / totalCatalogSize
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 20.dp),
+        modifier = Modifier.fillMaxSize().testTag("skills_lazy_column"),
+        contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -155,33 +155,33 @@ internal fun SkillsSubContent(
             SkillSubMode.GACHA -> {
                 item {
                     SectionBox {
-                        Text("프리미엄 스킬카드 뽑기 (총 500종)", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
-                        Spacer(Modifier.height(6.dp))
+                        Text("프리미엄 스킬카드 뽑기 (총 500종)", fontSize = 14.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = "보유 자금: 🪙 ${GameCatalog.formatNumber(state.resources.money)}원",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             color = AccentGold,
                             fontWeight = FontWeight.Bold
                         )
-                        Spacer(Modifier.height(10.dp))
-                        Surface(color = Color(0xFF0E1015), shape = RoundedCornerShape(10.dp)) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("등급별 출현 확률 테이블", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                                Spacer(Modifier.height(4.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Surface(color = Color(0xFF0E1015), shape = RoundedCornerShape(8.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("등급별 출현 확률 테이블", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "C급: 80.0% · B급: 10.0% · A급: 7.9% · S급: 1.0% · SS급: 0.1%\n(고수익 알바/명성 수익 향상 카드 포함)",
-                                    fontSize = 11.sp,
+                                    fontSize = 10.sp,
                                     color = TextSecondary,
-                                    lineHeight = 16.sp
+                                    lineHeight = 14.sp
                                 )
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SecondaryDarkButton("1회 뽑기 (10,000원)", modifier = Modifier.weight(1f)) { onDraw(1) }
-                            PrimaryLimeButton("10회 뽑기 (95,000원)", modifier = Modifier.weight(1f)) { onDraw(10) }
-                        }
                         Spacer(Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SecondaryDarkButton("1회 (10,000원)", modifier = Modifier.weight(1f)) { onDraw(1) }
+                            PrimaryLimeButton("10회 (95,000원)", modifier = Modifier.weight(1f)) { onDraw(10) }
+                        }
+                        Spacer(Modifier.height(6.dp))
                         SecondaryDarkButton(
                             text = "🎰 스카우트 연출 창 열기",
                             modifier = Modifier.fillMaxWidth().testTag("open_gacha_modal_button"),
@@ -372,8 +372,8 @@ internal fun ItemsSubContent(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 20.dp),
+        modifier = Modifier.fillMaxSize().testTag("items_lazy_column"),
+        contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -861,7 +861,7 @@ internal fun BondsSubContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {

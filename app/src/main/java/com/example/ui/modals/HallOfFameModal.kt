@@ -15,11 +15,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.engine.BaseballEngine
+import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SectionBox
@@ -45,17 +44,12 @@ fun HallOfFameModal(
     }
     val unlockedTrophies = state.trophies.count { it.unlocked }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xEB050608)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .padding(16.dp)
-            ) {
+    FullScreenModalOverlay(backgroundColor = Color(0xF5050608)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp)
+        ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -248,7 +242,6 @@ fun HallOfFameModal(
                             }
                         }
                     }
-                }
             }
         }
     }

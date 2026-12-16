@@ -1,6 +1,9 @@
 package com.example.ui.modals
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -21,20 +24,24 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.ClauseProposalResult
 import com.example.data.ContractOffer
 import com.example.data.GameCatalog
+import com.example.data.GameState
+import com.example.engine.BaseballEngine
 import com.example.ui.components.ClubLogoBadge
+import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SectionBox
 import com.example.ui.theme.*
 import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Composable
 fun CareerNegotiationModal(
+    state: GameState = BaseballEngine.createDefaultState(),
     mode: String,
     offers: List<ContractOffer>,
     isTransferOpen: Boolean = true,
@@ -51,7 +58,8 @@ fun CareerNegotiationModal(
         contractYears: Int,
         requestedSalary: Long,
         selectedClauses: List<String>,
-        agentExtraOption: Boolean
+        agentExtraOption: Boolean,
+        incentiveTier: String
     ) -> Unit,
     onRejectOffer: (ContractOffer) -> Unit,
     onDismiss: (() -> Unit)? = null
@@ -70,6 +78,8 @@ fun CareerNegotiationModal(
 
     var contractYears by remember(selectedOffer.id, mode) { mutableIntStateOf(if (isDraft) 3 else 4) }
     var salaryInput by remember(selectedOffer.id) { mutableStateOf(selectedOffer.salary.toString()) }
+    var salaryAdjPct by remember(selectedOffer.id) { mutableFloatStateOf(0f) }
+    var incentiveTier by remember(selectedOffer.id) { mutableStateOf("std") }
     var selectedClauses by remember(selectedOffer.id) {
         mutableStateOf(emptySet<String>())
     }
@@ -78,22 +88,40 @@ fun CareerNegotiationModal(
     // Keep salary input in sync if ViewModel updates offer salary from a counter-offer
     LaunchedEffect(selectedOffer.salary) {
         salaryInput = selectedOffer.salary.toString()
+        salaryAdjPct = 0f
     }
 
     val requestedSalary = salaryInput.toLongOrNull()?.coerceAtLeast(0L) ?: selectedOffer.salary
     val salaryStep = max(1_000_000L, selectedOffer.salary / 10L)
-
-    Dialog(
-        onDismissRequest = { onDismiss?.invoke() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    val preview = remember(
+        state,
+        selectedOffer,
+        contractYears,
+        requestedSalary,
+        selectedClauses,
+        agentExtraOpt,
+        incentiveTier
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xF5070A10)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .imePadding()
-            ) {
+        BaseballEngine.calcNegotiationAcceptance(
+            state = state,
+            offer = selectedOffer,
+            contractYears = contractYears,
+            requestedSalary = requestedSalary,
+            selectedClauses = selectedClauses.toList(),
+            agentExtraOption = agentExtraOpt,
+            incentiveTier = incentiveTier
+        )
+    }
+    val targetProbColor = when {
+        preview.acceptProbPct >= 65 -> Color(0xFF38BDF8)
+        preview.acceptProbPct >= 40 -> Color(0xFFFBBF24)
+        else -> Color(0xFFF43F5E)
+    }
+    val probColor by animateColorAsState(targetValue = targetProbColor, label = "gmProbColor")
+    val probWidth by animateFloatAsState(targetValue = (preview.acceptProbPct / 100f).coerceIn(0.05f, 1f), label = "gmProbBar")
+
+    FullScreenModalOverlay(backgroundColor = Color(0xF5070A10)) {
+        Column(modifier = Modifier.fillMaxSize()) {
                 // Sticky Header
                 Column(
                     modifier = Modifier
@@ -128,7 +156,8 @@ fun CareerNegotiationModal(
                                         contractYears,
                                         requestedSalary,
                                         selectedClauses.toList(),
-                                        agentExtraOpt
+                                        agentExtraOpt,
+                                        incentiveTier
                                     )
                                 },
                                 enabled = isTransferOpen,
@@ -192,6 +221,58 @@ fun CareerNegotiationModal(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // 0. v16 Live GM Acceptance Probability Bar & Quote
+                    Surface(
+                        color = Color(0xFF0C1422),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, probColor.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth().testTag("nego_prob_card")
+                    ) {
+                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "🤝 단장(GM) 실시간 협상 수락 확률",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "${preview.acceptProbPct}%",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = probColor,
+                                    modifier = Modifier.testTag("nego_prob_text")
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color(0xFF060912))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(probWidth)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(probColor)
+                                )
+                            }
+                            Text(
+                                text = preview.gmQuote,
+                                fontSize = 11.sp,
+                                color = Color(0xFFE2E8F0),
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+
                     // 1. Selectable Club Offer Cards
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(offers, key = { it.id }) { off ->
@@ -296,8 +377,8 @@ fun CareerNegotiationModal(
                         Spacer(Modifier.height(10.dp))
                         Text("계약 기간 (Contract Years)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(6.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(1, 3, 4, 6).forEach { yrs ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            listOf(1, 2, 3, 4, 6).forEach { yrs ->
                                 SecondaryDarkButton(
                                     text = "${yrs}년",
                                     active = contractYears == yrs,
@@ -308,8 +389,36 @@ fun CareerNegotiationModal(
                         }
 
                         Spacer(Modifier.height(10.dp))
-                        Text("희망 연봉 조율 (샐러리캡 초과 시 거절)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("희망 연봉 조율 (-20% ~ +40%)", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "상한 ${GameCatalog.formatNumber(preview.maxAcceptableSalary)}원",
+                                fontSize = 10.sp,
+                                color = AccentCyan,
+                                fontFamily = JetBrainsMonoFamily
+                            )
+                        }
+                        Slider(
+                            value = salaryAdjPct,
+                            onValueChange = { rawPct ->
+                                val snapped = ((rawPct / 5f).roundToInt() * 5).coerceIn(-20, 40)
+                                salaryAdjPct = snapped.toFloat()
+                                val nextSal = max(0L, (selectedOffer.salary * (1.0 + snapped / 100.0)).roundToLong())
+                                salaryInput = nextSal.toString()
+                            },
+                            valueRange = -20f..40f,
+                            steps = 11,
+                            colors = SliderDefaults.colors(
+                                thumbColor = AccentLime,
+                                activeTrackColor = AccentLime,
+                                inactiveTrackColor = Color(0xFF1F2636)
+                            ),
+                            modifier = Modifier.fillMaxWidth().testTag("salary_adjust_slider")
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -321,6 +430,10 @@ fun CareerNegotiationModal(
                                 onClick = {
                                     val nextVal = max(0L, requestedSalary - salaryStep)
                                     salaryInput = nextVal.toString()
+                                    if (selectedOffer.salary > 0L) {
+                                        val pct = (((nextVal.toDouble() - selectedOffer.salary) / selectedOffer.salary) * 100.0)
+                                        salaryAdjPct = pct.toFloat().coerceIn(-20f, 40f)
+                                    }
                                 }
                             )
                             OutlinedTextField(
@@ -328,6 +441,11 @@ fun CareerNegotiationModal(
                                 onValueChange = { raw ->
                                     if (raw.all { it.isDigit() } && raw.length <= 12) {
                                         salaryInput = raw
+                                        val v = raw.toLongOrNull()
+                                        if (v != null && selectedOffer.salary > 0L) {
+                                            val pct = (((v.toDouble() - selectedOffer.salary) / selectedOffer.salary) * 100.0)
+                                            salaryAdjPct = pct.toFloat().coerceIn(-20f, 40f)
+                                        }
                                     }
                                 },
                                 singleLine = true,
@@ -347,7 +465,12 @@ fun CareerNegotiationModal(
                                 text = "+10%",
                                 modifier = Modifier.width(66.dp),
                                 onClick = {
-                                    salaryInput = (requestedSalary + salaryStep).toString()
+                                    val nextVal = requestedSalary + salaryStep
+                                    salaryInput = nextVal.toString()
+                                    if (selectedOffer.salary > 0L) {
+                                        val pct = (((nextVal.toDouble() - selectedOffer.salary) / selectedOffer.salary) * 100.0)
+                                        salaryAdjPct = pct.toFloat().coerceIn(-20f, 40f)
+                                    }
                                 }
                             )
                         }
@@ -358,6 +481,24 @@ fun CareerNegotiationModal(
                             color = AccentLime,
                             fontFamily = JetBrainsMonoFamily
                         )
+
+                        Spacer(Modifier.height(10.dp))
+                        Text("성과급(인센티브) 조항 선택", fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(
+                                Triple("low", "낮음 (+6%)", "incentive_low"),
+                                Triple("std", "표준", "incentive_std"),
+                                Triple("high", "고액 (-8%/보너스+15%)", "incentive_high")
+                            ).forEach { (key, label, tag) ->
+                                SecondaryDarkButton(
+                                    text = label,
+                                    active = incentiveTier == key,
+                                    modifier = Modifier.weight(1f).testTag(tag),
+                                    onClick = { incentiveTier = key }
+                                )
+                            }
+                        }
                     }
 
                     // 3. v11 Detailed Clauses with Difficulty %
@@ -422,7 +563,6 @@ fun CareerNegotiationModal(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -465,7 +605,8 @@ fun CareerNegotiationModal(
                                     contractYears,
                                     requestedSalary,
                                     selectedClauses.toList(),
-                                    agentExtraOpt
+                                    agentExtraOpt,
+                                    incentiveTier
                                 )
                             }
                         )
@@ -474,7 +615,6 @@ fun CareerNegotiationModal(
             }
         }
     }
-}
 
 @Composable
 private fun DetailedClauseRow(

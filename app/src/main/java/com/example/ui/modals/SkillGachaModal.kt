@@ -23,10 +23,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.data.GameCatalog
 import com.example.data.OwnedSkill
+import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.GradeBadge
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
@@ -41,17 +40,12 @@ fun SkillGachaModal(
     onDraw: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xEB050608)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .padding(16.dp)
-            ) {
+    FullScreenModalOverlay(backgroundColor = Color(0xF5050608)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp)
+        ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -252,7 +246,6 @@ fun SkillGachaModal(
                             .testTag("gacha_pull_10_button"),
                         onClick = { onDraw(10) }
                     )
-                }
             }
         }
     }

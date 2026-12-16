@@ -57,6 +57,16 @@ fun GoalsScreen(
     val visibleQuests = remember(state.bonusQuests, roleFilteredCatalog) {
         state.bonusQuests + roleFilteredCatalog
     }
+    val effStatsMap = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
+        BaseballEngine.computeEffectiveStatsMap(state)
+    }
+    val playerOvr = remember(effStatsMap, role) {
+        BaseballEngine.calculateOVR(state, effStatsMap)
+    }
+    val handlingStat = effStatsMap["handling"] ?: 20
+    val questValMap = remember(state.careerStats, state.fans) {
+        BaseballEngine.computeQuestValMap(state)
+    }
     val goalStatus = remember(
         state.missions,
         state.trophies,
@@ -64,30 +74,34 @@ fun GoalsScreen(
         state.seasonStats,
         claimedSet,
         state.bonusQuests,
-        state.stats,
+        playerOvr,
+        handlingStat,
         state.player.leagueIdx,
         state.titles,
         state.hofScore,
-        state.fans
+        questValMap
     ) {
         BaseballEngine.getGoalAlertStatus(state)
     }
     val claimableCount = remember(
         state.missions,
         state.trophies,
-        state.careerStats,
         state.seasonStats,
+        state.careerStats,
         claimedSet,
-        state.bonusQuests,
-        state.stats,
+        allQuests,
+        playerOvr,
+        handlingStat,
         state.player.leagueIdx,
         state.titles,
         state.hofScore,
-        state.fans
+        questValMap
     ) {
         val mCnt = state.missions.count { !it.claimed && it.current >= it.target }
-        val tCnt = state.trophies.count { !it.unlocked && BaseballEngine.isTrophyUnlockable(state, it.id) }
-        val qCnt = allQuests.count { q -> q.id !in claimedSet && BaseballEngine.getQuestCurrentVal(state, q.statKey) >= q.target }
+        val tCnt = state.trophies.count {
+            !it.unlocked && BaseballEngine.isTrophyUnlockable(state, it.id, playerOvr, handlingStat)
+        }
+        val qCnt = allQuests.count { q -> q.id !in claimedSet && (questValMap[q.statKey] ?: 0L) >= q.target }
         mCnt + tCnt + qCnt
     }
     val goalBadges = remember(goalStatus) {
@@ -172,27 +186,28 @@ fun GoalsScreen(
             state.trophies,
             state.seasonStats,
             state.careerStats,
-            state.stats,
+            playerOvr,
+            handlingStat,
             state.player.leagueIdx,
             state.titles,
             state.hofScore
         ) {
             state.trophies.sortedBy { t ->
                 when {
-                    !t.unlocked && BaseballEngine.isTrophyUnlockable(state, t.id) -> 0
+                    !t.unlocked && BaseballEngine.isTrophyUnlockable(state, t.id, playerOvr, handlingStat) -> 0
                     !t.unlocked -> 1
                     else -> 2
                 }
             }
         }
 
-        val filteredQuests = remember(visibleQuests, claimedSet, questFilter, state.careerStats, state.fans) {
+        val filteredQuests = remember(visibleQuests, claimedSet, questFilter, questValMap) {
             val base = visibleQuests.filter { q ->
                 if (questFilter == "active") q.id !in claimedSet else q.id in claimedSet
             }
             val ordered = if (questFilter == "active") {
                 base.sortedBy { q ->
-                    if (BaseballEngine.getQuestCurrentVal(state, q.statKey) >= q.target) 0 else 1
+                    if ((questValMap[q.statKey] ?: 0L) >= q.target) 0 else 1
                 }
             } else base
             ordered.take(60)
@@ -281,9 +296,6 @@ fun GoalsScreen(
 
             // v12 커리어 마일스톤 & 특전 (실시간 달성 현황)
             item {
-                val playerOvr = remember(state.stats, state.equippedItems, state.skills, state.player.role) {
-                    BaseballEngine.calculateOVR(state)
-                }
                 val milestones = remember(
                     state.careerStats.hits,
                     state.careerStats.hr,
@@ -471,7 +483,7 @@ fun GoalsScreen(
                         )
                     }
                     items(sortedTrophies, key = { it.id }) { t ->
-                        val unlockable = !t.unlocked && BaseballEngine.isTrophyUnlockable(state, t.id)
+                        val unlockable = !t.unlocked && BaseballEngine.isTrophyUnlockable(state, t.id, playerOvr, handlingStat)
                         CompactGoalRow(
                             tag = "트로피",
                             tagColor = AccentGold,
@@ -513,7 +525,7 @@ fun GoalsScreen(
                     }
 
                     items(filteredQuests, key = { it.id }) { q ->
-                        val cur = BaseballEngine.getQuestCurrentVal(state, q.statKey)
+                        val cur = questValMap[q.statKey] ?: 0L
                         val done = cur >= q.target
                         val isClaimed = q.id in claimedSet
                         val isClaimable = !isClaimed && done

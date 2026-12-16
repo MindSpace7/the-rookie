@@ -24,6 +24,50 @@ object BaseballEngine {
             equipped = equipped
         )
 
+    fun rollRealisticDraftStats(
+        role: String,
+        trait: String,
+        random: Random = Random.Default
+    ): Map<String, Int> {
+        val isPitcher = role == "pitcher"
+        val battingKeys = setOf("contact", "power", "patience", "eye", "launchAngle", "speed")
+        val pitchingKeys = setOf(
+            "velocity", "control", "movement", "breaking", "pitchMix",
+            "pitchCtrl", "kRate", "gbRate", "hrSuppress", "hitSuppress", "pitchStamina"
+        )
+        val out = mutableMapOf<String, Int>()
+        GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
+            val key = def.key
+            val base = when {
+                !isPitcher && key in battingKeys -> 48 + random.nextInt(0, 14) // 48..61
+                isPitcher && key in pitchingKeys -> 50 + random.nextInt(0, 14) // 50..63
+                !isPitcher && key in pitchingKeys -> 38 + random.nextInt(0, 10) // 38..47
+                isPitcher && key in battingKeys -> 38 + random.nextInt(0, 11) // 38..48
+                else -> 46 + random.nextInt(0, 14) // passive & defense 46..59
+            }
+            val traitBonus = when (trait) {
+                "power" -> when (key) {
+                    "power", "velocity" -> 5
+                    "launchAngle", "kRate" -> 3
+                    else -> 0
+                }
+                "tech" -> when (key) {
+                    "contact", "control" -> 5
+                    "eye", "pitchCtrl", "handling" -> 3
+                    else -> 0
+                }
+                "workhorse" -> when (key) {
+                    "stamina", "pitchStamina", "mental" -> 5
+                    "clutch", "teamwork" -> 3
+                    else -> 0
+                }
+                else -> 1
+            }
+            out[key] = (base + traitBonus).coerceIn(30, 75)
+        }
+        return out
+    }
+
     fun createDefaultState(
         name: String = "이제한",
         role: String = "batter",
@@ -32,7 +76,8 @@ object BaseballEngine {
         trait: String = "balanced",
         slotId: String = "slot_default",
         jerseyNumber: Int = 7,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        initialStats: Map<String, Int>? = null
     ): GameState {
         val pickedSchool = if (school.isBlank() || school == "RANDOM") {
             GameCatalog.HIGH_SCHOOL_ALL_TEAMS[random.nextInt(GameCatalog.HIGH_SCHOOL_ALL_TEAMS.size)]
@@ -41,26 +86,34 @@ object BaseballEngine {
         }
         val stats = mutableMapOf<String, Int>()
         val statExp = mutableMapOf<String, Int>()
-        GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
-            stats[def.key] = 20 + random.nextInt(-2, 4)
-            statExp[def.key] = 0
-        }
+        if (initialStats != null) {
+            GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
+                val exact = initialStats[def.key] ?: (45 + random.nextInt(0, 11))
+                stats[def.key] = exact.coerceIn(1, 99)
+                statExp[def.key] = 0
+            }
+        } else {
+            GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
+                stats[def.key] = 20 + random.nextInt(-2, 4)
+                statExp[def.key] = 0
+            }
 
-        when (trait) {
-            "power" -> {
-                stats["power"] = (stats["power"] ?: 20) + 6
-                stats["velocity"] = (stats["velocity"] ?: 20) + 6
-                stats["launchAngle"] = (stats["launchAngle"] ?: 20) + 4
-            }
-            "tech" -> {
-                stats["contact"] = (stats["contact"] ?: 20) + 6
-                stats["control"] = (stats["control"] ?: 20) + 6
-                stats["eye"] = (stats["eye"] ?: 20) + 5
-            }
-            "workhorse" -> {
-                stats["stamina"] = (stats["stamina"] ?: 20) + 7
-                stats["pitchStamina"] = (stats["pitchStamina"] ?: 20) + 7
-                stats["mental"] = (stats["mental"] ?: 20) + 6
+            when (trait) {
+                "power" -> {
+                    stats["power"] = (stats["power"] ?: 20) + 6
+                    stats["velocity"] = (stats["velocity"] ?: 20) + 6
+                    stats["launchAngle"] = (stats["launchAngle"] ?: 20) + 4
+                }
+                "tech" -> {
+                    stats["contact"] = (stats["contact"] ?: 20) + 6
+                    stats["control"] = (stats["control"] ?: 20) + 6
+                    stats["eye"] = (stats["eye"] ?: 20) + 5
+                }
+                "workhorse" -> {
+                    stats["stamina"] = (stats["stamina"] ?: 20) + 7
+                    stats["pitchStamina"] = (stats["pitchStamina"] ?: 20) + 7
+                    stats["mental"] = (stats["mental"] ?: 20) + 6
+                }
             }
         }
 
@@ -168,9 +221,17 @@ object BaseballEngine {
 
     fun buildInitialStandings(leagueIdx: Int, myTeam: String): List<TeamStanding> {
         val teams = GameCatalog.LEAGUES.getOrElse(leagueIdx) { GameCatalog.LEAGUES[0] }.teams
-        val list = if (myTeam in teams) teams else listOf(myTeam) + teams.dropLast(1)
+        return buildInitialStandingsForTeams(teams, myTeam)
+    }
+
+    fun buildInitialStandingsForTeams(teams: List<String>, myTeam: String): List<TeamStanding> {
+        val safeTeams = teams.ifEmpty { GameCatalog.LEAGUES[0].teams }
+        val list = if (myTeam in safeTeams) safeTeams else listOf(myTeam) + safeTeams.dropLast(1)
         return list.map { TeamStanding(it, 0, 0) }
     }
+
+    fun getEffectiveLeagueTeams(state: GameState): List<String> =
+        GameCatalog.resolveWorldLeagueTrack(state).teams
 
     fun generateMonthlyAndSeasonMissions(): List<MissionItem> = listOf(
         MissionItem("m_1", "이달의 미션", "이번 달 안타 5개 이상 기록", "hits", 5, 0, 200, card = false, claimed = false),
@@ -179,13 +240,50 @@ object BaseballEngine {
         MissionItem("m_4", "시즌 미션", "시즌 홈런 3개 또는 탈삼진 20개 달성", "power_or_k", 3, 0, 650, card = true, claimed = false)
     )
 
+    fun computeEffectiveStatsMap(state: GameState): Map<String, Int> {
+        val bonuses = HashMap<String, Int>(16)
+        state.equippedItems.values.forEach { eqId ->
+            if (eqId != null) {
+                GameCatalog.EQUIPMENT_BY_ID[eqId]?.bonus?.forEach { (k, v) ->
+                    bonuses[k] = (bonuses[k] ?: 0) + v
+                }
+            }
+        }
+        state.skills.forEach { sk ->
+            if (sk.equipped) {
+                val add = (sk.value * 0.5).roundToInt()
+                bonuses[sk.stat] = (bonuses[sk.stat] ?: 0) + add
+            }
+        }
+        state.activeBuffId?.let { buffId ->
+            GameCatalog.RANDOM_BUFFS_BY_ID[buffId]?.let { buff ->
+                bonuses[buff.statKey] = (bonuses[buff.statKey] ?: 0) + buff.delta
+            }
+        }
+        val result = HashMap<String, Int>(GameCatalog.ALL_STAT_DEFINITIONS.size + 4)
+        GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
+            val base = state.stats[def.key] ?: 20
+            result[def.key] = (base + (bonuses[def.key] ?: 0)).coerceIn(1, 99)
+        }
+        state.stats.forEach { (k, base) ->
+            if (!result.containsKey(k)) {
+                result[k] = (base + (bonuses[k] ?: 0)).coerceIn(1, 99)
+            }
+        }
+        return result
+    }
+
     fun getEffectiveStat(state: GameState, key: String): Int {
         var value = state.stats[key] ?: 20
-        state.equippedItems.values.filterNotNull().forEach { eqId ->
-            value += GameCatalog.EQUIPMENT_BY_ID[eqId]?.bonus?.get(key) ?: 0
+        state.equippedItems.values.forEach { eqId ->
+            if (eqId != null) {
+                value += GameCatalog.EQUIPMENT_BY_ID[eqId]?.bonus?.get(key) ?: 0
+            }
         }
-        state.skills.filter { it.equipped && it.stat == key }.forEach { sk ->
-            value += (sk.value * 0.5).roundToInt()
+        state.skills.forEach { sk ->
+            if (sk.equipped && sk.stat == key) {
+                value += (sk.value * 0.5).roundToInt()
+            }
         }
         val activeBuff = state.activeBuffId?.let { GameCatalog.RANDOM_BUFFS_BY_ID[it] }
         if (activeBuff != null && activeBuff.statKey == key) {
@@ -212,15 +310,16 @@ object BaseballEngine {
         )
     }
 
-    fun computeSubStats(state: GameState): SubStats {
-        val contact = getEffectiveStat(state, "contact")
-        val power = getEffectiveStat(state, "power")
-        val velocity = getEffectiveStat(state, "velocity")
-        val control = getEffectiveStat(state, "control")
-        val range = getEffectiveStat(state, "range")
-        val arm = getEffectiveStat(state, "arm")
-        val speed = getEffectiveStat(state, "speed")
-        val mental = getEffectiveStat(state, "mental")
+    fun computeSubStats(state: GameState, precomputed: Map<String, Int>? = null): SubStats {
+        val eff = precomputed ?: computeEffectiveStatsMap(state)
+        val contact = eff["contact"] ?: 20
+        val power = eff["power"] ?: 20
+        val velocity = eff["velocity"] ?: 20
+        val control = eff["control"] ?: 20
+        val range = eff["range"] ?: 20
+        val arm = eff["arm"] ?: 20
+        val speed = eff["speed"] ?: 20
+        val mental = eff["mental"] ?: 20
         return SubStats(
             exitVelo = (power * 0.85 + contact * 0.15).roundToInt().coerceIn(1, 99),
             eyeDiscipline = (contact * 0.6 + mental * 0.4).roundToInt().coerceIn(1, 99),
@@ -327,35 +426,39 @@ object BaseballEngine {
         )
     }
 
-    fun calculateOVR(state: GameState): Int {
-        val keys = if (state.player.role == "batter") {
-            listOf("contact", "power", "eye", "speed", "handling", "throwAcc", "clutch")
-        } else {
-            listOf("velocity", "control", "movement", "breaking", "kRate", "pitchStamina", "mental")
+    fun calculateOVR(state: GameState, precomputed: Map<String, Int>? = null): Int {
+        val eff = precomputed ?: computeEffectiveStatsMap(state)
+        val keys = if (state.player.role == "batter") BATTER_OVR_KEYS else PITCHER_OVR_KEYS
+        var sum = 0
+        for (i in keys.indices) {
+            sum += (eff[keys[i]] ?: 20)
         }
-        val avg = keys.map { getEffectiveStat(state, it) }.average()
-        return avg.roundToInt().coerceIn(1, 99)
+        return (sum.toDouble() / keys.size).roundToInt().coerceIn(1, 99)
     }
 
-    fun getRadarAxes(state: GameState): List<RadarAxis> {
+    fun getRadarAxes(state: GameState, precomputed: Map<String, Int>? = null): List<RadarAxis> {
+        val eff = precomputed ?: computeEffectiveStatsMap(state)
         return if (state.player.role == "batter") {
             listOf(
-                RadarAxis("타격", ((getEffectiveStat(state, "contact") + getEffectiveStat(state, "eye")) / 2.0).roundToInt()),
-                RadarAxis("파워", getEffectiveStat(state, "power")),
-                RadarAxis("스피드", getEffectiveStat(state, "speed")),
-                RadarAxis("수비", ((getEffectiveStat(state, "range") + getEffectiveStat(state, "handling")) / 2.0).roundToInt()),
-                RadarAxis("송구", ((getEffectiveStat(state, "throwAcc") + getEffectiveStat(state, "arm")) / 2.0).roundToInt())
+                RadarAxis("타격", (((eff["contact"] ?: 20) + (eff["eye"] ?: 20)) / 2.0).roundToInt()),
+                RadarAxis("파워", eff["power"] ?: 20),
+                RadarAxis("스피드", eff["speed"] ?: 20),
+                RadarAxis("수비", (((eff["range"] ?: 20) + (eff["handling"] ?: 20)) / 2.0).roundToInt()),
+                RadarAxis("송구", (((eff["throwAcc"] ?: 20) + (eff["arm"] ?: 20)) / 2.0).roundToInt())
             )
         } else {
             listOf(
-                RadarAxis("구속", getEffectiveStat(state, "velocity")),
-                RadarAxis("제구", getEffectiveStat(state, "control")),
-                RadarAxis("구위", ((getEffectiveStat(state, "movement") + getEffectiveStat(state, "breaking")) / 2.0).roundToInt()),
-                RadarAxis("체력", getEffectiveStat(state, "pitchStamina")),
-                RadarAxis("멘탈", ((getEffectiveStat(state, "mental") + getEffectiveStat(state, "clutch")) / 2.0).roundToInt())
+                RadarAxis("구속", eff["velocity"] ?: 20),
+                RadarAxis("제구", eff["control"] ?: 20),
+                RadarAxis("구위", (((eff["movement"] ?: 20) + (eff["breaking"] ?: 20)) / 2.0).roundToInt()),
+                RadarAxis("체력", eff["pitchStamina"] ?: 20),
+                RadarAxis("멘탈", (((eff["mental"] ?: 20) + (eff["clutch"] ?: 20)) / 2.0).roundToInt())
             )
         }
     }
+
+    private val BATTER_OVR_KEYS = listOf("contact", "power", "eye", "speed", "handling", "throwAcc", "clutch")
+    private val PITCHER_OVR_KEYS = listOf("velocity", "control", "movement", "breaking", "kRate", "pitchStamina", "mental")
 
     fun getIncomeMultiplierPct(state: GameState): Int {
         val fameBonus = (state.player.famePoints / 10) * 5
@@ -1241,8 +1344,8 @@ object BaseballEngine {
             )
         )
 
-        if (curIdx < GameCatalog.LEAGUES.lastIndex) {
-            val nextIdx = if (curIdx == 4) 5 else curIdx + 1
+        if (curIdx < 7) {
+            val nextIdx = curIdx + 1
             val nextLeague = GameCatalog.LEAGUES[nextIdx]
             offers.add(
                 enrichOffer(
@@ -1278,6 +1381,59 @@ object BaseballEngine {
         return offers
     }
 
+    data class NegotiationPreview(
+        val acceptProbPct: Int,
+        val gmQuote: String,
+        val maxAcceptableSalary: Long
+    )
+
+    fun calcNegotiationAcceptance(
+        state: GameState,
+        offer: ContractOffer,
+        contractYears: Int,
+        requestedSalary: Long,
+        selectedClauses: List<String>,
+        agentExtraOption: Boolean = false,
+        incentiveTier: String = "std"
+    ): NegotiationPreview {
+        val ovr = calculateOVR(state)
+        val agentBond = state.bonds.find { it.id == "b_agent" }?.aff ?: 0
+        val superAgentBonus = if (state.investments["agent"] == true) 0.15 else 0.0
+        val agentMult = 1.0 + (if (agentExtraOption) 0.15 else 0.0) + (agentBond / 100.0) * 0.15 + superAgentBonus
+        val ovrHeadroom = max(0.15, (ovr - 35) * 0.02)
+        val maxAcceptable = (offer.salary * (1.0 + ovrHeadroom) * agentMult).roundToLong()
+
+        val salAdjPct = if (offer.salary > 0L) {
+            ((requestedSalary.toDouble() - offer.salary) / offer.salary) * 100.0
+        } else 0.0
+
+        var prob = 84.0 - max(0, contractYears - 1) * 5.0
+        prob += if (salAdjPct >= 0.0) -(salAdjPct * 0.85) else min(12.0, -salAdjPct * 0.45)
+        prob += when (incentiveTier) {
+            "low" -> 6.0
+            "high" -> -8.0
+            else -> 0.0
+        }
+        val clauseLookup = GameCatalog.DETAILED_CONTRACT_CLAUSES.associateBy { it.label }
+        val clausePenalty = selectedClauses.sumOf { (clauseLookup[it]?.difficultyPct ?: 12) / 3 }
+        prob -= clausePenalty
+        if (agentExtraOption) prob += 10.0
+        if (state.investments["agent"] == true) prob += 10.0
+        prob += (ovr - 50) * 0.35
+        if (requestedSalary > maxAcceptable && maxAcceptable > 0L) {
+            prob = min(prob, 18.0)
+        }
+        val pct = prob.roundToInt().coerceIn(10, 98)
+        val quote = when {
+            requestedSalary > maxAcceptable && maxAcceptable > 0L ->
+                "\"요구 연봉이 구단 샐러리캡 상한(${GameCatalog.formatNumber(maxAcceptable)}원)을 초과합니다.\""
+            pct >= 70 -> "\"합리적인 조건입니다. 우리 팀의 핵심 전력으로 환영합니다!\""
+            pct >= 45 -> "\"옵션과 연봉 조건이 다소 높지만 협상 여지는 있습니다.\""
+            else -> "\"구단 예산과 로스터 원칙상 수용하기 매우 까다로운 요구입니다.\""
+        }
+        return NegotiationPreview(acceptProbPct = pct, gmQuote = quote, maxAcceptableSalary = maxAcceptable)
+    }
+
     fun negotiateContractOffer(
         state: GameState,
         offer: ContractOffer,
@@ -1286,7 +1442,8 @@ object BaseballEngine {
         selectedClauses: List<String>,
         agentExtraOption: Boolean = false,
         isDraft: Boolean = state.player.leagueIdx <= 2,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        incentiveTier: String = "std"
     ): NegotiationResult {
         val ovr = calculateOVR(state)
         val agentBond = state.bonds.find { it.id == "b_agent" }?.aff ?: 0
@@ -1304,7 +1461,12 @@ object BaseballEngine {
         }
 
         val bonusRatio = if (offer.salary > 0L) (requestedSalary.toDouble() / offer.salary).coerceIn(0.85, 1.65) else 1.0
-        val finalBonus = (offer.bonus * bonusRatio * (if (agentExtraOption) 1.15 else 1.0)).roundToLong()
+        val incentiveBoost = when (incentiveTier) {
+            "high" -> 1.15
+            "low" -> 0.92
+            else -> 1.0
+        }
+        val finalBonus = (offer.bonus * bonusRatio * incentiveBoost * (if (agentExtraOption) 1.15 else 1.0)).roundToLong()
 
         val newLeague = GameCatalog.LEAGUES[offer.leagueIdx]
         val oppList = newLeague.teams.filter { it != offer.team }
@@ -1331,6 +1493,15 @@ object BaseballEngine {
             dateStr = "${state.date.month}/${state.date.day}"
         )
 
+        val updatedWorldId = when (offer.leagueIdx) {
+            in 0..2 -> "kr_hs"
+            3 -> "kr_2"
+            4 -> "kr_pro"
+            5 -> "jp_pro"
+            6 -> "us_aaa"
+            7 -> "us_pro"
+            else -> "kr_hs"
+        }
         val updated = state.copy(
             player = state.player.copy(
                 leagueIdx = offer.leagueIdx,
@@ -1338,7 +1509,8 @@ object BaseballEngine {
                 contractYears = contractYears.coerceIn(1, 10),
                 salary = requestedSalary.coerceAtLeast(0L),
                 contractOptions = selectedClauses,
-                gradeYear = 0
+                gradeYear = 0,
+                worldLeagueId = updatedWorldId
             ),
             resources = state.resources.copy(money = state.resources.money + finalBonus),
             seasonStats = state.seasonStats.copy(moneyEarned = state.seasonStats.moneyEarned + finalBonus),
@@ -1500,7 +1672,7 @@ object BaseballEngine {
         3 -> 64       // KBO 2군
         4 -> 70       // KBO 1군
         5 -> 74       // NPB
-        6 -> 70       // MLB AAA
+        6 -> 70       // MLB AAA / NCAA
         else -> 78    // MLB
     }
 
@@ -1837,18 +2009,43 @@ object BaseballEngine {
         val any: Boolean get() = mission || trophy || quest
     }
 
+    fun computeQuestValMap(state: GameState): Map<String, Long> {
+        val c = state.careerStats
+        return mapOf(
+            "hits" to c.hits.toLong(),
+            "hr" to c.hr.toLong(),
+            "sb" to c.sb.toLong(),
+            "rbi" to c.rbi.toLong(),
+            "so" to (c.soPit + c.soBat).toLong(),
+            "wins" to c.wins.toLong(),
+            "games" to c.games.toLong(),
+            "trains" to c.trains.toLong(),
+            "moneyEarned" to c.moneyEarned,
+            "fans" to state.fans.toLong()
+        )
+    }
+
     fun getGoalAlertStatus(state: GameState): GoalAlertStatus {
         val claimedSet = state.claimedQuestIds.toHashSet()
         val hasMission = state.missions.any { !it.claimed && it.current >= it.target }
-        val hasTrophy = state.trophies.any { !it.unlocked && isTrophyUnlockable(state, it.id) }
+        val effMap = computeEffectiveStatsMap(state)
+        val ovr = calculateOVR(state, effMap)
+        val handling = effMap["handling"] ?: 20
+        val hasTrophy = state.trophies.any { !it.unlocked && isTrophyUnlockable(state, it.id, ovr, handling) }
+        val valMap = computeQuestValMap(state)
         val allQuests = if (state.bonusQuests.isEmpty()) GameCatalog.QUESTS_DB else state.bonusQuests + GameCatalog.QUESTS_DB
-        val hasQuest = allQuests.any { q -> q.id !in claimedSet && getQuestCurrentVal(state, q.statKey) >= q.target }
+        val hasQuest = allQuests.any { q -> q.id !in claimedSet && (valMap[q.statKey] ?: 0L) >= q.target }
         return GoalAlertStatus(mission = hasMission, trophy = hasTrophy, quest = hasQuest)
     }
 
-    fun isTrophyUnlockable(state: GameState, trophyId: String): Boolean {
+    fun isTrophyUnlockable(
+        state: GameState,
+        trophyId: String,
+        precomputedOvr: Int? = null,
+        precomputedHandling: Int? = null
+    ): Boolean {
         val p = state.player
-        val ovr = calculateOVR(state)
+        val ovr = precomputedOvr ?: calculateOVR(state)
         return when (trophyId) {
             "tr_hs_win" -> state.seasonStats.wins >= 3 ||
                 (p.role == "batter" && state.seasonStats.games >= 6 && state.seasonStats.hits >= 6) ||
@@ -1856,8 +2053,8 @@ object BaseballEngine {
             "tr_draft_1" -> p.leagueIdx >= 3
             "tr_kbo_rookie" -> p.leagueIdx >= 4 && state.seasonStats.games >= 10
             "tr_kbo_mvp" -> p.leagueIdx >= 4 && (ovr >= 60 || state.titles.any { it.contains("한국시리즈") })
-            "tr_gold_glove" -> p.leagueIdx >= 4 && (getEffectiveStat(state, "handling") >= 65 || state.careerStats.games >= 30)
-            "tr_npb_champ" -> p.leagueIdx >= 5 && (state.seasonStats.games >= 8 || state.titles.any { it.contains("일본시리즈") })
+            "tr_gold_glove" -> p.leagueIdx >= 4 && ((precomputedHandling ?: getEffectiveStat(state, "handling")) >= 65 || state.careerStats.games >= 30)
+            "tr_npb_champ" -> p.leagueIdx in 5..7 && (state.seasonStats.games >= 8 || state.titles.any { it.contains("일본시리즈") })
             "tr_mlb_allstar" -> p.leagueIdx == 7 && ovr >= 72
             "tr_mlb_mvp" -> p.leagueIdx == 7 && ovr >= 82
             "tr_ws_ring" -> p.leagueIdx == 7 && (state.seasonStats.games >= 12 || state.titles.any { it.contains("월드시리즈") })
@@ -1895,19 +2092,23 @@ object BaseballEngine {
             } else m
         }
 
+        val effMap = computeEffectiveStatsMap(state)
+        val preOvr = calculateOVR(state, effMap)
+        val preHandling = effMap["handling"] ?: 20
         val nextTrophies = state.trophies.map { t ->
-            if (!t.unlocked && isTrophyUnlockable(state, t.id)) {
+            if (!t.unlocked && isTrophyUnlockable(state, t.id, preOvr, preHandling)) {
                 totalExp += t.exp
                 claimedCount++
                 t.copy(unlocked = true)
             } else t
         }
 
+        val valMap = computeQuestValMap(state)
         val claimedSet = state.claimedQuestIds.toHashSet()
         val addedQuestIds = mutableListOf<Int>()
         val allQuests = if (state.bonusQuests.isEmpty()) GameCatalog.QUESTS_DB else state.bonusQuests + GameCatalog.QUESTS_DB
         allQuests.forEach { q ->
-            if (q.id !in claimedSet && getQuestCurrentVal(state, q.statKey) >= q.target) {
+            if (q.id !in claimedSet && (valMap[q.statKey] ?: 0L) >= q.target) {
                 claimedSet.add(q.id)
                 addedQuestIds.add(q.id)
                 totalExp += q.exp
@@ -2090,5 +2291,176 @@ object BaseballEngine {
             ownedFacilities = state.ownedFacilities + fac.id
         )
         return next to "🏟️ [${fac.name}] 구축 완료! 모든 훈련 경험치 +${fac.bonusExp}% 영구 적용!"
+    }
+
+    // --- v18 한·일·미 9개 현실 리그 · 한국 국적 통합 국대 랭킹 · OPS/WAR ---
+
+    fun getShortLeagueName(leagueIdx: Int): String = when (leagueIdx) {
+        in 0..2 -> "한국 고교리그"
+        3 -> "KBO 2군"
+        4 -> "KBO 1군"
+        5 -> "NPB 1군"
+        6 -> "NCAA/AAA"
+        7 -> "MLB"
+        else -> "프로리그"
+    }
+
+    fun getShortLeagueName(state: GameState): String =
+        GameCatalog.resolveWorldLeagueTrack(state).shortName
+
+    fun getGradeOrCareerLabel(state: GameState): String {
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val p = state.player
+        return when (track.id) {
+            "kr_hs" -> "고교 ${p.gradeYear.coerceIn(1, 3)}학년"
+            "kr_col", "jp_hs", "jp_col", "us_hs", "us_col" -> track.gradeLabel
+            "kr_2" -> "KBO 2군"
+            "kr_pro" -> "KBO 프로"
+            "jp_pro" -> "NPB 1군"
+            "us_aaa" -> "마이너리그 AAA"
+            "us_pro" -> "MLB 메이저리거"
+            else -> track.gradeLabel
+        }
+    }
+
+    fun calculatePlayerOPS(state: GameState): Double {
+        val s = state.seasonStats
+        if (state.player.role == "pitcher") {
+            if (s.ipOuts <= 0) {
+                val ovr = calculateOVR(state)
+                return ((0.76 - (ovr - 50) * 0.004).coerceIn(0.550, 0.850) * 1000.0).roundToInt() / 1000.0
+            }
+            val innings = s.ipOuts / 3.0
+            val era = (s.er * 9.0) / max(0.33, innings)
+            val whip = (s.ha + s.bbPit) / max(0.33, innings)
+            val value = (0.580 + (era * 0.032) + (whip * 0.06)).coerceIn(0.450, 1.050)
+            return (value * 1000.0).roundToInt() / 1000.0
+        }
+        if (s.ab <= 0) {
+            val ovr = calculateOVR(state)
+            return ((0.700 + (ovr - 50) * 0.008).coerceIn(0.620, 0.980) * 1000.0).roundToInt() / 1000.0
+        }
+        val pa = max(1, s.ab + s.bb + s.sf)
+        val obp = (s.hits + s.bb).toDouble() / pa
+        val singles = max(0, s.hits - s.doubles - s.triples - s.hr)
+        val totalBases = singles + (s.doubles * 2) + (s.triples * 3) + (s.hr * 4)
+        val slg = totalBases.toDouble() / s.ab
+        return ((obp + slg).coerceIn(0.300, 1.600) * 1000.0).roundToInt() / 1000.0
+    }
+
+    fun calculatePlayerWAR(state: GameState, precomputedOvr: Int? = null): Double {
+        val ovr = precomputedOvr ?: calculateOVR(state)
+        val s = state.seasonStats
+        val rawWar = if (state.player.role == "pitcher") {
+            val innings = s.ipOuts / 3.0
+            val era = if (s.ipOuts > 0) (s.er * 9.0) / max(0.33, innings) else 3.60
+            val kBonus = s.soPit * 0.025
+            val ipBonus = innings * 0.035
+            val ovrBase = (ovr - 55) * 0.10
+            val eraAdjust = (4.20 - era) * 0.45
+            ovrBase + ipBonus + kBonus + eraAdjust
+        } else {
+            val ops = calculatePlayerOPS(state)
+            ((ovr - 55) * 0.12) + (ops * 1.45) + (s.games * 0.035)
+        }
+        return (max(-1.0, rawWar) * 10.0).roundToInt() / 10.0
+    }
+
+    fun computeNationalTeamRanking(
+        state: GameState,
+        precomputedOvr: Int? = null
+    ): List<NationalRankingEntry> {
+        val ovr = precomputedOvr ?: calculateOVR(state)
+        val ops = calculatePlayerOPS(state)
+        val war = calculatePlayerWAR(state, ovr)
+        val myEntry = NationalRankingEntry(
+            rank = 0,
+            name = state.player.name,
+            league = getShortLeagueName(state),
+            team = state.player.team,
+            ovr = ovr,
+            ops = ops,
+            war = war,
+            score = ovr * 0.55 + war * 6.5 + ops * 22.0,
+            isMe = true
+        )
+        val pool = if (state.player.role == "pitcher") GameCatalog.KOREAN_PITCHER_POOL else GameCatalog.KOREAN_BATTER_POOL
+        val others = pool.map { p ->
+            NationalRankingEntry(
+                rank = 0,
+                name = p.name,
+                league = p.league,
+                team = p.team,
+                ovr = p.ovr,
+                ops = p.ops,
+                war = p.war,
+                score = p.ovr * 0.55 + p.war * 6.5 + p.ops * 22.0,
+                isMe = false
+            )
+        }
+        return (others + myEntry)
+            .sortedByDescending { it.score }
+            .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
+    }
+
+    fun getNationalTeamSelectionStatus(
+        state: GameState,
+        precomputedOvr: Int? = null
+    ): String {
+        val ranking = computeNationalTeamRanking(state, precomputedOvr)
+        val myRank = ranking.firstOrNull { it.isMe }?.rank ?: ranking.size
+        return if (myRank <= 3) "🇰🇷 국가대표 발탁!" else "국대 랭킹 ${myRank}위"
+    }
+
+    fun moveToWorldLeague(
+        state: GameState,
+        trackId: String,
+        random: Random = Random.Default
+    ): Pair<GameState, String> {
+        val track = GameCatalog.WORLD_LEAGUE_ROADMAP.find { it.id == trackId }
+            ?: return state to "리그 정보를 찾을 수 없습니다."
+        val ovr = calculateOVR(state)
+        if (ovr < track.reqOvr) {
+            return state to "진출 조건 미달! (${track.fullName} 요구 OVR ${track.reqOvr}, 현재 $ovr)"
+        }
+        val targetIdx = track.targetLeagueIdx
+        val league = GameCatalog.LEAGUES.getOrNull(targetIdx) ?: return state to "리그 정보 없음"
+        val chosenTeam = if (state.player.team in track.teams) {
+            state.player.team
+        } else {
+            track.teams.firstOrNull() ?: league.teams.firstOrNull() ?: state.player.team
+        }
+        val oppList = track.teams.filter { it != chosenTeam }
+        val opp = if (oppList.isNotEmpty()) oppList[random.nextInt(oppList.size)] else chosenTeam
+        val baseSalary = when (track.id) {
+            "kr_hs", "kr_col", "jp_hs", "jp_col", "us_hs", "us_col" -> 0L
+            else -> league.salary
+        }
+        val bonus = if (baseSalary > 0L) (baseSalary * 0.15).roundToLong() else 0L
+        val nextSalary = if (baseSalary > 0L) max(state.player.salary, baseSalary) else state.player.salary
+        val brand = GameCatalog.getTeamBrand(chosenTeam)
+        val headline = "🌏 [리그 이동] ${brand.icon} #${state.player.jerseyNumber} ${state.player.name}, ${track.fullName} ($chosenTeam) 합류!"
+        val article = NewsArticle(
+            category = "리그 진출",
+            title = headline,
+            body = "${state.player.name} 선수가 종합 OVR ${ovr}의 기량을 인정받아 ${track.fullName}(${track.gamesPerSeason}경기제) 소속 ${chosenTeam}에 공식 합류했습니다.",
+            dateStr = "${state.date.month}/${state.date.day}"
+        )
+        val updated = state.copy(
+            player = state.player.copy(
+                leagueIdx = targetIdx,
+                team = chosenTeam,
+                salary = nextSalary,
+                gradeYear = if (track.id == "kr_hs") state.player.gradeYear.coerceIn(1, 3) else 0,
+                worldLeagueId = track.id
+            ),
+            resources = state.resources.copy(money = state.resources.money + bonus),
+            date = state.date.copy(nextOpponent = opp),
+            teamStandings = buildInitialStandingsForTeams(track.teams, chosenTeam),
+            isFuturesLeague = false,
+            newsHeadline = headline,
+            newsArchive = (listOf(article) + state.newsArchive).take(25)
+        )
+        return updated to "${track.countryFlag} ${track.fullName}(${track.gamesPerSeason}경기) · ${chosenTeam} 합류 완료!"
     }
 }

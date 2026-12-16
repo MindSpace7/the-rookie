@@ -525,7 +525,7 @@ object GameCatalog {
         TournamentStageInfo("HIGH", "고교야구 주말리그", "1~4경기", "권역별 예선 및 황금사자기·청룡기 출전권 확보"),
         TournamentStageInfo("HIGH", "청룡기·황금사자기 전국대회", "5~10경기", "전국 고교 토너먼트 (KBO 스카우트 집중 관찰)"),
         TournamentStageInfo("HIGH", "WBSC U-18 야구월드컵", "6경기~", "고교 최정상급 성적 시 청소년 국가대표 발탁!"),
-        TournamentStageInfo("PRO", "아시아 프로야구 챔피언십 (APBC)", "만 24세 이하", "KBO·NPB·CPBL 유망주 국가대항전"),
+        TournamentStageInfo("PRO", "아시아 프로야구 챔피언십 (APBC)", "만 24세 이하", "KBO·NPB·MLB 유망주 국가대항전"),
         TournamentStageInfo("PRO", "아시안게임 야구 대표팀", "프로 정규 8경기", "대한민국 야구 국가대표 소집 및 메달 도전"),
         TournamentStageInfo("PRO", "WBSC 프리미어12 & WBC", "프로 정규 16경기", "세계 최고 권위 야구 국제대회 및 명성 대폭 상승"),
         TournamentStageInfo("PRO", "KBO 포스트시즌 & 한국시리즈", "프로 정규 종료 후", "와일드카드·준플레이오프·플레이오프·한국시리즈 단기전!")
@@ -680,7 +680,9 @@ object GameCatalog {
         "충암고" to TeamBrand("🐺", 0xFF475569L, 0xFFCBD5E1L, "CA"),
         "신일고" to TeamBrand("🔴", 0xFFDC2626L, 0xFFF8FAFCL, "SI"),
         "군산상인고" to TeamBrand("🌊", 0xFF991B1BL, 0xFFF8FAFCL, "GS"),
-        // University (10)
+        "군산상일고" to TeamBrand("🌊", 0xFF991B1BL, 0xFFF8FAFCL, "GS"),
+        "마산고" to TeamBrand("🐉", 0xFF0284C7L, 0xFFF8FAFCL, "MS"),
+        // University (KR)
         "연세대" to TeamBrand("🦅", 0xFF1E3A8AL, 0xFFFFFFFFL, "Y"),
         "고려대" to TeamBrand("🐯", 0xFF881337L, 0xFFFFFFFFL, "K"),
         "성균관대" to TeamBrand("🌿", 0xFF14532DL, 0xFFFACC15L, "SK"),
@@ -691,6 +693,32 @@ object GameCatalog {
         "단국대" to TeamBrand("🐻", 0xFF1E40AFL, 0xFFCBD5E1L, "DK"),
         "영남대" to TeamBrand("🦅", 0xFF0369A1L, 0xFFFBBF24L, "YN"),
         "동의대" to TeamBrand("🐢", 0xFF0F766EL, 0xFFFFFFFFL, "DE"),
+        "인하대" to TeamBrand("🌊", 0xFF0284C7L, 0xFFFFFFFFL, "IH"),
+        // Japan HS & University
+        "오사카토인고" to TeamBrand("🏯", 0xFF1E3A8AL, 0xFFF8FAFCL, "OT"),
+        "센다이이쿠에이고" to TeamBrand("🦁", 0xFF1D4ED8L, 0xFFFACC15L, "SI"),
+        "요코하마고" to TeamBrand("⚓", 0xFF0F172AL, 0xFF38BDF8L, "YH"),
+        "주쿄대중경고" to TeamBrand("🛡️", 0xFF991B1BL, 0xFFF8FAFCL, "CK"),
+        "고료고" to TeamBrand("🔥", 0xFFB91C1CL, 0xFFFFFFFFL, "KR"),
+        "호세이대니고" to TeamBrand("🦊", 0xFFEA580CL, 0xFF1E3A8AL, "H2"),
+        "와세다대" to TeamBrand("🌾", 0xFF7F1D1DL, 0xFFFFFFFFL, "W"),
+        "게이오대" to TeamBrand("✒️", 0xFF1E3A8AL, 0xFFDC2626L, "KO"),
+        "메이지대" to TeamBrand("🟣", 0xFF581C87L, 0xFFFFFFFFL, "MJ"),
+        "도요대" to TeamBrand("🔵", 0xFF0369A1L, 0xFFFFFFFFL, "TY"),
+        "아오야마가쿠인대" to TeamBrand("🌲", 0xFF166534L, 0xFFFFFFFFL, "AG"),
+        "호세이대" to TeamBrand("🟧", 0xFFEA580CL, 0xFF1E3A8AL, "HS"),
+        // US HS & NCAA D1
+        "하버드-웨스트레이크" to TeamBrand("🐺", 0xFF991B1BL, 0xFFFFFFFFL, "HW"),
+        "IMG 아카데미" to TeamBrand("⚡", 0xFF0284C7L, 0xFFFACC15L, "IMG"),
+        "마터 데이 고교" to TeamBrand("🦁", 0xFFDC2626L, 0xFFFFFFFFL, "MD"),
+        "J세라 고교" to TeamBrand("🛡️", 0xFF1E3A8AL, 0xFFFBBF24L, "JS"),
+        "아메리칸 헤리티지" to TeamBrand("🦅", 0xFF111827L, 0xFFFACC15L, "AH"),
+        "LSU 타이거스" to TeamBrand("🐯", 0xFF581C87L, 0xFFFACC15L, "LSU"),
+        "웨이크 포레스트" to TeamBrand("🎩", 0xFF111827L, 0xFFD4AF37L, "WF"),
+        "플로리다 게이터스" to TeamBrand("🐊", 0xFF0021A5L, 0xFFFA4616L, "UF"),
+        "텍사스 롱혼스" to TeamBrand("🐂", 0xFFBF5700L, 0xFFFFFFFFL, "TEX"),
+        "UCLA 브루인스" to TeamBrand("🐻", 0xFF2774AEL, 0xFFFFD100L, "UCLA"),
+        "밴더빌트 코모도어스" to TeamBrand("⚓", 0xFF111827L, 0xFFCFAE70L, "VAN"),
         // KBO (10)
         "두산 베어스" to TeamBrand("🐻", 0xFF131230L, 0xFFED1C24L, "D"),
         "LG 트윈스" to TeamBrand("👯", 0xFFC30452L, 0xFF111827L, "LG"),
@@ -705,13 +733,17 @@ object GameCatalog {
         // NPB (12)
         "요미우리 자이언츠" to TeamBrand("🧡", 0xFFF97316L, 0xFF111827L, "YG"),
         "한신 타이거스" to TeamBrand("🐯", 0xFFFACC15L, 0xFF111827L, "HT"),
+        "한신 타이거즈" to TeamBrand("🐯", 0xFFFACC15L, 0xFF111827L, "HT"),
         "요코하마 DeNA 베이스타즈" to TeamBrand("⭐", 0xFF00529BL, 0xFFFFFFFFL, "B"),
         "히로시마 카프" to TeamBrand("🎏", 0xFFE60012L, 0xFFFFFFFFL, "C"),
+        "히로시마 도요 카프" to TeamBrand("🎏", 0xFFE60012L, 0xFFFFFFFFL, "C"),
         "야쿠르트 스왈로즈" to TeamBrand("🐧", 0xFF003366L, 0xFF98C000L, "YS"),
         "주니치 드래곤즈" to TeamBrand("🐉", 0xFF003399L, 0xFFFFFFFFL, "CD"),
         "소프트뱅크 호크스" to TeamBrand("🦅", 0xFFF5C700L, 0xFF111827L, "SH"),
         "니혼햄 파이터스" to TeamBrand("🦊", 0xFF006298L, 0xFF111827L, "F"),
+        "닛폰햄 파이터스" to TeamBrand("🦊", 0xFF006298L, 0xFF111827L, "F"),
         "지바 롯데 마린스" to TeamBrand("⚓", 0xFF111827L, 0xFFFFFFFFL, "M"),
+        "치바 롯데 마린스" to TeamBrand("⚓", 0xFF111827L, 0xFFFFFFFFL, "M"),
         "라쿠텐 골든이글스" to TeamBrand("🦅", 0xFF860010L, 0xFFD4AF37L, "E"),
         "오릭스 버팔로즈" to TeamBrand("🐃", 0xFF000033L, 0xFFB4975AL, "Bs"),
         "세이부 라이온즈" to TeamBrand("🦁", 0xFF002157L, 0xFFFFFFFFL, "L"),
@@ -753,6 +785,200 @@ object GameCatalog {
         "미국 대표팀" to TeamBrand("🇺🇸", 0xFF1D4ED8L, 0xFFDC2626L, "USA"),
         "대만 대표팀" to TeamBrand("🇹🇼", 0xFF002868L, 0xFFEF4444L, "TPE")
     )
+
+    val KOREAN_BATTER_POOL: List<KoreanPoolPlayer> = listOf(
+        KoreanPoolPlayer("김하성", "MLB", "샌디에이고 파드리스", 86, 0.812, 4.6),
+        KoreanPoolPlayer("김도영", "KBO", "KIA 타이거즈", 85, 0.945, 5.2),
+        KoreanPoolPlayer("박찬호", "KBO", "KIA 타이거즈", 78, 0.768, 3.1),
+        KoreanPoolPlayer("오지환", "KBO", "LG 트윈스", 77, 0.754, 2.8),
+        KoreanPoolPlayer("이재현", "KBO", "삼성 라이온즈", 75, 0.771, 2.5),
+        KoreanPoolPlayer("김주원", "KBO", "NC 다이노스", 73, 0.742, 2.1),
+        KoreanPoolPlayer("양현석", "한국 고교", "덕수고", 62, 0.710, 1.1)
+    )
+
+    val KOREAN_PITCHER_POOL: List<KoreanPoolPlayer> = listOf(
+        KoreanPoolPlayer("안우진", "KBO", "키움 히어로즈", 85, 0.620, 4.9),
+        KoreanPoolPlayer("류현진", "KBO", "한화 이글스", 84, 0.650, 4.3),
+        KoreanPoolPlayer("원태인", "KBO", "삼성 라이온즈", 82, 0.670, 4.1),
+        KoreanPoolPlayer("곽빈", "KBO", "두산 베어스", 80, 0.680, 3.6),
+        KoreanPoolPlayer("문동주", "KBO", "한화 이글스", 78, 0.690, 3.2),
+        KoreanPoolPlayer("박영현", "KBO", "KT 위즈", 77, 0.640, 2.9),
+        KoreanPoolPlayer("정우주", "KBO", "한화 이글스", 72, 0.710, 1.8),
+        KoreanPoolPlayer("황준서", "한국 고교", "장충고", 63, 0.730, 1.2)
+    )
+
+    val WORLD_LEAGUE_ROADMAP: List<WorldLeagueTrackItem> by lazy {
+        listOf(
+            // KOREA
+            WorldLeagueTrackItem(
+                id = "kr_hs",
+                country = "KR",
+                countryFlag = "🇰🇷",
+                shortName = "한국 고교리그",
+                fullName = "한국 고교야구 주말리그 & 전국대회",
+                gradeLabel = "고교 3학년",
+                gamesPerSeason = 30,
+                scaleLabel = "전국 100+ 고교 팀 규모 · 시즌 30경기",
+                reqOvr = 0,
+                targetLeagueIdx = 0,
+                teams = listOf("덕상고", "군산상일고", "덕수고", "서울고", "경기고", "광주제일고", "경북고", "경남고", "북일고", "부산고", "충암고", "휘문고", "마산고")
+            ),
+            WorldLeagueTrackItem(
+                id = "kr_col",
+                country = "KR",
+                countryFlag = "🇰🇷",
+                shortName = "한국 대학리그",
+                fullName = "한국 대학야구 U-리그",
+                gradeLabel = "대학 선수",
+                gamesPerSeason = 28,
+                scaleLabel = "전국 대학야구부 규모 · 시즌 28경기",
+                reqOvr = 64,
+                targetLeagueIdx = 3,
+                teams = listOf("연세대", "고려대", "성균관대", "한양대", "경희대", "동국대", "단국대", "인하대")
+            ),
+            WorldLeagueTrackItem(
+                id = "kr_pro",
+                country = "KR",
+                countryFlag = "🇰🇷",
+                shortName = "KBO 1군",
+                fullName = "KBO 리그 (한국 프로야구 1군)",
+                gradeLabel = "KBO 프로",
+                gamesPerSeason = 144,
+                scaleLabel = "10개 구단 체제 · 팀당 정규시즌 144경기",
+                reqOvr = 72,
+                targetLeagueIdx = 4,
+                teams = LEAGUES[4].teams
+            ),
+            // JAPAN
+            WorldLeagueTrackItem(
+                id = "jp_hs",
+                country = "JP",
+                countryFlag = "🇯🇵",
+                shortName = "일본 고교리그",
+                fullName = "일본 고교야구 지방/고시엔 사이클",
+                gradeLabel = "고교 야구부",
+                gamesPerSeason = 25,
+                scaleLabel = "전국 3,700+ 고교 야구부 규모 · 시즌 25경기",
+                reqOvr = 62,
+                targetLeagueIdx = 2,
+                teams = listOf("오사카토인고", "센다이이쿠에이고", "요코하마고", "주쿄대중경고", "고료고", "호세이대니고")
+            ),
+            WorldLeagueTrackItem(
+                id = "jp_col",
+                country = "JP",
+                countryFlag = "🇯🇵",
+                shortName = "일본 대학리그",
+                fullName = "일본 도쿄6대학 / 동도대학 리그",
+                gradeLabel = "대학 야구부",
+                gamesPerSeason = 26,
+                scaleLabel = "도쿄6대학·연맹 규모 · 시즌 26경기",
+                reqOvr = 68,
+                targetLeagueIdx = 5,
+                teams = listOf("와세다대", "게이오대", "메이지대", "도요대", "아오야마가쿠인대", "호세이대")
+            ),
+            WorldLeagueTrackItem(
+                id = "jp_pro",
+                country = "JP",
+                countryFlag = "🇯🇵",
+                shortName = "NPB 1군",
+                fullName = "NPB 센트럴·퍼시픽 리그 (12구단)",
+                gradeLabel = "NPB 1군",
+                gamesPerSeason = 143,
+                scaleLabel = "12개 구단 체제 · 팀당 정규시즌 143경기",
+                reqOvr = 78,
+                targetLeagueIdx = 5,
+                teams = LEAGUES[5].teams
+            ),
+            // USA
+            WorldLeagueTrackItem(
+                id = "us_hs",
+                country = "US",
+                countryFlag = "🇺🇸",
+                shortName = "미국 고교리그",
+                fullName = "미국 NFHS 고교 바시티 야구",
+                gradeLabel = "US High School",
+                gamesPerSeason = 30,
+                scaleLabel = "전미 16,000+ 고교 프로그램 규모 · 시즌 30경기",
+                reqOvr = 65,
+                targetLeagueIdx = 6,
+                teams = listOf("하버드-웨스트레이크", "IMG 아카데미", "마터 데이 고교", "J세라 고교", "아메리칸 헤리티지")
+            ),
+            WorldLeagueTrackItem(
+                id = "us_col",
+                country = "US",
+                countryFlag = "🇺🇸",
+                shortName = "NCAA D1",
+                fullName = "미국 NCAA Division I 대학야구",
+                gradeLabel = "NCAA D1",
+                gamesPerSeason = 56,
+                scaleLabel = "300+ NCAA D1 대학 규모 · 정규시즌 56경기",
+                reqOvr = 74,
+                targetLeagueIdx = 6,
+                teams = listOf("LSU 타이거스", "웨이크 포레스트", "플로리다 게이터스", "텍사스 롱혼스", "UCLA 브루인스", "밴더빌트 코모도어스")
+            ),
+            WorldLeagueTrackItem(
+                id = "us_pro",
+                country = "US",
+                countryFlag = "🇺🇸",
+                shortName = "MLB",
+                fullName = "MLB 메이저리그 (AL/NL 30구단)",
+                gradeLabel = "MLB 메이저리거",
+                gamesPerSeason = 162,
+                scaleLabel = "30개 구단 체제 · 팀당 정규시즌 162경기",
+                reqOvr = 85,
+                targetLeagueIdx = 7,
+                teams = LEAGUES[7].teams
+            )
+        )
+    }
+
+    val KBO_FUTURES_TRACK = WorldLeagueTrackItem(
+        id = "kr_2",
+        country = "KR",
+        countryFlag = "🇰🇷",
+        shortName = "KBO 2군",
+        fullName = "KBO 퓨처스리그 (2군)",
+        gradeLabel = "KBO 2군",
+        gamesPerSeason = 110,
+        scaleLabel = "11개 구단 체제 · 퓨처스리그 110경기",
+        reqOvr = 55,
+        targetLeagueIdx = 3,
+        teams = LEAGUES[3].teams
+    )
+
+    val MILB_AAA_TRACK = WorldLeagueTrackItem(
+        id = "us_aaa",
+        country = "US",
+        countryFlag = "🇺🇸",
+        shortName = "MiLB AAA",
+        fullName = "MiLB 트리플A",
+        gradeLabel = "마이너리그 AAA",
+        gamesPerSeason = 150,
+        scaleLabel = "트리플A 정규시즌 150경기",
+        reqOvr = 70,
+        targetLeagueIdx = 6,
+        teams = LEAGUES[6].teams
+    )
+
+    fun resolveWorldLeagueTrack(state: GameState): WorldLeagueTrackItem {
+        val p = state.player
+        val byId = WORLD_LEAGUE_ROADMAP.find { it.id == p.worldLeagueId }
+        if (byId != null) {
+            return if (byId.id == "kr_hs") {
+                val grade = p.gradeYear.coerceIn(1, 3)
+                byId.copy(gradeLabel = "고교 ${grade}학년")
+            } else byId
+        }
+        return when (p.leagueIdx) {
+            in 0..2 -> WORLD_LEAGUE_ROADMAP.first().copy(gradeLabel = "고교 ${p.gradeYear.coerceIn(1, 3)}학년")
+            3 -> KBO_FUTURES_TRACK
+            4 -> WORLD_LEAGUE_ROADMAP.first { it.id == "kr_pro" }
+            5 -> WORLD_LEAGUE_ROADMAP.first { it.id == "jp_pro" }
+            6 -> MILB_AAA_TRACK
+            7 -> WORLD_LEAGUE_ROADMAP.first { it.id == "us_pro" }
+            else -> WORLD_LEAGUE_ROADMAP.first()
+        }
+    }
 
     fun getTeamBrand(teamName: String): TeamBrand =
         TEAM_BRAND_MAP[teamName] ?: TeamBrand("⚾", 0xFF2563EBL, 0xFF94A3B8L, teamName.take(2).uppercase())

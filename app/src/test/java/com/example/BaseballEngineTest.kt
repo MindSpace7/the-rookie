@@ -1387,7 +1387,168 @@ class BaseballEngineTest {
         assertEquals(1, migrated.fanGoalLevel)
         assertEquals(archived, migrated.careerArchive)
     }
+
+    @Test
+    fun createDefaultStateAppliesRolledDraftStatsOneToOne() {
+        val rolled = BaseballEngine.rollRealisticDraftStats(role = "batter", trait = "power", random = Random(99))
+        val created = BaseballEngine.createDefaultState(
+            name = "김드래프트",
+            role = "batter",
+            pos = "3B",
+            school = "서울고",
+            trait = "power",
+            random = Random(100),
+            initialStats = rolled
+        )
+        assertEquals(rolled["contact"], created.stats["contact"])
+        assertEquals(rolled["power"], created.stats["power"])
+        assertEquals(rolled["eye"], created.stats["eye"])
+        assertEquals(rolled["speed"], created.stats["speed"])
+        assertTrue((created.stats["power"] ?: 0) >= 50)
+    }
+
+    @Test
+    fun calcNegotiationAcceptanceReflectsTermsAndCap() {
+        val base = BaseballEngine.createDefaultState(random = Random(101)).copy(
+            player = BaseballEngine.createDefaultState(random = Random(101)).player.copy(leagueIdx = 4, team = "KIA 타이거즈")
+        )
+        val offer = BaseballEngine.buildFreeAgentOffers(base, Random(102)).first()
+
+        val lowIncentive = BaseballEngine.calcNegotiationAcceptance(
+            state = base,
+            offer = offer,
+            contractYears = 2,
+            requestedSalary = offer.salary,
+            selectedClauses = emptyList(),
+            agentExtraOption = false,
+            incentiveTier = "low"
+        )
+        val highIncentive = BaseballEngine.calcNegotiationAcceptance(
+            state = base,
+            offer = offer,
+            contractYears = 6,
+            requestedSalary = (offer.salary * 1.25).toLong(),
+            selectedClauses = listOf(GameCatalog.DETAILED_CONTRACT_CLAUSES.first().label),
+            agentExtraOption = false,
+            incentiveTier = "high"
+        )
+        val overCap = BaseballEngine.calcNegotiationAcceptance(
+            state = base,
+            offer = offer,
+            contractYears = 4,
+            requestedSalary = offer.salary * 10L,
+            selectedClauses = emptyList(),
+            agentExtraOption = false,
+            incentiveTier = "std"
+        )
+
+        assertTrue(
+            "Expected friendly terms (${lowIncentive.acceptProbPct}%) > demanding terms (${highIncentive.acceptProbPct}%)",
+            lowIncentive.acceptProbPct > highIncentive.acceptProbPct
+        )
+        assertTrue("Expected over-cap prob <= 18%, got ${overCap.acceptProbPct}%", overCap.acceptProbPct <= 18)
+    }
+
+    @Test
+    fun computeEffectiveStatsMapMatchesGetEffectiveStatAcrossAllKeys() {
+        val base = BaseballEngine.createDefaultState(random = Random(103))
+        val eqItem = GameCatalog.EQUIPMENT_DB.first()
+        val buffed = base.copy(
+            equippedItems = base.equippedItems + (eqItem.slot to eqItem.id),
+            activeBuffId = GameCatalog.RANDOM_BUFFS_DB.first().id
+        )
+        val effMap = BaseballEngine.computeEffectiveStatsMap(buffed)
+        GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
+            assertEquals(
+                "Mismatch for stat key ${def.key}",
+                BaseballEngine.getEffectiveStat(buffed, def.key),
+                effMap[def.key]
+            )
+        }
+    }
+
+    @Test
+    fun v18NationalTeamRankingAndOpsWarComputeCorrectly() {
+        val rookie = BaseballEngine.createDefaultState(role = "batter", random = Random(201))
+        val rookieRanking = BaseballEngine.computeNationalTeamRanking(rookie)
+        assertEquals(7, GameCatalog.KOREAN_BATTER_POOL.size)
+        assertEquals(GameCatalog.KOREAN_BATTER_POOL.size + 1, rookieRanking.size)
+        val rookieEntry = rookieRanking.first { it.isMe }
+        assertTrue(rookieEntry.rank > 3)
+        assertTrue(BaseballEngine.getNationalTeamSelectionStatus(rookie).startsWith("국대 랭킹"))
+
+        val superstar = rookie.copy(
+            player = rookie.player.copy(leagueIdx = 7, team = "LA 다저스", worldLeagueId = "us_pro"),
+            stats = rookie.stats.mapValues { 95 },
+            seasonStats = rookie.seasonStats.copy(games = 30, pa = 120, ab = 100, hits = 38, doubles = 10, hr = 12, bb = 18)
+        )
+        val ops = BaseballEngine.calculatePlayerOPS(superstar)
+        val war = BaseballEngine.calculatePlayerWAR(superstar)
+        assertTrue("Expected superstar OPS > 1.100, got $ops", ops > 1.100)
+        assertTrue("Expected superstar WAR > 4.0, got $war", war > 4.0)
+
+        val starRanking = BaseballEngine.computeNationalTeamRanking(superstar)
+        val starEntry = starRanking.first { it.isMe }
+        assertTrue("Expected superstar rank <= 3, got ${starEntry.rank}", starEntry.rank <= 3)
+        assertEquals("🇰🇷 국가대표 발탁!", BaseballEngine.getNationalTeamSelectionStatus(superstar))
+    }
+
+    @Test
+    fun v18RealisticKoreaJapanUsaLeaguesNoCpblAndMigrationWork() {
+        assertEquals(8, GameCatalog.LEAGUES.size)
+        assertTrue("CPBL must be removed in v18", GameCatalog.LEAGUES.none { it.id == "CPBL" })
+
+        val tracks = GameCatalog.WORLD_LEAGUE_ROADMAP
+        assertEquals(9, tracks.size)
+        assertEquals(3, tracks.count { it.country == "KR" })
+        assertEquals(3, tracks.count { it.country == "JP" })
+        assertEquals(3, tracks.count { it.country == "US" })
+
+        val gamesById = tracks.associate { it.id to it.gamesPerSeason }
+        assertEquals(30, gamesById["kr_hs"])
+        assertEquals(28, gamesById["kr_col"])
+        assertEquals(144, gamesById["kr_pro"])
+        assertEquals(25, gamesById["jp_hs"])
+        assertEquals(26, gamesById["jp_col"])
+        assertEquals(143, gamesById["jp_pro"])
+        assertEquals(30, gamesById["us_hs"])
+        assertEquals(56, gamesById["us_col"])
+        assertEquals(162, gamesById["us_pro"])
+
+        val rookie = BaseballEngine.createDefaultState(role = "batter", random = Random(202))
+        val (blockedState, blockedMsg) = BaseballEngine.moveToWorldLeague(rookie, "kr_pro", Random(203))
+        assertEquals(rookie.player.leagueIdx, blockedState.player.leagueIdx)
+        assertTrue(blockedMsg.contains("진출 조건 미달"))
+
+        val star = rookie.copy(stats = rookie.stats.mapValues { 88 })
+        val (jpHsState, jpHsMsg) = BaseballEngine.moveToWorldLeague(star, "jp_hs", Random(204))
+        assertEquals("jp_hs", jpHsState.player.worldLeagueId)
+        assertEquals(25, GameCatalog.resolveWorldLeagueTrack(jpHsState).gamesPerSeason)
+        assertTrue(jpHsState.player.team in tracks.first { it.id == "jp_hs" }.teams)
+        assertTrue(jpHsMsg.contains("25경기"))
+
+        val (usColState, _) = BaseballEngine.moveToWorldLeague(star, "us_col", Random(205))
+        assertEquals("us_col", usColState.player.worldLeagueId)
+        assertEquals(56, GameCatalog.resolveWorldLeagueTrack(usColState).gamesPerSeason)
+        assertTrue(usColState.teamStandings.all { it.teamName in tracks.first { t -> t.id == "us_col" }.teams })
+
+        val (mlbState, mlbMsg) = BaseballEngine.moveToWorldLeague(star, "us_pro", Random(206))
+        assertEquals(7, mlbState.player.leagueIdx)
+        assertEquals("us_pro", mlbState.player.worldLeagueId)
+        assertEquals(162, GameCatalog.resolveWorldLeagueTrack(mlbState).gamesPerSeason)
+        assertTrue(mlbMsg.contains("162경기"))
+
+        // Legacy v17 CPBL save (leagueIdx = 8) migrates cleanly to KBO 1군 (kr_pro)
+        val legacyCpbl = rookie.copy(
+            player = rookie.player.copy(leagueIdx = 8, team = "중신 브라더스", worldLeagueId = "")
+        )
+        val migrated = com.example.data.SaveRepository.migrateToV2(legacyCpbl)
+        assertEquals(4, migrated.player.leagueIdx)
+        assertEquals("kr_pro", migrated.player.worldLeagueId)
+        assertTrue(migrated.player.team in GameCatalog.LEAGUES[4].teams)
+    }
 }
+
 
 
 

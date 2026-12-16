@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -13,8 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
-import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TrackChanges
@@ -54,7 +55,10 @@ import com.example.viewmodel.RookieViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         setContent {
             TheRookieTheme {
                 TheRookieApp()
@@ -89,6 +93,16 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
         }
     }
 
+    BackHandler(enabled = uiState.matchSim != null) {
+        if (uiState.matchSim?.finished == true) {
+            viewModel.closeMatchModal()
+        }
+    }
+    BackHandler(enabled = uiState.showRetirementModal) {
+        if (uiState.retirementIsManual || uiState.retirementFinalized) {
+            viewModel.closeRetirementModal()
+        }
+    }
     BackHandler(enabled = uiState.showGachaModal) {
         viewModel.closeGachaModal()
     }
@@ -117,6 +131,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             !uiState.showLeagueModal &&
             !uiState.showHallOfFameModal &&
             !uiState.showGachaModal &&
+            !uiState.showRetirementModal &&
             uiState.activeTab != MainTab.HOME &&
             uiState.matchSim == null &&
             uiState.careerModalMode == null
@@ -197,9 +212,6 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenInfo = { viewModel.switchMainTab(MainTab.INFO) },
                             onOpenNews = viewModel::openNewsModal,
                             onOpenLeague = viewModel::openLeagueModal,
-                            onOpenCareerModal = viewModel::openCareerModal,
-                            onOpenHallOfFame = viewModel::openHallOfFameModal,
-                            onOpenCreateModal = viewModel::openCreateModal,
                             onToast = viewModel::showToast
                         )
                         MainTab.INFO -> InfoScreen(
@@ -229,10 +241,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onRunFanEvent = viewModel::runFanEvent,
                             onRunRomanceTraining = viewModel::runRomanceTrainingEvent,
                             onRunPartTimeJob = viewModel::runPartTimeJob,
-                            onInteractBond = viewModel::interactWithBond,
-                            onOpenCreateModal = viewModel::openCreateModal,
-                            onDeleteCharacterClick = viewModel::openDeleteConfirmModal,
-                            onRequestTrade = viewModel::requestTradeOrRelease
+                            onInteractBond = viewModel::interactWithBond
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             state = state,
@@ -251,7 +260,110 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             }
         }
 
-        // Top Floating Toast Banner
+        uiState.matchSim?.let { sim ->
+            MatchSimulationModal(
+                state = state,
+                sim = sim,
+                simSpeed = uiState.simSpeed,
+                onToggleAutoPlay = viewModel::toggleMatchAutoPlay,
+                onSetSpeed = viewModel::setSimSpeed,
+                onSkipToEnd = viewModel::skipToEndMatch,
+                onClose = viewModel::closeMatchModal
+            )
+        }
+
+        uiState.careerModalMode?.let { mode ->
+            val transferStatus = remember(
+                state.player.leagueIdx,
+                state.player.gradeYear,
+                state.seasonStats.games,
+                state.date.daysToNextMatch
+            ) {
+                BaseballEngine.getTransferWindowStatus(state)
+            }
+            val effectiveOpen = transferStatus.isOpen || uiState.careerModalForceOpen
+            val effectiveReason = if (uiState.careerModalForceOpen && !transferStatus.isOpen) {
+                "🧪 테스트/공식 이벤트 모드: 협상 진행 가능"
+            } else {
+                transferStatus.reason
+            }
+            CareerNegotiationModal(
+                state = state,
+                mode = mode,
+                offers = uiState.activeOffers,
+                isTransferOpen = effectiveOpen,
+                transferReason = effectiveReason,
+                lastClauseProposal = uiState.lastClauseProposal,
+                onProposeClauses = viewModel::proposeContractClauses,
+                onClearClauseProposal = viewModel::clearClauseProposal,
+                onNegotiateOffer = viewModel::negotiateContractOffer,
+                onRejectOffer = viewModel::rejectContractOffer,
+                onDismiss = viewModel::closeCareerModal
+            )
+        }
+
+        if (uiState.showNewsModal) {
+            NewsArchiveModal(
+                newsArchive = state.newsArchive,
+                onDismiss = viewModel::closeNewsModal
+            )
+        }
+
+        if (uiState.showLeagueModal) {
+            LeagueSystemModal(
+                state = state,
+                onMoveWorldLeague = viewModel::moveToWorldLeague,
+                onDismiss = viewModel::closeLeagueModal
+            )
+        }
+
+        if (uiState.showCreateModal) {
+            CreatePlayerModal(
+                characterSlots = uiState.characterSlots,
+                activeSlotId = state.activeSlotId,
+                onSelectSlot = viewModel::switchCharacterSlot,
+                onDismiss = viewModel::closeCreateModal,
+                onCreatePlayer = viewModel::createNewPlayer,
+                onDeleteCharacterClick = viewModel::openDeleteConfirmModal
+            )
+        }
+
+        if (uiState.showHallOfFameModal) {
+            HallOfFameModal(
+                state = state,
+                onSaveNow = viewModel::saveCurrentToSlot,
+                onExportSave = { exportLauncher.launch("the_rookie_save_${state.player.name}.json") },
+                onImportSave = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+                onDismiss = viewModel::closeHallOfFameModal
+            )
+        }
+
+        if (uiState.showGachaModal) {
+            SkillGachaModal(
+                money = state.resources.money,
+                drawnCards = uiState.lastGachaDrawn,
+                onDraw = viewModel::drawSkillCards,
+                onDismiss = viewModel::closeGachaModal
+            )
+        }
+
+        if (uiState.showRetirementModal) {
+            RetirementModal(
+                state = state,
+                isManualReview = uiState.retirementIsManual,
+                isFinalized = uiState.retirementFinalized,
+                onNegotiateExtension = viewModel::negotiateContractExtension,
+                onFinalizeRetirement = viewModel::finalizeRetirement,
+                onStartManagerMode = viewModel::startManagerMode,
+                onOpenNewPlayer = {
+                    viewModel.closeRetirementModal()
+                    viewModel.openCreateModal()
+                },
+                onDismiss = viewModel::closeRetirementModal
+            )
+        }
+
+        // Top Floating Toast Banner (always above screens and full-screen overlays)
         ToastBanner(
             message = uiState.toastMessage,
             modifier = Modifier
@@ -259,112 +371,6 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                 .statusBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 12.dp)
                 .widthIn(max = 420.dp)
-        )
-    }
-
-    uiState.matchSim?.let { sim ->
-        MatchSimulationModal(
-            state = state,
-            sim = sim,
-            simSpeed = uiState.simSpeed,
-            onPitchClick = viewModel::stepSinglePitch,
-            onAtBatClick = viewModel::stepSingleAtBat,
-            onManualPlay = viewModel::executeManualMatchPlay,
-            onToggleAutoPlay = viewModel::toggleMatchAutoPlay,
-            onSetSpeed = viewModel::setSimSpeed,
-            onSkipToEnd = viewModel::skipToEndMatch,
-            onClose = viewModel::closeMatchModal
-        )
-    }
-
-    uiState.careerModalMode?.let { mode ->
-        val transferStatus = remember(
-            state.player.leagueIdx,
-            state.player.gradeYear,
-            state.seasonStats.games,
-            state.date.daysToNextMatch
-        ) {
-            BaseballEngine.getTransferWindowStatus(state)
-        }
-        val effectiveOpen = transferStatus.isOpen || uiState.careerModalForceOpen
-        val effectiveReason = if (uiState.careerModalForceOpen && !transferStatus.isOpen) {
-            "🧪 테스트/공식 이벤트 모드: 협상 진행 가능"
-        } else {
-            transferStatus.reason
-        }
-        CareerNegotiationModal(
-            mode = mode,
-            offers = uiState.activeOffers,
-            isTransferOpen = effectiveOpen,
-            transferReason = effectiveReason,
-            lastClauseProposal = uiState.lastClauseProposal,
-            onProposeClauses = viewModel::proposeContractClauses,
-            onClearClauseProposal = viewModel::clearClauseProposal,
-            onNegotiateOffer = viewModel::negotiateContractOffer,
-            onRejectOffer = viewModel::rejectContractOffer,
-            onDismiss = viewModel::closeCareerModal
-        )
-    }
-
-    if (uiState.showNewsModal) {
-        NewsArchiveModal(
-            newsArchive = state.newsArchive,
-            onDismiss = viewModel::closeNewsModal
-        )
-    }
-
-    if (uiState.showLeagueModal) {
-        LeagueSystemModal(
-            currentLeagueIdx = state.player.leagueIdx,
-            currentTeam = state.player.team,
-            currentYear = state.date.year,
-            onDismiss = viewModel::closeLeagueModal
-        )
-    }
-
-    if (uiState.showCreateModal) {
-        CreatePlayerModal(
-            characterSlots = uiState.characterSlots,
-            activeSlotId = state.activeSlotId,
-            onSelectSlot = viewModel::switchCharacterSlot,
-            onDismiss = viewModel::closeCreateModal,
-            onCreatePlayer = viewModel::createNewPlayer,
-            onDeleteCharacterClick = viewModel::openDeleteConfirmModal
-        )
-    }
-
-    if (uiState.showHallOfFameModal) {
-        HallOfFameModal(
-            state = state,
-            onSaveNow = viewModel::saveCurrentToSlot,
-            onExportSave = { exportLauncher.launch("the_rookie_save_${state.player.name}.json") },
-            onImportSave = { importLauncher.launch(arrayOf("application/json", "*/*")) },
-            onDismiss = viewModel::closeHallOfFameModal
-        )
-    }
-
-    if (uiState.showGachaModal) {
-        SkillGachaModal(
-            money = state.resources.money,
-            drawnCards = uiState.lastGachaDrawn,
-            onDraw = viewModel::drawSkillCards,
-            onDismiss = viewModel::closeGachaModal
-        )
-    }
-
-    if (uiState.showRetirementModal) {
-        RetirementModal(
-            state = state,
-            isManualReview = uiState.retirementIsManual,
-            isFinalized = uiState.retirementFinalized,
-            onNegotiateExtension = viewModel::negotiateContractExtension,
-            onFinalizeRetirement = viewModel::finalizeRetirement,
-            onStartManagerMode = viewModel::startManagerMode,
-            onOpenNewPlayer = {
-                viewModel.closeRetirementModal()
-                viewModel.openCreateModal()
-            },
-            onDismiss = viewModel::closeRetirementModal
         )
     }
 
@@ -384,7 +390,7 @@ private fun RookieBottomNav(
     onSelectTab: (MainTab) -> Unit
 ) {
     val navItems: List<Triple<MainTab, ImageVector, String>> = listOf(
-        Triple(MainTab.RECORDS, Icons.Outlined.Assignment, "기록"),
+        Triple(MainTab.RECORDS, Icons.AutoMirrored.Outlined.Assignment, "기록"),
         Triple(MainTab.GOALS, Icons.Outlined.TrackChanges, "목표"),
         Triple(MainTab.HOME, Icons.Outlined.Home, "홈"),
         Triple(MainTab.INFO, Icons.AutoMirrored.Outlined.ShowChart, "정보"),
@@ -392,54 +398,64 @@ private fun RookieBottomNav(
     )
 
     Surface(
+        modifier = Modifier.fillMaxWidth(),
         color = Color(0xF50E1016),
         border = BorderStroke(0.5.dp, BorderColor)
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(58.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.Center
         ) {
-            navItems.forEach { (tab, icon, label) ->
-                val selected = activeTab == tab
-                val tag = "nav_${tab.name.lowercase()}"
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .minimumInteractiveComponentSize()
-                        .testTag(tag)
-                        .clickable { onSelectTab(tab) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = label,
-                                tint = if (selected) AccentLime else TextSecondary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            if (tab == MainTab.GOALS && hasGoalBadge) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(AccentRed)
-                                        .align(Alignment.TopEnd)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 520.dp)
+                    .height(56.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                navItems.forEach { (tab, icon, label) ->
+                    val selected = activeTab == tab
+                    val tag = "nav_${tab.name.lowercase()}"
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .minimumInteractiveComponentSize()
+                            .testTag(tag)
+                            .clickable { onSelectTab(tab) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = if (selected) AccentLime else TextSecondary,
+                                    modifier = Modifier.size(21.dp)
                                 )
+                                if (tab == MainTab.GOALS && hasGoalBadge) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(AccentRed)
+                                            .align(Alignment.TopEnd)
+                                    )
+                                }
                             }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selected) AccentLime else TextSecondary,
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = label,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (selected) AccentLime else TextSecondary
-                        )
                     }
                 }
             }

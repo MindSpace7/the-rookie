@@ -6,12 +6,16 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 
 class SaveRepository(private val context: Context) {
+
+    private val ioMutex = Mutex()
 
     private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
@@ -36,25 +40,33 @@ class SaveRepository(private val context: Context) {
     }
 
     suspend fun loadGame(): GameState? = withContext(Dispatchers.IO) {
-        try {
-            val target = when {
-                saveFileV2.exists() -> saveFileV2
-                saveFileV1.exists() -> saveFileV1
-                else -> return@withContext null
-            }
-            val raw = target.readText(Charsets.UTF_8)
-            val parsed = adapter.fromJson(raw)
-            if (parsed != null && parsed.stats.isNotEmpty()) {
-                migrateToV2(parsed)
-            } else {
+        ioMutex.withLock {
+            try {
+                val target = when {
+                    saveFileV2.exists() -> saveFileV2
+                    saveFileV1.exists() -> saveFileV1
+                    else -> return@withLock null
+                }
+                val raw = target.readText(Charsets.UTF_8)
+                val parsed = adapter.fromJson(raw)
+                if (parsed != null && parsed.stats.isNotEmpty()) {
+                    migrateToV2(parsed)
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
                 null
             }
-        } catch (_: Exception) {
-            null
         }
     }
 
     suspend fun saveGame(state: GameState) = withContext(Dispatchers.IO) {
+        ioMutex.withLock {
+            saveGameLocked(state)
+        }
+    }
+
+    private fun saveGameLocked(state: GameState) {
         try {
             val json = adapter.toJson(state)
             writeAtomically(saveFileV2, json)
@@ -64,27 +76,35 @@ class SaveRepository(private val context: Context) {
 
     suspend fun loadCharacterSlots(activeFallback: GameState? = null): List<CharacterSlot> =
         withContext(Dispatchers.IO) {
-            try {
-                if (slotsIndexFile.exists()) {
-                    val raw = slotsIndexFile.readText(Charsets.UTF_8)
-                    val parsed = slotListAdapter.fromJson(raw)
-                    if (!parsed.isNullOrEmpty()) {
-                        return@withContext parsed
+            ioMutex.withLock {
+                try {
+                    if (slotsIndexFile.exists()) {
+                        val raw = slotsIndexFile.readText(Charsets.UTF_8)
+                        val parsed = slotListAdapter.fromJson(raw)
+                        if (!parsed.isNullOrEmpty()) {
+                            return@withLock parsed
+                        }
                     }
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
-            }
-            if (activeFallback != null) {
-                val initialSlot = buildSlotSummary(activeFallback)
-                writeSlotInternal(activeFallback)
-                saveSlotsIndexInternal(listOf(initialSlot))
-                listOf(initialSlot)
-            } else {
-                emptyList()
+                if (activeFallback != null) {
+                    val initialSlot = buildSlotSummary(activeFallback)
+                    writeSlotInternal(activeFallback)
+                    saveSlotsIndexInternal(listOf(initialSlot))
+                    listOf(initialSlot)
+                } else {
+                    emptyList()
+                }
             }
         }
 
     suspend fun saveSlotState(state: GameState): List<CharacterSlot> = withContext(Dispatchers.IO) {
+        ioMutex.withLock {
+            saveSlotStateLocked(state)
+        }
+    }
+
+    private fun saveSlotStateLocked(state: GameState): List<CharacterSlot> {
         val normalized = if (state.activeSlotId.isBlank()) {
             state.copy(activeSlotId = "slot_default")
         } else {
@@ -103,38 +123,42 @@ class SaveRepository(private val context: Context) {
             .sortedByDescending { it.updatedAt }
             .take(12)
         saveSlotsIndexInternal(updated)
-        updated
+        return updated
     }
 
     suspend fun loadSlotState(slotId: String): GameState? = withContext(Dispatchers.IO) {
-        try {
-            val f = slotFile(slotId)
-            if (!f.exists()) return@withContext null
-            val parsed = adapter.fromJson(f.readText(Charsets.UTF_8))
-            if (parsed != null && parsed.stats.isNotEmpty()) {
-                migrateToV2(parsed).copy(activeSlotId = slotId)
-            } else null
-        } catch (_: Exception) {
-            null
+        ioMutex.withLock {
+            try {
+                val f = slotFile(slotId)
+                if (!f.exists()) return@withLock null
+                val parsed = adapter.fromJson(f.readText(Charsets.UTF_8))
+                if (parsed != null && parsed.stats.isNotEmpty()) {
+                    migrateToV2(parsed).copy(activeSlotId = slotId)
+                } else null
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 
     suspend fun deleteSlotState(slotId: String): List<CharacterSlot> = withContext(Dispatchers.IO) {
-        try {
-            val f = slotFile(slotId)
-            if (f.exists()) f.delete()
-        } catch (_: Exception) {
+        ioMutex.withLock {
+            try {
+                val f = slotFile(slotId)
+                if (f.exists()) f.delete()
+            } catch (_: Exception) {
+            }
+            val current = try {
+                if (slotsIndexFile.exists()) {
+                    slotListAdapter.fromJson(slotsIndexFile.readText(Charsets.UTF_8)).orEmpty()
+                } else emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val updated = current.filterNot { it.slotId == slotId }
+            saveSlotsIndexInternal(updated)
+            updated
         }
-        val current = try {
-            if (slotsIndexFile.exists()) {
-                slotListAdapter.fromJson(slotsIndexFile.readText(Charsets.UTF_8)).orEmpty()
-            } else emptyList()
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val updated = current.filterNot { it.slotId == slotId }
-        saveSlotsIndexInternal(updated)
-        updated
     }
 
     private fun writeSlotInternal(state: GameState) {
@@ -162,7 +186,7 @@ class SaveRepository(private val context: Context) {
     }
 
     private fun buildSlotSummary(state: GameState): CharacterSlot {
-        val leagueName = GameCatalog.LEAGUES.getOrElse(state.player.leagueIdx) { GameCatalog.LEAGUES[0] }.name
+        val leagueName = GameCatalog.resolveWorldLeagueTrack(state).fullName
         return CharacterSlot(
             slotId = state.activeSlotId.ifBlank { "slot_default" },
             name = state.player.name,
@@ -179,8 +203,9 @@ class SaveRepository(private val context: Context) {
     suspend fun exportToStream(state: GameState, outputStream: OutputStream): Boolean =
         withContext(Dispatchers.IO) {
             try {
+                val json = ioMutex.withLock { adapter.toJson(state) }
                 outputStream.use { os ->
-                    os.write(adapter.toJson(state).toByteArray(Charsets.UTF_8))
+                    os.write(json.toByteArray(Charsets.UTF_8))
                 }
                 true
             } catch (_: Exception) {
@@ -195,8 +220,10 @@ class SaveRepository(private val context: Context) {
                 val parsed = adapter.fromJson(raw)
                 if (parsed != null && parsed.stats.isNotEmpty()) {
                     val migrated = migrateToV2(parsed)
-                    saveGame(migrated)
-                    saveSlotState(migrated)
+                    ioMutex.withLock {
+                        saveGameLocked(migrated)
+                        saveSlotStateLocked(migrated)
+                    }
                     migrated
                 } else {
                     null
@@ -270,9 +297,34 @@ class SaveRepository(private val context: Context) {
             } else {
                 GameCatalog.RANDOM_BUFFS_DB.first().id
             }
+            val safeLeagueIdx = if (state.player.leagueIdx in GameCatalog.LEAGUES.indices) state.player.leagueIdx else 4
+            val safeTeam = if (state.player.leagueIdx !in GameCatalog.LEAGUES.indices) {
+                GameCatalog.LEAGUES[4].teams.first()
+            } else {
+                state.player.team
+            }
+            val normalizedWorldLeagueId = when {
+                state.player.leagueIdx !in GameCatalog.LEAGUES.indices -> "kr_pro"
+                state.player.worldLeagueId.isNotBlank() &&
+                    (GameCatalog.WORLD_LEAGUE_ROADMAP.any { it.id == state.player.worldLeagueId } ||
+                        state.player.worldLeagueId == "kr_2" ||
+                        state.player.worldLeagueId == "us_aaa") -> state.player.worldLeagueId
+                safeLeagueIdx in 0..2 -> "kr_hs"
+                safeLeagueIdx == 3 -> "kr_2"
+                safeLeagueIdx == 4 -> "kr_pro"
+                safeLeagueIdx == 5 -> "jp_pro"
+                safeLeagueIdx == 6 -> "us_aaa"
+                safeLeagueIdx == 7 -> "us_pro"
+                else -> "kr_hs"
+            }
             return state.copy(
                 version = "2.0",
-                player = state.player.copy(jerseyNumber = normalizedJersey),
+                player = state.player.copy(
+                    leagueIdx = safeLeagueIdx,
+                    team = safeTeam,
+                    jerseyNumber = normalizedJersey,
+                    worldLeagueId = normalizedWorldLeagueId
+                ),
                 skills = upgradedSkills,
                 teamStandings = standings,
                 currentTrainings = trainings,

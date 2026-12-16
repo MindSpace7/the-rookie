@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.testTag
@@ -55,8 +56,8 @@ fun RecordsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("records_lazy_column"),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             when (subTab) {
                 RecordSubTab.PERSONAL -> {
@@ -281,9 +282,67 @@ fun RecordsScreen(
                 }
 
                 RecordSubTab.STANDINGS -> {
-                    val league = GameCatalog.LEAGUES.getOrElse(state.player.leagueIdx) { GameCatalog.LEAGUES[0] }
+                    val track = GameCatalog.resolveWorldLeagueTrack(state)
                     val rows = state.teamStandings.ifEmpty {
-                        BaseballEngine.buildInitialStandings(state.player.leagueIdx, state.player.team)
+                        BaseballEngine.buildInitialStandingsForTeams(track.teams, state.player.team)
+                    }
+                    val ovr = BaseballEngine.calculateOVR(state)
+                    val natRanking = BaseballEngine.computeNationalTeamRanking(state, ovr)
+                    val myNatRank = natRanking.firstOrNull { it.isMe }?.rank ?: natRanking.size
+                    val myWar = BaseballEngine.calculatePlayerWAR(state, ovr)
+                    val myOps = BaseballEngine.calculatePlayerOPS(state)
+                    item {
+                        SectionBox(borderColor = AccentCyan.copy(alpha = 0.55f)) {
+                            Column(modifier = Modifier.fillMaxWidth().testTag("records_nat_rank_card")) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "🇰🇷 대한민국 국대 선발 랭킹",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = AccentCyan
+                                    )
+                                    SecondaryDarkButton(
+                                        text = "전체 랭킹 & 로드맵",
+                                        onClick = onOpenLeagueModal
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = if (myNatRank <= 3) {
+                                        "전체 ${myNatRank}위 · 🇰🇷 국가대표 엔트리 발탁! (OVR $ovr · WAR ${fmt(myWar, 1)} · OPS ${fmt(myOps, 3)})"
+                                    } else {
+                                        "전체 ${myNatRank}위 / ${natRanking.size}명 · 선발 컷 3위 (OVR $ovr · WAR ${fmt(myWar, 1)})"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (myNatRank <= 3) AccentLime else Color(0xFFE2E8F0)
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                natRanking.take(3).forEach { top ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "${top.rank}위 [${top.league}] ${top.name} (${top.team})",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = if (top.isMe) FontWeight.ExtraBold else FontWeight.Medium,
+                                            color = if (top.isMe) AccentLime else Color(0xFFCBD5E1)
+                                        )
+                                        Text(
+                                            text = "OVR ${top.ovr} · WAR ${fmt(top.war, 1)}",
+                                            fontSize = 10.5.sp,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = AccentCyan
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                     item {
                         SectionBox {
@@ -292,7 +351,16 @@ fun RecordsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("${league.name} 팀 순위", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                Text(
+                                    text = "${track.fullName} (${track.gamesPerSeason}G)",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.width(8.dp))
                                 SecondaryDarkButton(
                                     text = "🌍 세계 리그 체계",
                                     modifier = Modifier.testTag("open_league_modal_button"),

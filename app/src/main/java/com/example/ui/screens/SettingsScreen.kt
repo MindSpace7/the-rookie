@@ -36,8 +36,8 @@ fun SettingsScreen(
             .fillMaxSize()
             .background(BgMain)
             .testTag("settings_lazy_column"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             SectionBox {
@@ -140,7 +140,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "• 타이틀: THE ROOKIE 3D 야구 육성 시뮬레이션\n" +
-                        "• 엔진 버전: v15.0 (깔끔한 홈 뷰포트 · 정보 탭 세부능력치/로스터뎁스 · 연도별 기록실 · 동적 팬 목표 · 캐릭터 삭제)\n" +
+                        "• 엔진 버전: v18.0 (한·일·미 고교·대학·프로 9개 현실 리그 · 실제 경기수(30G/144G/143G/162G) · 한국 국적 통합 국대 랭킹 · 홈/정보/중계 뷰 최적화)\n" +
                         "• 활성 선수: ${state.player.name} (${state.player.team} · ${state.player.pos} · 출신: ${state.almaMater})\n" +
                         "• 현재 모드: ${if (state.mode == "MANAGER") "👔 감독/구단주 2회차" else "⚾ 현역 선수 커리어"}\n" +
                         "• 자동 저장 상태: 기기 내 로컬 저장소 실시간 동기화 중",

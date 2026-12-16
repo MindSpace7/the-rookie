@@ -65,10 +65,11 @@ object MatchEngine {
             state.date.nextOpponent
         }
         val myTeam = if (isIntl) "대한민국 대표팀" else p.team
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
         val leagueTitle = when {
-            isIntl -> state.activeIntlEvent!!
+            isIntl -> state.activeIntlEvent.orEmpty()
             postseasonStage != null -> "🏆 $postseasonStage"
-            else -> league.name
+            else -> track.fullName
         }
         val ovr = BaseballEngine.calculateOVR(state)
         val myTeamOvr = (ovr * 0.4 + 28 + league.tier * 8).roundToInt().coerceIn(32, 92)
@@ -175,14 +176,16 @@ object MatchEngine {
         var pitcherLog = m.pitcherLog
         var lastBanner = m.lastPlayBanner
 
-        val eye = BaseballEngine.getEffectiveStat(gameState, "eye")
-        val con = BaseballEngine.getEffectiveStat(gameState, "contact")
-        val pow = BaseballEngine.getEffectiveStat(gameState, "power")
-        val spd = BaseballEngine.getEffectiveStat(gameState, "speed")
-        val rng = BaseballEngine.getEffectiveStat(gameState, "range")
-        val hnd = BaseballEngine.getEffectiveStat(gameState, "handling")
-        val vel = BaseballEngine.getEffectiveStat(gameState, "velocity")
-        val ctrl = BaseballEngine.getEffectiveStat(gameState, "control")
+        val eff = BaseballEngine.computeEffectiveStatsMap(gameState)
+        val eye = eff["eye"] ?: 20
+        val con = eff["contact"] ?: 20
+        val pow = eff["power"] ?: 20
+        val spd = eff["speed"] ?: 20
+        val rng = eff["range"] ?: 20
+        val hnd = eff["handling"] ?: 20
+        val vel = eff["velocity"] ?: 20
+        val ctrl = eff["control"] ?: 20
+        val pitStam = eff["pitchStamina"] ?: 20
         val manualBoost = sim.manualBoost
 
         val isPitchingHalf = !m.isBottom
@@ -192,7 +195,7 @@ object MatchEngine {
             m.copy(oppPitcherPitches = m.oppPitcherPitches + 1, manualBoost = null)
         }
         val formBonus = ((gameState.resources.condition - 50) + (gameState.resources.motivation - 50)) * 0.0008
-        val stamLossMult = max(0.55f, 1f - (BaseballEngine.getEffectiveStat(gameState, "pitchStamina") - 20) * 0.004f)
+        val stamLossMult = max(0.55f, 1f - (pitStam - 20) * 0.004f)
         val defSuppress = if (isPitchingHalf) {
             ((rng + hnd) * 0.5 * 0.0018) + (spd * 0.0010)
         } else {
@@ -486,17 +489,18 @@ object MatchEngine {
         if (isTop) {
             val isHeroPitching = p.role == "pitcher" && h.stamina > 18f && h.pitches < 98 && m.inning <= 6
             if (isHeroPitching) {
+                val eff = BaseballEngine.computeEffectiveStatsMap(gameState)
                 val pitchesThisAB = 3 + random.nextInt(4)
                 val nextPitches = h.pitches + pitchesThisAB
-                val stamLossMult = max(0.55f, 1f - (BaseballEngine.getEffectiveStat(gameState, "pitchStamina") - 20) * 0.004f)
+                val stamLossMult = max(0.55f, 1f - ((eff["pitchStamina"] ?: 20) - 20) * 0.004f)
                 val nextStam = max(0f, h.stamina - pitchesThisAB * 0.85f * stamLossMult)
                 h = h.copy(pitches = nextPitches, stamina = nextStam)
                 m = m.copy(myStaffPitches = m.myStaffPitches + pitchesThisAB)
 
-                val vel = BaseballEngine.getEffectiveStat(gameState, "velocity")
-                val ctrl = BaseballEngine.getEffectiveStat(gameState, "control")
-                val kStat = BaseballEngine.getEffectiveStat(gameState, "kRate")
-                val hrSup = BaseballEngine.getEffectiveStat(gameState, "hrSuppress")
+                val vel = eff["velocity"] ?: 20
+                val ctrl = eff["control"] ?: 20
+                val kStat = eff["kRate"] ?: 20
+                val hrSup = eff["hrSuppress"] ?: 20
                 val skillRatio = (((vel + ctrl + kStat) / 3.0 - 20.0) / 79.0).coerceIn(0.0, 1.0)
                 val tiredPenalty = if (nextStam < 28f) 0.06 else 0.0
 
@@ -622,10 +626,11 @@ object MatchEngine {
             val activeHomeBatter = m.homeLineup.getOrNull(m.homeBatterIdx % max(1, m.homeLineup.size))
             val isHeroBatting = p.role == "batter" && (activeHomeBatter?.isHero == true) && h.pa < 5
             if (isHeroBatting) {
-                val con = BaseballEngine.getEffectiveStat(gameState, "contact")
-                val pow = BaseballEngine.getEffectiveStat(gameState, "power")
-                val eye = BaseballEngine.getEffectiveStat(gameState, "eye")
-                val clutch = BaseballEngine.getEffectiveStat(gameState, "clutch")
+                val eff = BaseballEngine.computeEffectiveStatsMap(gameState)
+                val con = eff["contact"] ?: 20
+                val pow = eff["power"] ?: 20
+                val eye = eff["eye"] ?: 20
+                val clutch = eff["clutch"] ?: 20
                 val hasRisp = m.bases[1] || m.bases[2]
 
                 val conRatio = ((con - 20) / 79.0).coerceIn(0.0, 1.0)
@@ -917,11 +922,14 @@ object MatchEngine {
         val nextGoldMedals = state.goldMedals + if (wasIntl && isWin) 1 else 0
         val nextTitles = state.titles.toMutableList()
 
-        val league = GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }
-        val otherTeams = league.teams.filter { it != p.team }
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val effectiveTeams = track.teams.ifEmpty { GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }.teams }
+        val otherTeams = effectiveTeams.filter { it != p.team }
         val nextClubOpp = if (otherTeams.isNotEmpty()) otherTeams[random.nextInt(otherTeams.size)] else p.team
 
-        val currentStandings = if (state.teamStandings.isEmpty()) BaseballEngine.buildInitialStandings(p.leagueIdx, p.team) else state.teamStandings
+        val currentStandings = if (state.teamStandings.isEmpty()) {
+            BaseballEngine.buildInitialStandingsForTeams(effectiveTeams, p.team)
+        } else state.teamStandings
         val updatedStandings = if (wasIntl) {
             currentStandings
         } else {
@@ -1022,7 +1030,7 @@ object MatchEngine {
                     p.leagueIdx <= 2 && gamesDone == 10 -> "전국고교야구 결승"
                     p.leagueIdx in 3..4 && gamesDone > 0 && gamesDone % 12 == 0 -> "한국시리즈"
                     p.leagueIdx == 5 && gamesDone > 0 && gamesDone % 12 == 0 -> "일본시리즈"
-                    p.leagueIdx >= 6 && gamesDone > 0 && gamesDone % 12 == 0 -> "월드시리즈"
+                    p.leagueIdx in 6..7 && gamesDone > 0 && gamesDone % 12 == 0 -> "월드시리즈"
                     else -> null
                 }
                 if (triggeredStage != null) {
@@ -1067,7 +1075,7 @@ object MatchEngine {
         var nextSlump = state.slumpScore
         var nextOrder = state.battingOrder.coerceIn(1, 9)
         val leagueAvg = BaseballEngine.getLeagueAverageOvr(p.leagueIdx)
-        val leagueLabel = GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }.name
+        val leagueLabel = GameCatalog.resolveWorldLeagueTrack(state).fullName
         if (nextFutures && (h.hits >= 2 || h.hr >= 1 || h.so >= 4 || updatedOvr >= leagueAvg)) {
             nextFutures = false
             nextSlump = 0

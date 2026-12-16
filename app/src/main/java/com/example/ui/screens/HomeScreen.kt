@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,9 +45,6 @@ fun HomeScreen(
     onOpenInfo: () -> Unit,
     onOpenNews: () -> Unit,
     onOpenLeague: () -> Unit,
-    onOpenCareerModal: () -> Unit,
-    onOpenHallOfFame: () -> Unit,
-    onOpenCreateModal: () -> Unit,
     onToast: (String) -> Unit
 ) {
     val p = state.player
@@ -54,17 +53,22 @@ fun HomeScreen(
     val s = state.seasonStats
     val dowNames = remember { listOf("일", "월", "화", "수", "목", "금", "토") }
     val league = GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }
-    val ovr = remember(state.stats, state.equippedItems, state.skills, p.role) {
-        BaseballEngine.calculateOVR(state)
+    val track = remember(p.leagueIdx, p.worldLeagueId, p.gradeYear) {
+        GameCatalog.resolveWorldLeagueTrack(state)
     }
-    val radarAxes = remember(state.stats, state.equippedItems, state.skills, p.role) {
-        BaseballEngine.getRadarAxes(state)
+    val effStatsMap = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
+        BaseballEngine.computeEffectiveStatsMap(state)
+    }
+    val ovr = remember(effStatsMap, p.role) {
+        BaseballEngine.calculateOVR(state, effStatsMap)
+    }
+    val radarAxes = remember(effStatsMap, p.role) {
+        BaseballEngine.getRadarAxes(state, effStatsMap)
     }
     val isMatchToday = d.daysToNextMatch <= 0
     val isTransferOpen = remember(p.leagueIdx, p.gradeYear, s.games, d.daysToNextMatch) {
         BaseballEngine.getTransferWindowStatus(state).isOpen
     }
-    val fandomTier = remember(state.fans) { BaseballEngine.getFandomTierInfo(state.fans) }
     val activeClubTeam = if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team
     val brand = remember(activeClubTeam) { GameCatalog.getTeamBrand(activeClubTeam) }
     val dDayLabel = if (isMatchToday) {
@@ -88,16 +92,14 @@ fun HomeScreen(
             .testTag("home_lazy_column"),
         contentPadding = PaddingValues(bottom = 20.dp)
     ) {
-        // 1. 상단 3D 룸 & 캐릭터 + 레이더 차트 + 사운드 토글 + 미니 성적 (v14 날씨/장소 배경)
+        // 1. 상단 3D 룸 & 캐릭터 + 레이더 차트 + 사운드 토글 + 미니 성적 (v16 비겹침 클린 뷰포트)
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(256.dp)
             ) {
-                val powerStatVal = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
-                    BaseballEngine.getEffectiveStat(state, "power")
-                }
+                val powerStatVal = effStatsMap["power"] ?: 20
                 val weatherOpt = remember(state.weatherName) {
                     BaseballEngine.getWeatherOption(state)
                 }
@@ -120,7 +122,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
@@ -135,8 +137,24 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            Surface(
+                                color = Color(0xCC1E2633),
+                                shape = RoundedCornerShape(4.dp),
+                                modifier = Modifier
+                                    .testTag("home_league_pill")
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable(onClick = onOpenLeague)
+                            ) {
+                                Text(
+                                    text = "${track.countryFlag} ${track.shortName} (${track.gamesPerSeason}G)",
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF93C5FD),
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
                             Text(
-                                text = if (p.leagueIdx <= 2) "드래프트 D-${d.draftDday}" else "${league.name} · ${d.year}시즌",
+                                text = if (p.leagueIdx <= 2 && track.id == "kr_hs") "드래프트 D-${d.draftDday}" else "${d.year}시즌",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Color(0xFFD1D5DB)
@@ -237,96 +255,35 @@ fun HomeScreen(
                     }
                 }
 
-                // Coach Badge
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 14.dp, top = 50.dp)
-                        .clickable { onToast("감독/코치 집중 케어: 훈련 경험치 +10% 적용 중") },
-                    color = Color(0xCC14161C),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, Color(0x59FFC107))
-                ) {
-                    Text(
-                        text = "✦ 코치 1:1 ⓘ",
-                        color = Color(0xFFFDE68A),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-
-                // v8 Fan Count & Relationship Status Pills
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 14.dp, top = 76.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        modifier = Modifier
-                            .testTag("home_fan_badge")
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable {
-                                onToast("${fandomTier.tierName} · 다음 목표 ${GameCatalog.formatNumber(fandomTier.nextTarget)}명 · 경기 스폰서 +${GameCatalog.formatNumber(fandomTier.sponsorBonus)}원")
-                            },
-                        color = Color(0xCC1A1020),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color(0x66F472B6))
-                    ) {
-                        Text(
-                            text = "💖 ${GameCatalog.formatNumber(state.fans)}명 (${fandomTier.tierName.substringBefore(" ")})",
-                            color = Color(0xFFFBCFE8),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
-                        )
-                    }
-                    val relIcon = when (state.relationshipStatus) {
-                        "결혼" -> "💍"
-                        "연애중" -> "❤️"
-                        else -> "💍"
-                    }
-                    val relBorder = when (state.relationshipStatus) {
-                        "결혼" -> Color(0x88F59E0B)
-                        "연애중" -> Color(0x88FB7185)
-                        else -> Color(0x5594A3B8)
-                    }
-                    val relText = if (!state.spouseName.isNullOrBlank()) {
-                        "$relIcon ${state.relationshipStatus} · ${state.spouseName.substringBefore(" ")}"
-                    } else {
-                        "$relIcon ${state.relationshipStatus}"
-                    }
-                    Surface(
-                        modifier = Modifier
-                            .testTag("home_rel_badge")
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onToast("연애 상태: ${state.relationshipStatus} (교우 호감도 80% 연애 / 100% 결혼)") },
-                        color = Color(0xCC12141E),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, relBorder)
-                    ) {
-                        Text(
-                            text = relText,
-                            color = if (state.relationshipStatus == "싱글") Color(0xFFE2E8F0) else Color(0xFFFECDD3),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
-                        )
-                    }
-                }
-
-                // v12 National Team Status & Dynamic Rival Badges
-                val natStatusLabel = remember(state.goldMedals, ovr) {
-                    BaseballEngine.getNationalTeamStatusLabel(state)
+                // Compact Top-Left Status Badges (kept clear of center 3D player & right radar)
+                val natStatusLabel = remember(ovr, state.seasonStats, state.player.leagueIdx, state.player.worldLeagueId, state.player.role) {
+                    BaseballEngine.getNationalTeamSelectionStatus(state, ovr)
                 }
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = 14.dp, top = 102.dp),
+                        .padding(start = 12.dp, top = 48.dp)
+                        .widthIn(max = 172.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onToast("감독/코치 집중 케어: 훈련 경험치 +10% 적용 중") },
+                        color = Color(0xCC14161C),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, Color(0x59FFC107))
+                    ) {
+                        Text(
+                            text = "✦ 코치 1:1 ⓘ",
+                            color = Color(0xFFFDE68A),
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
                     Surface(
                         modifier = Modifier
                             .testTag("home_nat_badge")
@@ -341,6 +298,8 @@ fun HomeScreen(
                             color = Color(0xFFBAE6FD),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
@@ -356,14 +315,15 @@ fun HomeScreen(
                         border = BorderStroke(1.dp, Color(0x66EF4444))
                     ) {
                         Text(
-                            text = "⚔️ 라이벌: ${state.rivalName} (OVR ${state.rivalOvr})",
+                            text = "⚔️ ${state.rivalName} (OVR ${state.rivalOvr})",
                             color = Color(0xFFFECACA),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
-                    // v15 Clean active buff chip only (weather/venue popup removed for zero overlap)
                     val activeBuff = remember(state.activeBuffId) { BaseballEngine.getActiveBuff(state) }
                     if (activeBuff != null) {
                         Surface(
@@ -394,7 +354,7 @@ fun HomeScreen(
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(end = 10.dp, top = 46.dp)
+                        .padding(end = 10.dp, top = 44.dp)
                         .clickable(onClick = onOpenInfo),
                     color = Color(0xBF0C0E12),
                     shape = RoundedCornerShape(10.dp),
@@ -418,7 +378,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Bottom
                 ) {
@@ -516,7 +476,7 @@ fun HomeScreen(
                 border = BorderStroke(1.dp, BorderColor),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
                     .testTag("home_status_strip")
             ) {
                 Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
@@ -588,7 +548,7 @@ fun HomeScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 7.dp)
                     .testTag("matchday_status_banner"),
                 color = if (isMatchToday) Color(0x22EAB308) else Color(0x1822C55E),
                 shape = RoundedCornerShape(8.dp),
@@ -641,7 +601,7 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 8.dp)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 7.dp)
                     .testTag("home_v13_status_badges"),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -700,12 +660,14 @@ fun HomeScreen(
             }
         }
 
+
+
         // 3. 다음 경기 일정 / NEWS / 훈련 리롤
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 8.dp),
+                    .padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -826,7 +788,7 @@ fun HomeScreen(
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 3.5.dp)
+                    .padding(horizontal = 12.dp, vertical = 3.5.dp)
                     .minimumInteractiveComponentSize()
                     .testTag("train_card_$index")
                     .clip(RoundedCornerShape(12.dp))
@@ -937,7 +899,18 @@ private fun MiniStatusGauge(
     barColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val ratio = (value.toFloat() / maxVal.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val pct = (value.toFloat() / maxVal.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val animRatio by animateFloatAsState(targetValue = pct.coerceIn(0.03f, 1f), label = "miniGauge_$label")
+    val tierGradient = when {
+        pct >= 0.75f -> listOf(Color(0xFF10B981), Color(0xFF38BDF8))
+        pct >= 0.45f -> listOf(Color(0xFFF59E0B), Color(0xFFFBBF24))
+        else -> listOf(Color(0xFFE11D48), Color(0xFFF43F5E))
+    }
+    val valueColor = when {
+        pct >= 0.75f -> Color(0xFF34D399)
+        pct >= 0.45f -> Color(0xFFFBBF24)
+        else -> Color(0xFFF43F5E)
+    }
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -955,22 +928,23 @@ private fun MiniStatusGauge(
                 text = "$value",
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary,
+                color = valueColor,
                 fontFamily = JetBrainsMonoFamily
             )
         }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(BgTrack)
+                .height(7.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color(0xFF0A0F1C))
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(ratio)
-                    .background(barColor, RoundedCornerShape(3.dp))
+                    .fillMaxWidth(animRatio)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Brush.horizontalGradient(tierGradient))
             )
         }
     }
