@@ -54,6 +54,7 @@ data class RookieV1UiState(
     val retirementFinalized: Boolean = false,
     val lastGachaDrawn: List<OwnedSkill> = emptyList(),
     val characterSlots: List<CharacterSlot> = emptyList(),
+    val autoTrainingEnabled: Boolean = false,
     val toastMessage: String? = null
 )
 
@@ -66,6 +67,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     private var matchTickerJob: Job? = null
     private var toastClearJob: Job? = null
+    private var autoTrainJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -85,8 +87,63 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     override fun onCleared() {
+        autoTrainJob?.cancel()
+        matchTickerJob?.cancel()
         soundEngine.release()
         super.onCleared()
+    }
+
+    fun toggleAutoTraining() {
+        soundEngine.playClick()
+        val currentlyOn = _uiState.value.autoTrainingEnabled
+        if (currentlyOn) {
+            stopAutoTraining(toast = "⏸️ 훈련 자동진행 모드를 중지했습니다.")
+            return
+        }
+        val st = _uiState.value.gameState
+        if (st.date.daysToNextMatch <= 0) {
+            showToast("🏟️ 경기 당일입니다! 경기를 먼저 완료하세요.")
+            return
+        }
+        _uiState.update { it.copy(autoTrainingEnabled = true) }
+        showToast("🤖 훈련 자동진행 모드 시작! 경기일(D-0)까지 랜덤으로 자동 진행됩니다.")
+        autoTrainJob?.cancel()
+        autoTrainJob = viewModelScope.launch {
+            while (true) {
+                delay(420L)
+                val ui = _uiState.value
+                if (!ui.autoTrainingEnabled) break
+                val g = ui.gameState
+                if (g.date.daysToNextMatch <= 0 ||
+                    ui.matchSim != null ||
+                    ui.careerModalMode != null ||
+                    ui.showRetirementModal ||
+                    ui.showCreateModal
+                ) {
+                    _uiState.update { it.copy(autoTrainingEnabled = false) }
+                    if (g.date.daysToNextMatch <= 0) {
+                        showToast("🏟️ 경기일(D-0)에 도달해 자동훈련을 종료했습니다!")
+                    }
+                    break
+                }
+                if (g.resources.hp < 22) {
+                    restAndRecover()
+                } else {
+                    val count = g.currentTrainings.size.coerceAtLeast(1)
+                    val randomIdx = kotlin.random.Random.nextInt(count)
+                    executeTraining(randomIdx)
+                }
+            }
+        }
+    }
+
+    private fun stopAutoTraining(toast: String? = null) {
+        autoTrainJob?.cancel()
+        autoTrainJob = null
+        if (_uiState.value.autoTrainingEnabled) {
+            _uiState.update { it.copy(autoTrainingEnabled = false) }
+        }
+        if (toast != null) showToast(toast)
     }
 
     fun toggleSound() {
@@ -102,6 +159,9 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun switchMainTab(tab: MainTab) {
         soundEngine.playClick()
+        if (tab != MainTab.HOME && _uiState.value.autoTrainingEnabled) {
+            stopAutoTraining()
+        }
         _uiState.update { it.copy(activeTab = tab) }
     }
 
@@ -1016,6 +1076,65 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     fun playRivalryDerby() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.playRivalryDerby(it) }
 
     fun rehabInjurySession() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.rehabInjurySession(it) }
+
+    // ---- v28 ~ v30 신규 시스템 액션 ----
+
+    fun claimOneTimeMission(missionId: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.claimOneTimeMission(it, missionId)
+    }
+
+    fun unlockHardcoreAchievement(achId: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.unlockHardcoreAchievement(it, achId)
+    }
+
+    fun activateFrontOfficeCareer(roleChoice: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.activateFrontOfficeCareer(it, roleChoice)
+    }
+
+    fun runFrontOfficeAction(actionType: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.runFrontOfficeAction(it, actionType)
+    }
+
+    fun runStadiumBusinessAction(bizType: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.runStadiumBusinessAction(it, bizType)
+    }
+
+    fun runFarmAndPickAction(action: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.runFarmAndPickAction(it, action)
+    }
+
+    fun playPostseasonSeriesGame() = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.playPostseasonSeriesGame(it)
+    }
+
+    fun generateHofInductionSpeech() = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.generateHofInductionSpeech(it)
+    }
+
+    fun executeFaCompAndSalaryCap(action: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.executeFaCompAndSalaryCap(it, action)
+    }
+
+    fun runYouthAcademyAction(action: String) = applyV25EngineAction(playLevelUp = true) {
+        BaseballEngine.runYouthAcademyAction(it, action)
+    }
+
+    fun cycleLegend20Compare(step: Int) {
+        soundEngine.playClick()
+        val next = BaseballEngine.cycleLegend20Compare(_uiState.value.gameState, step)
+        _uiState.update { it.copy(gameState = next) }
+        persist(next)
+    }
+
+    fun startMultiUniverseCareer(originId: String) {
+        stopAutoTraining()
+        val current = _uiState.value.gameState
+        val (next, msg) = BaseballEngine.startMultiUniverseCareer(current, originId)
+        soundEngine.playLevelUp()
+        _uiState.update { it.copy(gameState = next) }
+        showToast(msg)
+        persist(next)
+    }
 
     fun saveCurrentToSlot() {
         val current = _uiState.value.gameState

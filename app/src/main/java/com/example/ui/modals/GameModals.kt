@@ -1,5 +1,7 @@
 package com.example.ui.modals
 
+import android.app.Activity
+import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -34,6 +37,14 @@ fun MatchSimulationModal(
     onSkipToEnd: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
+    DisposableEffect(Unit) {
+        val window = (context as? Activity)?.window
+        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     FullScreenModalOverlay(backgroundColor = Color(0xF5050608)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Compact Header
@@ -158,6 +169,24 @@ fun MatchSimulationModal(
                                 if (sim.matchPay > 0L) {
                                     Text("• 경기 승리/출전 수당: +${GameCatalog.formatNumber(sim.matchPay)}원", fontSize = 10.5.sp, color = AccentGold)
                                 }
+                                sim.postMatchInterviewMsg?.let { interview ->
+                                    Spacer(Modifier.height(4.dp))
+                                    Surface(
+                                        color = Color(0xFF0E1B2A),
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.6f)),
+                                        modifier = Modifier.fillMaxWidth().testTag("match_post_interview_banner")
+                                    ) {
+                                        Text(
+                                            text = "🎙️ 돌발 인터뷰: $interview",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AccentCyan,
+                                            lineHeight = 13.sp,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                         Spacer(Modifier.height(4.dp))
@@ -206,7 +235,7 @@ fun CreatePlayerModal(
     var role by remember { mutableStateOf("batter") }
     var pos by remember { mutableStateOf("1B") }
     var school by remember { mutableStateOf("RANDOM") }
-    var trait by remember { mutableStateOf("balanced") }
+    val trait = remember { GameCatalog.TRAIT_ORIGINS.random().first }
     var statSeed by remember { mutableIntStateOf(1) }
 
     val posList = if (role == "batter") GameCatalog.BATTER_POSITIONS else GameCatalog.PITCHER_POSITIONS
@@ -220,26 +249,26 @@ fun CreatePlayerModal(
         } else {
             listOf("velocity", "control", "movement", "breaking", "kRate", "pitchStamina", "mental")
         }
-        (keys.sumOf { rolledStats[it] ?: 45 }.toDouble() / keys.size).roundToInt().coerceIn(1, 99)
+        (keys.sumOf { rolledStats[it] ?: 34 }.toDouble() / keys.size).roundToInt().coerceIn(1, 99)
     }
     val previewStats = remember(rolledStats, role) {
         if (role == "batter") {
             listOf(
-                "컨택" to (rolledStats["contact"] ?: 50),
-                "파워" to (rolledStats["power"] ?: 50),
-                "선구안" to (rolledStats["eye"] ?: 50),
-                "주력" to (rolledStats["speed"] ?: 50),
-                "핸들링" to (rolledStats["handling"] ?: 50),
-                "클러치" to (rolledStats["clutch"] ?: 50)
+                "컨택" to (rolledStats["contact"] ?: 34),
+                "파워" to (rolledStats["power"] ?: 34),
+                "선구안" to (rolledStats["eye"] ?: 34),
+                "주력" to (rolledStats["speed"] ?: 34),
+                "핸들링" to (rolledStats["handling"] ?: 34),
+                "클러치" to (rolledStats["clutch"] ?: 34)
             )
         } else {
             listOf(
-                "구속" to (rolledStats["velocity"] ?: 50),
-                "제구" to (rolledStats["control"] ?: 50),
-                "구위" to (rolledStats["movement"] ?: 50),
-                "체력" to (rolledStats["pitchStamina"] ?: 50),
-                "탈삼진" to (rolledStats["kRate"] ?: 50),
-                "멘탈" to (rolledStats["mental"] ?: 50)
+                "구속" to (rolledStats["velocity"] ?: 34),
+                "제구" to (rolledStats["control"] ?: 34),
+                "구위" to (rolledStats["movement"] ?: 34),
+                "체력" to (rolledStats["pitchStamina"] ?: 34),
+                "탈삼진" to (rolledStats["kRate"] ?: 34),
+                "멘탈" to (rolledStats["mental"] ?: 34)
             )
         }
     }
@@ -464,19 +493,6 @@ fun CreatePlayerModal(
                                 }
                             }
                         }
-
-                        Spacer(Modifier.height(10.dp))
-                        Text("유망주 배경", fontSize = 12.sp, color = TextSecondary)
-                        Spacer(Modifier.height(6.dp))
-                        GameCatalog.TRAIT_ORIGINS.forEach { (code, label) ->
-                            SecondaryDarkButton(
-                                text = label,
-                                active = trait == code,
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
-                            ) {
-                                trait = code
-                            }
-                        }
                     }
 
                     // v16 Randomizer Controls & Live 1:1 Stat Preview Grid
@@ -515,14 +531,13 @@ fun CreatePlayerModal(
                                 school = picked.first
                             }
                             SecondaryDarkButton(
-                                text = "🎲 포지션·특성",
+                                text = "🎲 포지션 랜덤",
                                 modifier = Modifier.weight(1.1f).testTag("create_pos_trait_random_btn")
                             ) {
                                 val nextRole = if (kotlin.random.Random.nextBoolean()) "batter" else "pitcher"
                                 role = nextRole
                                 val pList = if (nextRole == "batter") GameCatalog.BATTER_POSITIONS else GameCatalog.PITCHER_POSITIONS
                                 pos = pList.random().first
-                                trait = GameCatalog.TRAIT_ORIGINS.random().first
                                 statSeed += 1
                             }
                             SecondaryDarkButton(
@@ -559,7 +574,7 @@ fun CreatePlayerModal(
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.Black,
                                                     fontFamily = JetBrainsMonoFamily,
-                                                    color = if (valNum >= 60) AccentLime else Color.White
+                                                    color = if (valNum >= 40) AccentLime else Color.White
                                                 )
                                             }
                                         }

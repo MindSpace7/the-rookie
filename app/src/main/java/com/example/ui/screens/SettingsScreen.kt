@@ -18,6 +18,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.HorizontalDivider
+import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.ui.theme.*
 
@@ -32,7 +34,15 @@ fun SettingsScreen(
     onOpenTestCareerModal: () -> Unit,
     onOpenHallOfFame: () -> Unit,
     onOpenRetirementModal: () -> Unit,
-    onDeleteCharacterClick: () -> Unit = {}
+    onDeleteCharacterClick: () -> Unit = {},
+    onPlayPostseasonGame: () -> Unit = {},
+    onActivateFrontOffice: (String) -> Unit = {},
+    onRunFrontOfficeAction: (String) -> Unit = {},
+    onRunStadiumAction: (String) -> Unit = {},
+    onRunFarmPickAction: (String) -> Unit = {},
+    onExecuteFaCapAction: (String) -> Unit = {},
+    onRunYouthAcademyAction: (String) -> Unit = {},
+    onStartMultiUniverse: (String) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -157,6 +167,124 @@ fun SettingsScreen(
         }
 
         item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_v30_franchise_hub_card"),
+                color = BgCard,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.45f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("🏆 포스트시즌 단기전 (3선승)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
+                            Text(
+                                text = "${state.postseasonStage} (${state.postseasonWins}승 ${state.postseasonLosses}패) · 우승 ${state.postseasonChampionships}회",
+                                fontSize = 9.5.sp,
+                                fontFamily = NumericFontFamily,
+                                color = TextSecondary
+                            )
+                        }
+                        Surface(
+                            onClick = onPlayPostseasonGame,
+                            color = AccentGold,
+                            shape = RoundedCornerShape(7.dp),
+                            modifier = Modifier.minimumInteractiveComponentSize().testTag("postseason_play_button")
+                        ) {
+                            Text(
+                                text = "단기전 1G",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = BgMain,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
+                    Text(
+                        text = "🏟️ 구장 Lv.${state.stadiumLevel}/5 · 지명권 ${state.draftPickTokens}장 · 유망주 ${state.farmProspects}명",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CompactSettingsHubButton("구장 업글", Modifier.weight(1f).testTag("stadium_upgrade_button")) { onRunStadiumAction("STADIUM") }
+                        CompactSettingsHubButton("수익 수금", Modifier.weight(1f).testTag("stadium_collect_button")) { onRunStadiumAction("COLLECT_REVENUE") }
+                        CompactSettingsHubButton("지명권 확보", Modifier.weight(1f).testTag("farm_trade_pick_button")) { onRunFarmPickAction("TRADE_PICK") }
+                        CompactSettingsHubButton("유망주 승격", Modifier.weight(1f).testTag("farm_promote_button")) { onRunFarmPickAction("PROMOTE_PROSPECT") }
+                    }
+
+                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
+                    Text(
+                        text = "🏛️ 프런트 [${if (state.frontOfficeActive) state.frontOfficeRoleTitle else "미취임"}] · 자금 ${GameCatalog.formatNumber(state.clubBudgetMan)}만",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentCyan
+                    )
+                    if (!state.frontOfficeActive) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            CompactSettingsHubButton("감독 취임", Modifier.weight(1f).testTag("fo_manager_btn")) { onActivateFrontOffice("MANAGER") }
+                            CompactSettingsHubButton("단장(GM) 취임", Modifier.weight(1f).testTag("fo_gm_btn")) { onActivateFrontOffice("GM") }
+                            CompactSettingsHubButton("구단주 취임", Modifier.weight(1f).testTag("fo_owner_btn")) { onActivateFrontOffice("OWNER") }
+                        }
+                    } else {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            CompactSettingsHubButton("신인 지명", Modifier.weight(1f).testTag("fo_draft_btn")) { onRunFrontOfficeAction("DRAFT") }
+                            CompactSettingsHubButton("용병 영입", Modifier.weight(1f).testTag("fo_foreign_btn")) { onRunFrontOfficeAction("FOREIGN") }
+                            CompactSettingsHubButton("구단 시즌", Modifier.weight(1f).testTag("fo_sim_btn")) { onRunFrontOfficeAction("SEASON_SIM") }
+                        }
+                    }
+
+                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
+                    Text(
+                        text = "💼 샐러리캡 ${GameCatalog.formatNumber(state.currentPayrollMan)}/${GameCatalog.formatNumber(state.salaryCapLimitMan)}만 · 🎓 유스 ${if (state.academyFounded) "Lv.${state.academyLevel} (${state.academyDisciples.size}명)" else "미창단"}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentLime
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CompactSettingsHubButton("FA 대형계약", Modifier.weight(1f).testTag("cap_sign_fa_btn")) { onExecuteFaCapAction("SIGN_BIG_FA") }
+                        CompactSettingsHubButton("캡 초기화", Modifier.weight(1f).testTag("cap_reset_btn")) { onExecuteFaCapAction("RESET_CAP") }
+                        CompactSettingsHubButton(
+                            if (state.academyFounded) "유스 승격" else "유스 창단",
+                            Modifier.weight(1f).testTag("youth_found_btn")
+                        ) { onRunYouthAcademyAction("FOUND") }
+                        CompactSettingsHubButton("1R 제자육성", Modifier.weight(1f).testTag("youth_train_btn")) { onRunYouthAcademyAction("TRAIN_DISCIPLE") }
+                    }
+
+                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🌐 멀티 유니버스 스타트", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFD8B4FE))
+                        Text("극악 (HELL EXP)", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AccentGold)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        GameCatalog.MULTI_UNIVERSE_PRESETS.forEach { preset ->
+                            val isSelected = state.selectedUniverseOrigin == preset.id
+                            CompactSettingsHubButton(
+                                text = preset.label.take(5),
+                                active = isSelected,
+                                modifier = Modifier.weight(1f).testTag("universe_${preset.id}")
+                            ) { onStartMultiUniverse(preset.id) }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             CompactSettingsCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -165,7 +293,7 @@ fun SettingsScreen(
                 ) {
                     Text("빌드 정보", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text(
-                        text = "v28.0 · 자동저장 ON",
+                        text = "v30.0 · 자동저장 ON",
                         fontSize = 9.5.sp,
                         fontFamily = NumericFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -181,6 +309,36 @@ fun SettingsScreen(
                     lineHeight = 14.sp
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactSettingsHubButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    active: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        color = if (active) Color(0x28B4F51E) else BgSub,
+        shape = RoundedCornerShape(7.dp),
+        border = BorderStroke(1.dp, if (active) AccentLime else BorderColor),
+        modifier = modifier.minimumInteractiveComponentSize()
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (active) AccentLime else Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

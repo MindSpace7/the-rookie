@@ -39,31 +39,31 @@ object BaseballEngine {
         GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
             val key = def.key
             val base = when {
-                !isPitcher && key in battingKeys -> 48 + random.nextInt(0, 14) // 48..61
-                isPitcher && key in pitchingKeys -> 50 + random.nextInt(0, 14) // 50..63
-                !isPitcher && key in pitchingKeys -> 38 + random.nextInt(0, 10) // 38..47
-                isPitcher && key in battingKeys -> 38 + random.nextInt(0, 11) // 38..48
-                else -> 46 + random.nextInt(0, 14) // passive & defense 46..59
+                !isPitcher && key in battingKeys -> 32 + random.nextInt(0, 8) // 32..39
+                isPitcher && key in pitchingKeys -> 32 + random.nextInt(0, 8) // 32..39
+                !isPitcher && key in pitchingKeys -> 27 + random.nextInt(0, 7) // 27..33
+                isPitcher && key in battingKeys -> 27 + random.nextInt(0, 7) // 27..33
+                else -> 30 + random.nextInt(0, 8) // passive & defense 30..37
             }
             val traitBonus = when (trait) {
                 "power" -> when (key) {
-                    "power", "velocity" -> 5
-                    "launchAngle", "kRate" -> 3
+                    "power", "velocity" -> 3
+                    "launchAngle", "kRate" -> 2
                     else -> 0
                 }
                 "tech" -> when (key) {
-                    "contact", "control" -> 5
-                    "eye", "pitchCtrl", "handling" -> 3
+                    "contact", "control" -> 3
+                    "eye", "pitchCtrl", "handling" -> 2
                     else -> 0
                 }
                 "workhorse" -> when (key) {
-                    "stamina", "pitchStamina", "mental" -> 5
-                    "clutch", "teamwork" -> 3
+                    "stamina", "pitchStamina", "mental" -> 3
+                    "clutch", "teamwork" -> 2
                     else -> 0
                 }
                 else -> 1
             }
-            out[key] = (base + traitBonus).coerceIn(30, 75)
+            out[key] = (base + traitBonus).coerceIn(22, 44)
         }
         return out
     }
@@ -88,31 +88,31 @@ object BaseballEngine {
         val statExp = mutableMapOf<String, Int>()
         if (initialStats != null) {
             GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
-                val exact = initialStats[def.key] ?: (45 + random.nextInt(0, 11))
+                val exact = initialStats[def.key] ?: (31 + random.nextInt(0, 8))
                 stats[def.key] = exact.coerceIn(1, 99)
                 statExp[def.key] = 0
             }
         } else {
             GameCatalog.ALL_STAT_DEFINITIONS.forEach { def ->
-                stats[def.key] = 20 + random.nextInt(-2, 4)
+                stats[def.key] = 30 + random.nextInt(0, 9) // 30..38 (평균 30대)
                 statExp[def.key] = 0
             }
 
             when (trait) {
                 "power" -> {
-                    stats["power"] = (stats["power"] ?: 20) + 6
-                    stats["velocity"] = (stats["velocity"] ?: 20) + 6
-                    stats["launchAngle"] = (stats["launchAngle"] ?: 20) + 4
+                    stats["power"] = (stats["power"] ?: 33) + 3
+                    stats["velocity"] = (stats["velocity"] ?: 33) + 3
+                    stats["launchAngle"] = (stats["launchAngle"] ?: 33) + 2
                 }
                 "tech" -> {
-                    stats["contact"] = (stats["contact"] ?: 20) + 6
-                    stats["control"] = (stats["control"] ?: 20) + 6
-                    stats["eye"] = (stats["eye"] ?: 20) + 5
+                    stats["contact"] = (stats["contact"] ?: 33) + 3
+                    stats["control"] = (stats["control"] ?: 33) + 3
+                    stats["eye"] = (stats["eye"] ?: 33) + 2
                 }
                 "workhorse" -> {
-                    stats["stamina"] = (stats["stamina"] ?: 20) + 7
-                    stats["pitchStamina"] = (stats["pitchStamina"] ?: 20) + 7
-                    stats["mental"] = (stats["mental"] ?: 20) + 6
+                    stats["stamina"] = (stats["stamina"] ?: 33) + 3
+                    stats["pitchStamina"] = (stats["pitchStamina"] ?: 33) + 3
+                    stats["mental"] = (stats["mental"] ?: 33) + 2
                 }
             }
         }
@@ -214,7 +214,15 @@ object BaseballEngine {
             weatherName = wPicked.name,
             weatherIcon = wPicked.icon,
             venue = GameCatalog.VENUES_DB[random.nextInt(GameCatalog.VENUES_DB.size)],
-            activeBuffId = GameCatalog.RANDOM_BUFFS_DB[random.nextInt(GameCatalog.RANDOM_BUFFS_DB.size)].id
+            activeBuffId = GameCatalog.RANDOM_BUFFS_DB[random.nextInt(GameCatalog.RANDOM_BUFFS_DB.size)].id,
+            allStarFanVotes = 0,
+            allStarVoteRank = 99,
+            allStarSelected = false,
+            ownedClubName = pickedSchool,
+            careerMoments = listOf("${pickedSchool} 1학년 야구부 입단 · 신인 커리어 개시"),
+            academyName = "${name.trim().ifEmpty { "이제한" }} 베이스볼 아카데미",
+            academyDisciples = listOf(AcademyDisciple("서준호 (18세 · 유격수)", "S급 제자", "드래프트 대기")),
+            selectedUniverseOrigin = "kr_hs"
         )
         return baseState.copy(currentTrainings = generate4Trainings(baseState, random))
     }
@@ -484,7 +492,20 @@ object BaseballEngine {
     fun getTrainingKey(tr: TrainingOption): String =
         if (tr.isEvent && tr.bondId != null) "bond_${tr.bondId}" else tr.title
 
-    fun getTrainingLevelBonusPct(lv: Int): Int = ((lv.coerceIn(1, 5) - 1) * 15)
+    fun getTrainingLevelBonusPct(lv: Int): Int = ((lv.coerceIn(1, 10) - 1) * 10)
+
+    fun getRequiredTrainingXp(lv: Int): Int = when (lv.coerceIn(1, 10)) {
+        1 -> 100
+        2 -> 180
+        3 -> 280
+        4 -> 400
+        5 -> 550
+        6 -> 730
+        7 -> 950
+        8 -> 1200
+        9 -> 1500
+        else -> 1500
+    }
 
     fun generate4Trainings(state: GameState, random: Random = Random.Default): List<TrainingOption> {
         val isBat = state.player.role == "batter"
@@ -514,12 +535,13 @@ object BaseballEngine {
 
         val pool = rawPool.map { tr ->
             if (tr.stats.isEmpty()) {
-                tr.copy(lv = 0, prog = 0)
+                tr.copy(lv = 0, prog = 0, reqXp = 0)
             } else {
                 val key = getTrainingKey(tr)
-                val lv = (state.trainingLevels[key] ?: 1).coerceIn(1, 5)
-                val prog = if (lv >= 5) 0 else (state.trainingProgress[key] ?: 0).coerceIn(0, 2)
-                tr.copy(lv = lv, prog = prog)
+                val lv = (state.trainingLevels[key] ?: 1).coerceIn(1, 10)
+                val reqXp = getRequiredTrainingXp(lv)
+                val prog = if (lv >= 10) reqXp else (state.trainingProgress[key] ?: 0).coerceAtLeast(0)
+                tr.copy(lv = lv, prog = prog, reqXp = reqXp)
             }
         }
 
@@ -568,37 +590,28 @@ object BaseballEngine {
 
         val formBonus = (r.motivation - 50) * 0.002 + (r.condition - 50) * 0.0015
         val roll = random.nextDouble() + formBonus
+        // 훈련 실패 없음: 항상 1배 이상 성공 보장
         val mult = if (tr.stats.isEmpty()) {
             1
         } else {
             when {
-                roll < 0.42 -> 0
-                roll < 0.80 -> 1
-                roll < 0.94 -> 2
-                roll < 0.975 -> 3
-                roll < 0.992 -> 4
+                roll < 0.72 -> 1
+                roll < 0.90 -> 2
+                roll < 0.96 -> 3
+                roll < 0.99 -> 4
                 else -> 5
             }
         }
         val multLabel = when (mult) {
-            0 -> "😅 훈련 실패 · 기본 달성 (0.5배 EXP)"
-            1 -> "💦 고된 훈련 (1배)"
+            1 -> "💦 착실한 훈련 (1배)"
             2 -> "⚡ 집중 돌파 (2배)"
             3 -> "🔥 한계 돌파! (3배)"
             4 -> "💎 초월 각성! (4배)"
             else -> "👑 전설의 5배 각성!!"
         }
 
-        val motDeltaFromPerf = if (tr.stats.isEmpty()) 0 else when {
-            mult == 0 -> -3
-            mult >= 3 -> 10
-            else -> 2
-        }
-        val condDeltaFromPerf = if (tr.stats.isEmpty()) 0 else when {
-            mult == 0 -> -2
-            mult >= 3 -> 4
-            else -> 1
-        }
+        val motDeltaFromPerf = if (tr.stats.isEmpty()) 0 else if (mult >= 3) 10 else 2
+        val condDeltaFromPerf = if (tr.stats.isEmpty()) 0 else if (mult >= 3) 4 else 1
 
         val nextHp = (r.hp + hpCost).coerceIn(0, r.maxHp)
         val nextMot = (r.motivation + tr.mot + motDeltaFromPerf).coerceIn(10, 100)
@@ -610,36 +623,44 @@ object BaseballEngine {
         val workingTrainProg = state.trainingProgress.toMutableMap()
         val leveledUp = mutableListOf<String>()
         var trainLevelUpMsg: String? = null
+        var gainedTrainXp = 0
 
         if (tr.stats.isNotEmpty()) {
             val trainKey = getTrainingKey(tr)
-            val curTrainLv = (workingTrainLevels[trainKey] ?: 1).coerceIn(1, 5)
-            val curTrainProg = if (curTrainLv >= 5) 0 else (workingTrainProg[trainKey] ?: 0).coerceIn(0, 2)
+            var curTrainLv = (workingTrainLevels[trainKey] ?: 1).coerceIn(1, 10)
+            var curTrainXp = if (curTrainLv >= 10) 0 else (workingTrainProg[trainKey] ?: 0).coerceAtLeast(0)
             val trainLevelBonusPct = getTrainingLevelBonusPct(curTrainLv)
 
             val baseExp = 10 + (r.motivation * 0.08).toInt()
             val multPct = getTrainingExpMultiplierPct(state) + trainLevelBonusPct
-            val effectiveMult = if (mult == 0) 0.5 else mult.toDouble()
-            val gainedExp = max(4, (baseExp * effectiveMult * (1.0 + multPct / 100.0)).roundToInt())
+            val gainedExp = max(4, (baseExp * mult.toDouble() * (1.0 + multPct / 100.0)).roundToInt())
             tr.stats.forEach { key ->
                 if (applyStatExp(workingStats, workingExp, key, gainedExp)) {
                     leveledUp.add(GameCatalog.getStatKoreanName(key))
                 }
             }
 
-            if (curTrainLv < 5) {
-                val nextProg = curTrainProg + 1
-                if (nextProg >= 3) {
-                    val newLv = (curTrainLv + 1).coerceAtMost(5)
-                    workingTrainLevels[trainKey] = newLv
-                    workingTrainProg[trainKey] = 0
-                    trainLevelUpMsg = "🎉 [${tr.title}] Lv.$newLv 달성! (추가 EXP +${getTrainingLevelBonusPct(newLv)}%)"
-                } else {
-                    workingTrainLevels[trainKey] = curTrainLv
-                    workingTrainProg[trainKey] = nextProg
+            if (curTrainLv < 10) {
+                // 훈련 레벨업용 랜덤 XP (극악 확률 분포, 실패 없음)
+                val xpRoll = random.nextInt(1, 101)
+                gainedTrainXp = when {
+                    xpRoll <= 65 -> random.nextInt(1, 4)   // 1~3 XP (65%)
+                    xpRoll <= 90 -> random.nextInt(4, 9)   // 4~8 XP (25%)
+                    xpRoll <= 98 -> random.nextInt(9, 15)  // 9~14 XP (8%)
+                    else -> random.nextInt(15, 25)         // 15~24 XP (2% 대박)
+                } + if (mult >= 3) 2 else 0
+                curTrainXp += gainedTrainXp
+                var reqXp = getRequiredTrainingXp(curTrainLv)
+                while (curTrainLv < 10 && curTrainXp >= reqXp) {
+                    curTrainXp -= reqXp
+                    curTrainLv += 1
+                    trainLevelUpMsg = "🎉 [${tr.title}] Lv.$curTrainLv 달성! (보너스 +${getTrainingLevelBonusPct(curTrainLv)}%)"
+                    reqXp = getRequiredTrainingXp(curTrainLv)
                 }
+                workingTrainLevels[trainKey] = curTrainLv
+                workingTrainProg[trainKey] = if (curTrainLv >= 10) 0 else curTrainXp
             } else {
-                workingTrainLevels[trainKey] = 5
+                workingTrainLevels[trainKey] = 10
                 workingTrainProg[trainKey] = 0
             }
         }
@@ -647,12 +668,13 @@ object BaseballEngine {
         var nextMoney = r.money
         var seasonEarned = state.seasonStats.moneyEarned
         var careerEarned = state.careerStats.moneyEarned
+        val trainXpSuffix = if (gainedTrainXp > 0) " · 훈련XP +$gainedTrainXp" else ""
         var toastMsg = if (tr.stats.isEmpty()) {
             "${tr.title} 완료! (HP ${if (hpCost >= 0) "+$hpCost" else "$hpCost"})"
         } else if (leveledUp.isNotEmpty()) {
-            "$multLabel · [${leveledUp.joinToString(", ")}] 상승! (HP $hpCost)"
+            "$multLabel · [${leveledUp.joinToString(", ")}] 상승!$trainXpSuffix (HP $hpCost)"
         } else {
-            "$multLabel · ${tr.title} 완료 (HP $hpCost)"
+            "$multLabel · ${tr.title} 완료$trainXpSuffix (HP $hpCost)"
         }
         if (trainLevelUpMsg != null) {
             toastMsg = "$trainLevelUpMsg | $toastMsg"
@@ -664,7 +686,7 @@ object BaseballEngine {
             nextMoney += earned
             seasonEarned += earned
             careerEarned += earned
-            toastMsg = "아르바이트 완료! +${GameCatalog.formatNumber(earned)}원 획득 (수익보너스 +$incomePct%)"
+            toastMsg = "아르바이트 완료! +${GameCatalog.formatNumber(earned)}원 획득 (수익보너스 +$incomePct%)$trainXpSuffix"
             if (trainLevelUpMsg != null) toastMsg = "$trainLevelUpMsg | $toastMsg"
         }
 
@@ -971,39 +993,9 @@ object BaseballEngine {
         val nextHp = (state.resources.hp + fac.hpDelta).coerceIn(0, state.resources.maxHp)
         val nextCond = (state.resources.condition + fac.condDelta).coerceIn(0, 100)
         val nextMotBase = (state.resources.motivation + fac.motiDelta).coerceIn(0, 100)
-        val failRate = if (isRecovery) 0.15 else (0.25 + random.nextDouble() * 0.45)
-        val roll = random.nextDouble()
         val hpSign = if (fac.hpDelta > 0) "+" else ""
-        if (roll < failRate) {
-            val failExp = if (isRecovery) 4 else max(4, (getCoreFacilityBaseExp(lv) * 0.5).roundToInt())
-            val workingStatsFail = state.stats.toMutableMap()
-            val workingExpFail = state.statExp.toMutableMap()
-            val leveledFail = mutableListOf<String>()
-            fac.stats.forEach { statKey ->
-                if (applyStatExp(workingStatsFail, workingExpFail, statKey, failExp)) {
-                    leveledFail.add(GameCatalog.getStatKoreanName(statKey))
-                }
-            }
-            val failLvMsg = if (leveledFail.isNotEmpty()) " · 🎉 ${leveledFail.joinToString(", ")} 상승!" else ""
-            val nextState = state.copy(
-                resources = state.resources.copy(
-                    hp = nextHp,
-                    motivation = max(10, nextMotBase - 2),
-                    condition = nextCond
-                ),
-                stats = workingStatsFail,
-                statExp = workingExpFail,
-                seasonStats = state.seasonStats.copy(trains = state.seasonStats.trains + 1),
-                careerStats = state.careerStats.copy(trains = state.careerStats.trains + 1)
-            )
-            return TrainingOutcome(
-                newState = updateMissionProgress(nextState, "trains", 1),
-                toast = "😅 [${fac.name}] 난조 · 기본 달성! (EXP +$failExp · HP $hpSign${fac.hpDelta})$failLvMsg",
-                soundHint = if (leveledFail.isNotEmpty()) TrainingSoundHint.LEVEL_UP else TrainingSoundHint.CLICK,
-                multiplier = 0
-            )
-        }
 
+        // 훈련 실패 없음: 항상 1배 이상 성공 보장
         val multRoll = random.nextDouble()
         val mult = when {
             multRoll < 0.015 -> 5
@@ -1180,7 +1172,7 @@ object BaseballEngine {
             newsArchive = (listOf(article) + state.newsArchive).take(25)
         )
         val (synced, investNotice) = syncAutoInvestments(updated)
-        return synced to (investNotice ?: headline)
+        return synced to if (investNotice != null) "$headline\n$investNotice" else headline
     }
 
     fun runRomanceTrainingEvent(state: GameState): Pair<GameState, String> {
@@ -2587,6 +2579,7 @@ object BaseballEngine {
             val hits = max(6, (ab * avgNum).roundToInt())
             val hr = max(1, ((26 - idx * 3) * (gamesScale / 120.0)).roundToInt())
             val rbi = max(4, ((88 - idx * 10) * (gamesScale / 120.0)).roundToInt())
+            val runs = max(4, ((76 - idx * 8) * (gamesScale / 120.0)).roundToInt())
             val sb = max(1, ((22 - idx * 2) * (gamesScale / 120.0)).roundToInt())
             val opsNum = (avgNum * 2.45 + hr * 0.012).coerceIn(0.620, 1.120)
             val wrcPlus = ((opsNum / 0.740) * 100.0).roundToInt().coerceIn(70, 210)
@@ -2604,6 +2597,7 @@ object BaseballEngine {
                     isMe = false,
                     ab = ab,
                     hits = hits,
+                    runs = runs,
                     sb = sb,
                     wrcPlus = wrcPlus,
                     war = ((war * 10.0).roundToInt() / 10.0)
@@ -2630,6 +2624,7 @@ object BaseballEngine {
                     isMe = true,
                     ab = s.ab,
                     hits = s.hits,
+                    runs = s.runs,
                     sb = s.sb,
                     wrcPlus = myWrcPlus,
                     war = ((myWar * 10.0).roundToInt() / 10.0)
@@ -2656,10 +2651,13 @@ object BaseballEngine {
             val wins = max(1, ((14 - idx * 2) * (gamesScale / 120.0)).roundToInt())
             val losses = max(1, ((3 + idx) * (gamesScale / 120.0)).roundToInt())
             val saves = if (role == "CL") max(2, ((28 - idx * 2) * (gamesScale / 120.0)).roundToInt()) else 0
+            val holds = if (role == "RP") max(2, ((24 - idx * 2) * (gamesScale / 120.0)).roundToInt()) else 0
             val ipDouble = max(10.0, ((if (role == "SP") 148.0 else 58.0) - idx * 7.5) * (gamesScale / 120.0))
             val ipOuts = (ipDouble * 3.0).roundToInt()
             val ipStr = "${ipOuts / 3}.${ipOuts % 3}"
             val so = max(12, ((164 - idx * 19) * (gamesScale / 120.0)).roundToInt())
+            val runsAllowed = max(3, ((eraVal * (ipOuts / 27.0)) * 1.12).roundToInt())
+            val saGu = max(1, ((5 + idx) * (gamesScale / 120.0)).roundToInt())
             val whipVal = (0.94 + idx * 0.08).coerceIn(0.82, 1.55)
             val k9Val = if (ipOuts > 0) (so * 27.0) / ipOuts else 7.5
             val war = ((4.50 - eraVal) * 1.4 + wins * 0.16 + saves * 0.08).coerceAtLeast(0.2)
@@ -2677,6 +2675,9 @@ object BaseballEngine {
                     ip = ipStr,
                     whip = String.format(java.util.Locale.US, "%.2f", whipVal),
                     saves = saves,
+                    holds = holds,
+                    runsAllowed = runsAllowed,
+                    saGu = saGu,
                     k9 = String.format(java.util.Locale.US, "%.1f", k9Val),
                     war = ((war * 10.0).roundToInt() / 10.0)
                 )
@@ -2690,6 +2691,8 @@ object BaseballEngine {
             val myWhipVal = if (s.ipOuts > 0) ((s.ha + s.bbPit) * 3.0) / s.ipOuts else 1.25
             val myK9Val = if (s.ipOuts > 0) (s.soPit * 27.0) / s.ipOuts else 0.0
             val myWar = if (s.ipOuts > 0) ((4.50 - myEraVal) * 1.3 + s.wins * 0.2 + s.saves * 0.1 + s.soPit * 0.02).coerceAtLeast(0.1) else 0.1
+            val myRunsAllowed = if (s.runsAllowed > 0) s.runsAllowed else s.er
+            val mySaGu = s.hbpPit
             rawList.add(
                 (if (s.ipOuts > 0) myEraVal else 99.0) to LeaguePitcherLeader(
                     rank = 0,
@@ -2704,6 +2707,9 @@ object BaseballEngine {
                     ip = myIpStr,
                     whip = String.format(java.util.Locale.US, "%.2f", myWhipVal),
                     saves = s.saves,
+                    holds = s.holds,
+                    runsAllowed = myRunsAllowed,
+                    saGu = mySaGu,
                     k9 = String.format(java.util.Locale.US, "%.1f", myK9Val),
                     war = ((myWar * 10.0).roundToInt() / 10.0)
                 )
@@ -2718,35 +2724,50 @@ object BaseballEngine {
     fun buildDraftRankings(state: GameState): List<DraftProspectEntry> {
         val ovr = calculateOVR(state)
         val s = state.seasonStats
-        val perfBonus = if (state.player.role == "batter") {
-            (s.hits * 0.35 + s.hr * 2.1 + s.rbi * 0.4).coerceAtMost(14.0)
+        // 드래프트 순위는 오직 현재 시즌 성적(current season stats)만으로 산출 (OVR 미포함)
+        val myStatScore = if (s.games <= 0 && s.ab <= 0 && s.ipOuts <= 0) {
+            0.0
+        } else if (state.player.role == "batter") {
+            val avg = if (s.ab > 0) s.hits.toDouble() / s.ab else 0.0
+            val ops = calculatePlayerOPS(state)
+            (avg * 45.0 + ops * 25.0 + s.hits * 1.4 + s.hr * 5.2 + s.rbi * 1.1 + s.runs * 0.9 + s.sb * 1.0)
         } else {
-            (s.wins * 1.8 + s.soPit * 0.25).coerceAtMost(14.0)
+            val era = if (s.ipOuts > 0) (s.er * 27.0) / s.ipOuts else 9.00
+            val ip = s.ipOuts / 3.0
+            (max(0.0, 5.50 - era) * 11.0 + s.wins * 6.5 + s.saves * 3.5 + s.holds * 2.5 + ip * 0.9 + s.soPit * 1.3)
         }
-        val myScore = ovr + perfBonus
 
-        data class RawProspect(val name: String, val team: String, val pos: String, val ovr: Int, val score: Double, val isMe: Boolean)
+        data class RawProspect(val name: String, val team: String, val pos: String, val ovr: Int, val statScore: Double, val isMe: Boolean)
         val prospects = listOf(
-            RawProspect("정우주", "전주고", "SP", 72, 75.5, false),
-            RawProspect("정현우", "덕수고", "SP", 70, 72.8, false),
-            RawProspect("김태형", "덕수고", "SP", 68, 70.1, false),
-            RawProspect("배찬승", "대구상원고", "SP", 66, 67.6, false),
-            RawProspect("김영우", "서울고", "RP", 64, 65.2, false),
-            RawProspect("박준순", "덕수고", "2B", 63, 63.8, false),
-            RawProspect("심재훈", "유신고", "2B", 61, 61.5, false),
-            RawProspect("염승원", "휘문고", "SS", 58, 58.2, false),
-            RawProspect("양현석", "경남고", "OF", 54, 54.0, false),
-            RawProspect("이율예", "강릉고", "C", 50, 50.0, false),
-            RawProspect("${state.player.name} (나)", state.player.team, state.player.pos, ovr, myScore, true)
-        ).sortedByDescending { it.score }
+            RawProspect("정우주", "전주고", "SP", 72, 74.0, false),
+            RawProspect("정현우", "덕수고", "SP", 70, 68.5, false),
+            RawProspect("김태형", "덕수고", "SP", 68, 62.0, false),
+            RawProspect("배찬승", "대구상원고", "SP", 66, 56.5, false),
+            RawProspect("김영우", "서울고", "RP", 64, 51.0, false),
+            RawProspect("박준순", "덕수고", "2B", 63, 46.5, false),
+            RawProspect("심재훈", "유신고", "2B", 61, 41.0, false),
+            RawProspect("염승원", "휘문고", "SS", 58, 34.5, false),
+            RawProspect("양현석", "경남고", "OF", 54, 27.0, false),
+            RawProspect("이율예", "강릉고", "C", 50, 19.5, false),
+            RawProspect("${state.player.name} (나)", state.player.team, state.player.pos, ovr, (myStatScore * 10.0).roundToInt() / 10.0, true)
+        ).sortedByDescending { it.statScore }
 
         return prospects.mapIndexed { idx, item ->
             val rank = idx + 1
             val roundLabel = when {
-                rank <= 3 -> "1라운드 전체 ${rank}순위"
-                rank <= 6 -> "1라운드 중·하위 (${rank}순위)"
-                rank <= 9 -> "2라운드 지명 (${rank}순위)"
-                else -> "3~5라운드 / 육성 (${rank}순위)"
+                rank <= 3 -> "1R 전체 ${rank}순위"
+                rank <= 6 -> "1R 중하위 (${rank}위)"
+                rank <= 9 -> "2R 지명 (${rank}위)"
+                else -> "3~5R 육성 (${rank}위)"
+            }
+            val projectedGrade = when {
+                rank == 1 -> "SS"
+                rank == 2 -> "S+"
+                rank <= 4 -> "A+"
+                rank <= 6 -> "A"
+                rank <= 8 -> "B+"
+                rank <= 10 -> "B"
+                else -> "C"
             }
             DraftProspectEntry(
                 rank = rank,
@@ -2755,8 +2776,9 @@ object BaseballEngine {
                 pos = item.pos,
                 ovr = item.ovr,
                 roundLabel = roundLabel,
-                score = item.score,
-                isMe = item.isMe
+                score = item.statScore,
+                isMe = item.isMe,
+                projectedGrade = projectedGrade
             )
         }
     }
@@ -2839,33 +2861,118 @@ object BaseballEngine {
         return state.copy(pitchingRole = nextRole) to "⚾ 투수 보직 전환: $nextRole ($desc)"
     }
 
-    fun claimPitchingTitles(state: GameState): Pair<GameState, String> {
-        val s = state.seasonStats
-        val era = if (s.ipOuts > 0) (s.er * 27.0) / s.ipOuts else 9.99
-        val won = mutableListOf<String>()
-        if (s.wins >= 3) won.add("다승왕")
-        if (era <= 3.10 && s.ipOuts >= 18) won.add("ERA 1위")
-        if (s.soPit >= 30) won.add("탈삼진왕")
-        if (s.saves >= 2) won.add("구원왕")
-        if (won.isEmpty()) won.add("우수 투수상")
+    fun computeFanVoteRank(votes: Int): Int = when {
+        votes >= 750_000 -> 1
+        votes >= 450_000 -> 2
+        votes >= 200_000 -> 3
+        votes >= 80_000 -> 5
+        votes >= 25_000 -> 10
+        votes >= 5_000 -> 20
+        votes >= 500 -> 35
+        else -> 99
+    }
 
-        val newAwards = (state.pitchingAwards + won).distinct()
-        val addedCount = max(1, newAwards.size - state.pitchingAwards.size)
-        val fanGain = addedCount * 400
-        val hl = "🏆 [투수 공식 시상] ${won.joinToString(" · ")} 수상! (팬 +${fanGain}명)"
-        val article = NewsArticle(
-            category = "공식 시상",
-            title = hl,
-            body = "${state.player.name} 선수가 시즌 투수 부문 공식 시상에서 [${won.joinToString(", ")}]을(를) 수상했습니다.",
-            dateStr = "${state.date.month}/${state.date.day}"
-        )
-        return state.copy(
-            pitchingAwards = newAwards,
-            fans = state.fans + fanGain,
-            hofScore = state.hofScore + addedCount * 35,
-            newsHeadline = hl,
-            newsArchive = (listOf(article) + state.newsArchive).take(25)
-        ) to hl
+    fun calcAutoFanVoteGainFromMatch(
+        role: String,
+        h: HeroMatchState,
+        season: PlayerSeasonStats,
+        career: PlayerSeasonStats,
+        isWin: Boolean,
+        isPostseason: Boolean,
+        isIntl: Boolean
+    ): Int {
+        // 경기 총 성적 기반 팬투표 자동 누적 (극악 배율)
+        val perfVote = if (role == "batter") {
+            h.hits * 1 + h.hr * 4 + (h.rbi / 2) + (if (h.walks >= 2) 1 else 0)
+        } else {
+            (h.so / 3) + (if (isWin && h.ipOuts >= 15 && h.er <= 2) 3 else 0) + (if (h.ipOuts >= 21 && h.er == 0) 4 else 0)
+        }
+        val careerScale = (career.hits / 80) + (career.hr / 12) + (career.rbi / 60) + (career.wins / 6) + (career.soPit / 90)
+        val seasonScale = (season.hits / 30) + (season.hr / 8) + (season.wins / 4)
+        val stageBonus = (if (isPostseason && isWin) 5 else 0) + (if (isIntl && isWin) 4 else 0)
+        return (perfVote + careerScale + seasonScale + stageBonus).coerceAtLeast(if (h.hits > 0 || h.so > 0) 1 else 0)
+    }
+
+    fun syncAutoAwardsAndLegendStatus(state: GameState): Pair<GameState, String?> {
+        var nextState = state
+        val notices = mutableListOf<String>()
+        val newsList = nextState.newsArchive.toMutableList()
+        val dateStr = "${nextState.date.month}/${nextState.date.day}"
+        val s = nextState.seasonStats
+        val c = nextState.careerStats
+        val votes = nextState.allStarFanVotes
+
+        // 1. 투수 시상 자동 반영 (시즌 성적 + 팬투표)
+        if (nextState.player.role == "pitcher" || nextState.twoWayEnabled) {
+            val era = if (s.ipOuts > 0) (s.er * 27.0) / s.ipOuts else 9.99
+            val earnedTitles = mutableListOf<String>()
+            if (s.wins >= 8 && votes >= 500) earnedTitles.add("다승왕")
+            if (era <= 2.95 && s.ipOuts >= 45 && votes >= 500) earnedTitles.add("ERA 1위")
+            if (s.soPit >= 65 && votes >= 500) earnedTitles.add("탈삼진왕")
+            if (s.saves >= 10 && votes >= 400) earnedTitles.add("구원왕")
+            if (s.holds >= 10 && votes >= 400) earnedTitles.add("홀드왕")
+            if (earnedTitles.isEmpty() && s.wins >= 3 && votes >= 150) earnedTitles.add("우수 투수상")
+
+            val newlyAdded = earnedTitles.filter { it !in nextState.pitchingAwards }
+            if (newlyAdded.isNotEmpty()) {
+                val updatedAwards = (nextState.pitchingAwards + newlyAdded).distinct()
+                val hl = "🏆 [투수 자동 시상] 성적·팬투표 반영 ${newlyAdded.joinToString(" · ")} 수상! (HOF +1)"
+                newsList.add(
+                    0,
+                    NewsArticle(
+                        category = "공식 시상",
+                        title = hl,
+                        body = "${nextState.player.name} 선수의 시즌 투수 성적과 팬투표(${GameCatalog.formatNumber(votes)}표)가 자동 반영되어 [${newlyAdded.joinToString(", ")}]이(가) 수여되었습니다.",
+                        dateStr = dateStr
+                    )
+                )
+                notices.add(hl)
+                nextState = nextState.copy(
+                    pitchingAwards = updatedAwards,
+                    hofScore = nextState.hofScore + 1 // 극악 HOF +1 포인트 누적
+                )
+            }
+        }
+
+        // 2. 프랜차이즈 영구결번 자동 지정 (통산 성적 + 팬투표)
+        if (nextState.retiredNumberLabel.isNullOrBlank()) {
+            val proReady = nextState.player.leagueIdx >= 4
+            val statsMet = c.hits >= 1200 || c.hr >= 200 || c.wins >= 100 || nextState.hofScore >= 40
+            val votesMet = votes >= 40_000
+            if (proReady && statsMet && votesMet) {
+                val label = "#${nextState.player.jerseyNumber} (${nextState.player.team} 영구결번)"
+                val hl = "👑 [영구결번 자동 지정] 성적·팬투표 달성으로 $label 헌액! (HOF +1)"
+                newsList.add(
+                    0,
+                    NewsArticle(
+                        category = "명예의 전당",
+                        title = hl,
+                        body = "${nextState.player.team} 구단이 통산 성적 및 팬투표(${GameCatalog.formatNumber(votes)}표) 기준을 충족한 ${nextState.player.name} 선수의 등번호 #${nextState.player.jerseyNumber}을 영구결번으로 자동 지정했습니다.",
+                        dateStr = dateStr
+                    )
+                )
+                notices.add(hl)
+                nextState = nextState.copy(
+                    retiredNumberLabel = label,
+                    hofScore = nextState.hofScore + 1, // 극악 HOF +1 포인트 누적
+                    careerMoments = (listOf("$label 자동 영구결번 지정") + nextState.careerMoments).take(20)
+                )
+            }
+        }
+
+        return if (notices.isNotEmpty()) {
+            nextState.copy(
+                newsHeadline = notices.first(),
+                newsArchive = newsList.take(25)
+            ) to notices.first()
+        } else {
+            nextState to null
+        }
+    }
+
+    fun claimPitchingTitles(state: GameState): Pair<GameState, String> {
+        val (synced, msg) = syncAutoAwardsAndLegendStatus(state)
+        return synced to (msg ?: "투수 시상은 시즌 성적과 팬투표에 따라 자동으로 반영됩니다.")
     }
 
     fun toggleFuturesCallup(state: GameState): Pair<GameState, String> {
@@ -2913,34 +3020,37 @@ object BaseballEngine {
 
     fun runAllStarFanEvent(state: GameState): Pair<GameState, String> {
         val ovr = calculateOVR(state)
-        val gainVotes = (state.fans * 12 + (state.seasonStats.hr + 1) * 45_000).coerceAtLeast(45_000)
+        val s = state.seasonStats
+        // 팬투표도 극악(성적+팬 기반) 자동/소폭 반영
+        val gainVotes = (s.hits * 12 + s.hr * 65 + s.wins * 80 + s.soPit * 10 + (state.fans / 10)).coerceAtLeast(25)
         val nextVotes = state.allStarFanVotes + gainVotes
-        val nextRank = if (nextVotes >= 750_000) 1 else 2
+        val nextRank = computeFanVoteRank(nextVotes)
         val derbyHr = 8 + (ovr % 7)
         val derbyRes = if (derbyHr >= 11) {
             "홈런 더비 우승 (${derbyHr}HR) · 올스타 MVP"
         } else {
             "올스타전 출전 · 홈런 더비 ${derbyHr}HR"
         }
-        val addFans = if (nextRank == 1) 850 else 450
-        val hl = "⭐ [올스타전 팬투표 ${nextRank}위] ${GameCatalog.formatNumber(nextVotes)}표 · $derbyRes (팬 +$addFans)"
+        val addFans = if (nextRank == 1) 450 else 200
+        val hl = "⭐ [올스타전 팬투표 ${nextRank}위] ${GameCatalog.formatNumber(nextVotes)}표 (+${gainVotes}) · $derbyRes (HOF +1)"
         val article = NewsArticle(
             category = "올스타전",
             title = hl,
-            body = "${state.player.name} 선수가 올스타 팬투표 캠페인 및 홈런 더비 이벤트에서 맹활약하며 팬 +${addFans}명을 확보했습니다.",
+            body = "${state.player.name} 선수가 올스타 팬투표(+${gainVotes}표) 및 홈런 더비 이벤트에서 활약하며 팬 +${addFans}명과 HOF +1포인트를 획득했습니다.",
             dateStr = "${state.date.month}/${state.date.day}"
         )
         val updated = state.copy(
             allStarFanVotes = nextVotes,
             allStarVoteRank = nextRank,
-            allStarSelected = true,
+            allStarSelected = nextRank <= 3 || nextVotes >= 500,
             allStarDerbyResult = derbyRes,
             fans = state.fans + addFans,
-            hofScore = state.hofScore + 25,
+            hofScore = state.hofScore + 1,
             newsHeadline = hl,
             newsArchive = (listOf(article) + state.newsArchive).take(25)
         )
-        val (synced, investNotice) = syncAutoInvestments(updated)
+        val (awardSynced, _) = syncAutoAwardsAndLegendStatus(updated)
+        val (synced, investNotice) = syncAutoInvestments(awardSynced)
         return synced to (investNotice ?: hl)
     }
 
@@ -3005,24 +3115,8 @@ object BaseballEngine {
     }
 
     fun designateRetiredNumber(state: GameState): Pair<GameState, String> {
-        if (!state.retiredNumberLabel.isNullOrBlank()) {
-            return state to "이미 영구결번(${state.retiredNumberLabel})이 지정되어 있습니다."
-        }
-        val label = "#${state.player.jerseyNumber} (${state.player.team} 영구결번)"
-        val hl = "👑 [프랜차이즈 영구결번] $label 공식 지정! (팬 +2,000명 · HOF +100)"
-        val article = NewsArticle(
-            category = "명예의 전당",
-            title = hl,
-            body = "${state.player.team} 구단이 ${state.player.name} 선수의 업적을 기려 등번호 #${state.player.jerseyNumber}을 영구결번으로 공식 헌액했습니다.",
-            dateStr = "${state.date.month}/${state.date.day}"
-        )
-        return state.copy(
-            retiredNumberLabel = label,
-            fans = state.fans + 2_000,
-            hofScore = state.hofScore + 100,
-            newsHeadline = hl,
-            newsArchive = (listOf(article) + state.newsArchive).take(25)
-        ) to hl
+        val (synced, msg) = syncAutoAwardsAndLegendStatus(state)
+        return synced to (msg ?: "영구결번 지정은 통산 성적과 팬투표 조건 달성 시 자동으로 반영됩니다.")
     }
 
     fun buildSeasonHighlightText(state: GameState): String {
@@ -3030,7 +3124,7 @@ object BaseballEngine {
         val avg = if (s.ab > 0) String.format(java.util.Locale.US, "%.3f", s.hits.toDouble() / s.ab).removePrefix("0") else ".000"
         val era = if (s.ipOuts > 0) String.format(java.util.Locale.US, "%.2f", (s.er * 27.0) / s.ipOuts) else "0.00"
         val ovr = calculateOVR(state)
-        return "[THE ROOKIE v28 하이라이트] #${state.player.jerseyNumber} ${state.player.name} (${state.player.team} · OVR $ovr) | " +
+        return "[THE ROOKIE v30 하이라이트] #${state.player.jerseyNumber} ${state.player.name} (${state.player.team} · OVR $ovr) | " +
             "타격 ${avg} ${s.hr}HR ${s.rbi}RBI | 투구 ${s.wins}승 ${s.losses}패 ERA ${era} ${s.soPit}K | 팬 ${GameCatalog.formatNumber(state.fans)}명"
     }
 
@@ -3146,5 +3240,368 @@ object BaseballEngine {
                 newsHeadline = title
             ) to title
         }
+    }
+
+    // --- v28~v30 통합 기능: 1회성 미션 · 하드코어 업적 · 프런트/구단주 · 단기전 · 아카데미 · 샐러리캡 · 20레전드 · 멀티유니버스 ---
+
+    fun getOneTimeMissionProgress(state: GameState, def: OneTimeMissionDef): Int {
+        val c = state.careerStats
+        return when (def.reqType) {
+            "h" -> c.hits
+            "hr" -> c.hr
+            "fans" -> state.fans
+            "so" -> c.soPit
+            else -> 0
+        }
+    }
+
+    fun claimOneTimeMission(state: GameState, missionId: String): Pair<GameState, String> {
+        val def = GameCatalog.ONE_TIME_MISSIONS_DB.find { it.id == missionId }
+            ?: return state to "존재하지 않는 1회성 미션입니다."
+        if (missionId in state.oneTimeMissionsClaimed) {
+            return state to "이미 영구 완료된 미션입니다. (재수령 불가)"
+        }
+        val curVal = getOneTimeMissionProgress(state, def)
+        if (curVal < def.reqVal) {
+            return state to "달성 조건 미충족 ($curVal / ${def.reqVal})"
+        }
+        val (withHardExp, gained) = gainHardcoreExp(state, def.rewardExp)
+        val msg = "🏅 [1회 한정 미션 완료] ${def.title} · 극악 EXP +$gained · 팬 +${def.rewardFans}"
+        val article = NewsArticle("1회 미션", msg, "${def.title} 달성으로 영구 보상이 지급되었습니다.", "${state.date.month}/${state.date.day}")
+        val updated = withHardExp.copy(
+            oneTimeMissionsClaimed = (withHardExp.oneTimeMissionsClaimed + missionId).distinct(),
+            fans = withHardExp.fans + def.rewardFans,
+            newsHeadline = msg,
+            newsArchive = (listOf(article) + withHardExp.newsArchive).take(25)
+        )
+        return syncAutoInvestments(updated).first to msg
+    }
+
+    fun isHardcoreAchievementReady(state: GameState, def: HardcoreAchievementDef): Boolean {
+        val c = state.careerStats
+        val s = state.seasonStats
+        return when (def.reqType) {
+            "hr_sb" -> (c.hr >= def.reqVal && c.sb >= def.reqVal) || (s.hr >= def.reqVal && s.sb >= def.reqVal)
+            "cycle" -> (c.hits >= 4 && c.hr >= 1 && c.doubles >= 1) || (s.hits >= 4 && s.hr >= 1 && s.doubles >= 1)
+            "nohit" -> c.ipOuts >= 27 && c.er == 0
+            else -> false
+        }
+    }
+
+    fun unlockHardcoreAchievement(state: GameState, achId: String): Pair<GameState, String> {
+        val def = GameCatalog.HARDCORE_ACHIEVEMENTS_DB.find { it.id == achId }
+            ?: return state to "존재하지 않는 업적입니다."
+        if (achId in state.unlockedAchievementIds) {
+            return state to "이미 획득한 칭호 [${def.titleBadge}] 입니다."
+        }
+        if (!isHardcoreAchievementReady(state, def)) {
+            return state to "하드코어 업적 달성 조건을 아직 충족하지 못했습니다."
+        }
+        val (withHardExp, gained) = gainHardcoreExp(state, def.rewardExp)
+        val msg = "👑 [하드코어 업적] ${def.title} · 칭호 [${def.titleBadge}] · HOF +1 · 팬 +${def.rewardFans}"
+        val article = NewsArticle("하드코어 훈장", msg, "${def.desc} 달성 (극악 EXP +$gained)", "${state.date.month}/${state.date.day}")
+        val updated = withHardExp.copy(
+            unlockedAchievementIds = (withHardExp.unlockedAchievementIds + achId).distinct(),
+            fans = withHardExp.fans + def.rewardFans,
+            hofScore = withHardExp.hofScore + 1,
+            careerMoments = (listOf("하드코어 업적 [${def.titleBadge}] 달성") + withHardExp.careerMoments).take(20),
+            newsHeadline = msg,
+            newsArchive = (listOf(article) + withHardExp.newsArchive).take(25)
+        )
+        return syncAutoInvestments(updated).first to msg
+    }
+
+    fun activateFrontOfficeCareer(state: GameState, roleChoice: String): Pair<GameState, String> {
+        val club = state.ownedClubName.ifBlank { state.player.team }
+        val (title, budgetAdd) = when (roleChoice) {
+            "OWNER" -> "구단주 ($club 인수 완료)" to 50_000L
+            "GM" -> "단장 (프런트 총괄)" to 20_000L
+            else -> "1군 감독 (필드 사령관)" to 0L
+        }
+        val nextBudget = state.clubBudgetMan + budgetAdd
+        val msg = "🏛️ [프런트 전환] $title · 구단 예산 ${GameCatalog.formatNumber(nextBudget)}만 원"
+        val article = NewsArticle("프런트 전환", msg, "$club 프런트 운영 모드가 활성화되었습니다.", "${state.date.month}/${state.date.day}")
+        return state.copy(
+            frontOfficeActive = true,
+            frontOfficeRoleTitle = title,
+            ownedClubName = club,
+            clubBudgetMan = nextBudget,
+            newsHeadline = msg,
+            newsArchive = (listOf(article) + state.newsArchive).take(25)
+        ) to msg
+    }
+
+    fun runFrontOfficeAction(state: GameState, actionType: String): Pair<GameState, String> {
+        val base = if (!state.frontOfficeActive) activateFrontOfficeCareer(state, "OWNER").first else state
+        val club = base.ownedClubName.ifBlank { base.player.team }
+        return when (actionType) {
+            "DRAFT" -> {
+                if (base.clubBudgetMan < 8_000L) return base to "구단 운영 예산이 부족합니다! (필요: 8,000만)"
+                val rookies = listOf("황준서 (좌완 파이어볼러)", "김택연2세 (특급 마무리)", "정우주 (156km 우완)", "배찬승 (좌완 에이스)")
+                val pick = rookies[base.foRookiePicks.size % rookies.size]
+                val msg = "🎯 [프런트 신인 지명] $pick (-8,000만 · 팬 +450)"
+                base.copy(
+                    clubBudgetMan = base.clubBudgetMan - 8_000L,
+                    foRookiePicks = base.foRookiePicks + pick,
+                    fans = base.fans + 450,
+                    newsHeadline = msg
+                ) to msg
+            }
+            "FOREIGN" -> {
+                if (base.clubBudgetMan < 15_000L) return base to "구단 운영 예산이 부족합니다! (필요: 15,000만)"
+                val mercs = listOf("에릭 페디급 에이스 (SP)", "테임즈급 거포 외야수 (RF)", "폰세급 탈삼진 머신 (SP)")
+                val signed = mercs[base.foForeignSignings.size % mercs.size]
+                val msg = "✈️ [특급 외국인 영입] $signed (-15,000만 · 팬 +700)"
+                base.copy(
+                    clubBudgetMan = base.clubBudgetMan - 15_000L,
+                    foForeignSignings = base.foForeignSignings + signed,
+                    fans = base.fans + 700,
+                    newsHeadline = msg
+                ) to msg
+            }
+            else -> {
+                val powerScore = 72 + base.foRookiePicks.size * 4 + base.foForeignSignings.size * 6
+                val wonTitle = powerScore >= 82
+                val budgetGain = if (wonTitle) 25_000L else 6_000L
+                val fanGain = if (wonTitle) 1_500 else 300
+                val nextChamps = base.championshipsAsOwner + if (wonTitle) 1 else 0
+                val msg = if (wonTitle) {
+                    "🏆 [프런트 우승] $club 정상 등극! (통산 ${nextChamps}회 · +25,000만)"
+                } else {
+                    "📊 [프런트 결산] $club 포스트시즌 진출 (+6,000만)"
+                }
+                base.copy(
+                    championshipsAsOwner = nextChamps,
+                    clubBudgetMan = base.clubBudgetMan + budgetGain,
+                    fans = base.fans + fanGain,
+                    hofScore = base.hofScore + if (wonTitle) 1 else 0,
+                    newsHeadline = msg
+                ) to msg
+            }
+        }
+    }
+
+    fun runStadiumBusinessAction(state: GameState, bizType: String): Pair<GameState, String> {
+        val base = if (!state.frontOfficeActive) activateFrontOfficeCareer(state, "OWNER").first else state
+        return if (bizType == "STADIUM") {
+            if (base.clubBudgetMan < 20_000L) return base to "구장 증축 예산이 부족합니다! (필요: 20,000만)"
+            if (base.stadiumLevel >= 5) return base to "이미 최고 Lv.5 돔구장입니다!"
+            val nextLv = base.stadiumLevel + 1
+            val nextMerch = base.merchRevenueMan + 3_500L
+            val msg = "🏟️ [구장 증축 완료] 홈 구장 Lv.$nextLv! (굿즈·티켓 +3,500만/회)"
+            base.copy(
+                clubBudgetMan = base.clubBudgetMan - 20_000L,
+                stadiumLevel = nextLv,
+                merchRevenueMan = nextMerch,
+                fans = base.fans + 1_200,
+                newsHeadline = msg
+            ) to msg
+        } else {
+            val income = base.stadiumLevel * 4_500L + base.merchRevenueMan
+            val msg = "🎟️ [티켓·굿즈 정산] +${GameCatalog.formatNumber(income)}만 원 (팬 +400)"
+            base.copy(
+                clubBudgetMan = base.clubBudgetMan + income,
+                fans = base.fans + 400,
+                newsHeadline = msg
+            ) to msg
+        }
+    }
+
+    fun runFarmAndPickAction(state: GameState, action: String): Pair<GameState, String> {
+        val base = if (!state.frontOfficeActive) activateFrontOfficeCareer(state, "OWNER").first else state
+        return if (action == "TRADE_PICK") {
+            if (base.clubBudgetMan < 5_000L) return base to "트레이드 예산이 부족합니다! (필요: 5,000만)"
+            val nextTokens = base.draftPickTokens + 1
+            val msg = "📜 [1R 지명권 확보] 지명권 +1장 (보유 ${nextTokens}장)"
+            base.copy(
+                draftPickTokens = nextTokens,
+                clubBudgetMan = base.clubBudgetMan - 5_000L,
+                newsHeadline = msg
+            ) to msg
+        } else {
+            val prospects = listOf("김도영2세 (S급 유격수)", "문동주2세 (S급 우완)", "이정후2세 (S급 중견수)", "안우진2세 (S급 에이스)")
+            val nextP = prospects[base.farmProspects.size % prospects.size]
+            val nextChem = min(100, base.teamChemistry + 4)
+            val msg = "🌱 [팜 유망주 콜업] $nextP 1군 합류! (케미스트리 ${nextChem}점)"
+            base.copy(
+                farmProspects = base.farmProspects + nextP,
+                teamChemistry = nextChem,
+                fans = base.fans + 350,
+                newsHeadline = msg
+            ) to msg
+        }
+    }
+
+    fun playPostseasonSeriesGame(state: GameState, random: Random = Random.Default): Pair<GameState, String> {
+        val finalName = when (state.player.leagueIdx) {
+            5 -> "일본시리즈"
+            6, 7 -> "월드시리즈"
+            else -> "한국시리즈"
+        }
+        val stages = listOf("와일드카드", "플레이오프", finalName)
+        var stage = if (state.postseasonStage in stages) state.postseasonStage else stages.first()
+        var wins = state.postseasonWins
+        var losses = state.postseasonLosses
+        var champs = state.postseasonChampionships
+        var mvp = state.postseasonMvp
+        var hofAdd = 0
+        var moments = state.careerMoments
+
+        val ovr = calculateOVR(state)
+        val winProb = (0.48 + (ovr - 65) * 0.012).coerceIn(0.35, 0.84)
+        val won = random.nextDouble() < winProb
+        if (won) wins++ else losses++
+        val fanAdd = if (won) 350 else 120
+
+        val msg: String
+        if (wins >= 3) {
+            val curIdx = stages.indexOf(stage)
+            if (curIdx < stages.lastIndex) {
+                val prevStage = stage
+                stage = stages[curIdx + 1]
+                wins = 0
+                losses = 0
+                msg = "🔥 [$prevStage 돌파!] 3승 달성 → $stage 진출!"
+            } else {
+                champs += 1
+                mvp = "${state.player.name} ($finalName MVP)"
+                hofAdd = 1 // 극악 HOF +1
+                moments = (listOf("$finalName 제패 및 시리즈 MVP (통산 ${champs}회)") + moments).take(20)
+                msg = "🏆 [$finalName 우승!] 시리즈 MVP ($mvp) · HOF +1"
+                stage = stages.first()
+                wins = 0
+                losses = 0
+            }
+        } else if (losses >= 3) {
+            msg = "💔 [$stage 탈락] 시리즈 3패로 아쉽게 마무리했습니다."
+            stage = stages.first()
+            wins = 0
+            losses = 0
+        } else {
+            msg = "⚾ [$stage 단기전] ${if (won) "승리" else "석패"} (시리즈 ${wins}승 ${losses}패)"
+        }
+
+        val (withHardExp, _) = if (hofAdd > 0) gainHardcoreExp(state, 25) else state to 0
+        val next = withHardExp.copy(
+            postseasonStage = stage,
+            postseasonWins = wins,
+            postseasonLosses = losses,
+            postseasonChampionships = champs,
+            postseasonMvp = mvp,
+            fans = withHardExp.fans + fanAdd + (if (hofAdd > 0) 2_500 else 0),
+            hofScore = withHardExp.hofScore + hofAdd,
+            careerMoments = moments,
+            newsHeadline = msg
+        )
+        return syncAutoInvestments(next).first to msg
+    }
+
+    fun generateHofInductionSpeech(state: GameState): Pair<GameState, String> {
+        val p = state.player
+        val c = state.careerStats
+        val speech = "\"존경하는 야구 팬 여러분과 ${p.team} 동료들께 이 영광을 바칩니다. 통산 ${c.hits}안타, ${c.hr}홈런, ${c.sb}도루, 투수 ${c.wins}승 ${c.soPit}탈삼진의 여정은 모두 팬 여러분(${GameCatalog.formatNumber(state.fans)}명)의 함성 덕분이었습니다.\""
+        val moment = "명예의전당 헌액 공식 연설문 생성 (HOF ${state.hofScore}점)"
+        return state.copy(
+            hofSpeechText = speech,
+            careerMoments = (listOf(moment) + state.careerMoments).take(20),
+            newsHeadline = "🎤 명예의전당 헌액 연설문 생성 완료!"
+        ) to "🎤 명예의전당 헌액 연설문이 생성되었습니다!"
+    }
+
+    fun executeFaCompAndSalaryCap(state: GameState, action: String): Pair<GameState, String> {
+        return if (action == "SIGN_BIG_FA") {
+            val nextPayroll = state.currentPayrollMan + 22_000L
+            val compPool = listOf("박해민급 외야 백업", "임찬규급 4선발 투수", "유영찬급 필승 불펜", "문보경급 코너 내야수")
+            val lostPlayer = compPool[state.compPlayersReleased.size % compPool.size]
+            val overCap = nextPayroll > state.salaryCapLimitMan
+            val log = if (overCap) {
+                "샐러리캡 초과! 경쟁균형세 부과 · 보상선수 [$lostPlayer] 이적"
+            } else {
+                "보호선수 ${state.protectedCount}인 외 보상선수 [$lostPlayer] 지명 완료"
+            }
+            val msg = "💼 [FA 보상 & 샐러리캡] $log"
+            state.copy(
+                currentPayrollMan = nextPayroll,
+                compPlayersReleased = state.compPlayersReleased + lostPlayer,
+                lastFaCompLog = log,
+                fans = state.fans + 650,
+                newsHeadline = msg
+            ) to msg
+        } else {
+            val nextPayroll = max(65_000L, state.currentPayrollMan - 18_000L)
+            val log = "연봉 구조조정 완료 · 현재 페이롤 ${GameCatalog.formatNumber(nextPayroll)}만 원"
+            val msg = "📉 [샐러리캡 조정] $log"
+            state.copy(
+                currentPayrollMan = nextPayroll,
+                lastFaCompLog = log,
+                newsHeadline = msg
+            ) to msg
+        }
+    }
+
+    fun runYouthAcademyAction(state: GameState, action: String): Pair<GameState, String> {
+        return if (action == "FOUND") {
+            val aName = "${state.player.name} 베이스볼 아카데미"
+            val msg = "🏫 [아카데미 설립] $aName 공식 개원! (팬 +800)"
+            state.copy(
+                academyFounded = true,
+                academyName = aName,
+                fans = state.fans + 800,
+                newsHeadline = msg
+            ) to msg
+        } else {
+            val nextLv = min(5, state.academyLevel + 1)
+            val pool = listOf(
+                "한태양 (18세 · 157km 우완)",
+                "최민성 (18세 · 거포 3루수)",
+                "김유찬 (18세 · 5툴 중견수)",
+                "박도현 (18세 · 좌완 에이스)"
+            )
+            val disciple = AcademyDisciple(
+                name = pool[state.academyDisciples.size % pool.size],
+                grade = "S+급 수석 제자",
+                status = "1라운드 지명 확정"
+            )
+            val (withHardExp, _) = gainHardcoreExp(state, 8)
+            val msg = "🌟 [제자 육성] ${disciple.name} 1라운드 배출! (아카데미 Lv.$nextLv)"
+            withHardExp.copy(
+                academyFounded = true,
+                academyName = withHardExp.academyName.ifBlank { "${withHardExp.player.name} 베이스볼 아카데미" },
+                academyLevel = nextLv,
+                academyDisciples = withHardExp.academyDisciples + disciple,
+                fans = withHardExp.fans + 500,
+                newsHeadline = msg
+            ) to msg
+        }
+    }
+
+    fun cycleLegend20Compare(state: GameState, step: Int): GameState {
+        val total = GameCatalog.LEGENDS_20_DB.size.coerceAtLeast(1)
+        val nextIdx = ((state.legends20Index + step) % total + total) % total
+        return state.copy(legends20Index = nextIdx)
+    }
+
+    fun startMultiUniverseCareer(state: GameState, originId: String, random: Random = Random.Default): Pair<GameState, String> {
+        val track = GameCatalog.WORLD_LEAGUE_ROADMAP.find { it.id == originId }
+            ?: GameCatalog.WORLD_LEAGUE_ROADMAP.first()
+        val chosenTeam = track.teams.firstOrNull() ?: state.player.team
+        val nextOpp = track.teams.firstOrNull { it != chosenTeam } ?: chosenTeam
+        val msg = "🌐 [멀티 유니버스] ${track.countryFlag} ${track.fullName} ($chosenTeam) 출발점 전환!"
+        val article = NewsArticle("멀티 유니버스", msg, "${track.gamesPerSeason}경기제 ${track.fullName}에서 새 도전을 시작합니다.", "${state.date.month}/${state.date.day}")
+        val updated = state.copy(
+            selectedUniverseOrigin = track.id,
+            player = state.player.copy(
+                leagueIdx = track.targetLeagueIdx,
+                team = chosenTeam,
+                worldLeagueId = track.id,
+                gradeYear = if (track.id == "kr_hs") 1 else 0
+            ),
+            date = state.date.copy(nextOpponent = nextOpp),
+            teamStandings = buildInitialStandingsForTeams(track.teams, chosenTeam),
+            seasonStats = PlayerSeasonStats(),
+            newsHeadline = msg,
+            newsArchive = (listOf(article) + state.newsArchive).take(25)
+        )
+        return updated.copy(currentTrainings = generate4Trainings(updated, random)) to msg
     }
 }

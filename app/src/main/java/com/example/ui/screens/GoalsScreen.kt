@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +42,9 @@ fun GoalsScreen(
     onCheckTrophy: (String) -> Unit,
     onAddBonusQuest: () -> Unit,
     onClaimQuest: (QuestDefinition) -> Unit,
-    onClaimAllGoals: () -> Unit
+    onClaimAllGoals: () -> Unit,
+    onClaimOneTimeMission: (String) -> Unit = {},
+    onUnlockHardcoreAchievement: (String) -> Unit = {}
 ) {
     val claimedSet = remember(state.claimedQuestIds) { state.claimedQuestIds.toHashSet() }
     val role = state.player.role
@@ -221,7 +224,9 @@ fun GoalsScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("goals_lazy_column"),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -373,6 +378,191 @@ fun GoalsScreen(
                                         color = if (done) AccentLime else TextSecondary,
                                         fontFamily = JetBrainsMonoFamily
                                     )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 통산 마일스톤 카운트다운 (홈화면에서 목표탭으로 이동)
+            item {
+                val c = state.careerStats
+                val countdownItems = remember(c.hits, c.hr, c.wins) {
+                    listOf(
+                        Triple("통산 3,000안타 카운트다운", c.hits to 3000, "안타"),
+                        Triple("통산 500홈런 카운트다운", c.hr to 500, "홈런"),
+                        Triple("통산 300승 카운트다운", c.wins to 300, "승")
+                    )
+                }
+                Surface(
+                    color = BgCard,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentGold.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                        .testTag("goals_career_countdown_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🎯 통산 마일스톤 카운트다운",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentGold
+                            )
+                            Text(
+                                text = "레전드 대기록 도전",
+                                fontSize = 9.5.sp,
+                                color = AccentCyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        countdownItems.forEach { (label, pair, unit) ->
+                            val (cur, target) = pair
+                            val rem = (target - cur).coerceAtLeast(0)
+                            val pct = ((cur.toFloat() / target.coerceAtLeast(1)) * 100f).coerceIn(0f, 100f)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "$label (${String.format(java.util.Locale.US, "%.1f", pct)}%)",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "${GameCatalog.formatNumber(cur)}/${GameCatalog.formatNumber(target)}$unit · 잔여 ${GameCatalog.formatNumber(rem)}$unit",
+                                        fontSize = 9.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        color = if (rem == 0) AccentLime else TextSecondary
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(BgTrack)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth((pct / 100f).coerceIn(0.02f, 1f))
+                                            .background(if (rem == 0) AccentLime else AccentGold)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1회 한정 미션 (4종) & 하드코어 배지 업적 (6종) (홈화면에서 목표탭으로 이동)
+            item {
+                Surface(
+                    color = BgCard,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, AccentGold.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                        .testTag("goals_one_time_missions_achievements_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text("📌 1회 한정 미션 (4종)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        GameCatalog.ONE_TIME_MISSIONS_DB.forEach { def ->
+                            val claimed = def.id in state.oneTimeMissionsClaimed
+                            val prog = BaseballEngine.getOneTimeMissionProgress(state, def)
+                            val ready = !claimed && prog >= def.reqVal
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                    Text(
+                                        text = "${def.title} (${GameCatalog.formatNumber(prog)}/${GameCatalog.formatNumber(def.reqVal)})",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (claimed) TextMuted else if (ready) AccentLime else Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Surface(
+                                    onClick = { onClaimOneTimeMission(def.id) },
+                                    color = if (ready) AccentLime else Color(0xFF1A202C),
+                                    shape = RoundedCornerShape(6.dp),
+                                    border = BorderStroke(1.dp, if (ready) AccentLime else BorderColor),
+                                    modifier = Modifier.testTag("one_time_mission_${def.id}")
+                                ) {
+                                    Text(
+                                        text = if (claimed) "완료" else if (ready) "수령" else "진행",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (ready) BgMain else TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
+                        Text("🏅 하드코어 배지 업적 (6종)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                        GameCatalog.HARDCORE_ACHIEVEMENTS_DB.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                pair.forEach { ach ->
+                                    val unlocked = ach.id in state.unlockedAchievementIds
+                                    val ready = !unlocked && BaseballEngine.isHardcoreAchievementReady(state, ach)
+                                    Surface(
+                                        onClick = { onUnlockHardcoreAchievement(ach.id) },
+                                        color = when {
+                                            unlocked -> Color(0x2222C55E)
+                                            ready -> Color(0x22EAB308)
+                                            else -> BgSub
+                                        },
+                                        shape = RoundedCornerShape(7.dp),
+                                        border = BorderStroke(1.dp, if (unlocked) AccentLime else if (ready) AccentGold else BorderColor),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("hardcore_ach_${ach.id}")
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)) {
+                                            Text(
+                                                text = "${if (unlocked) "✅" else if (ready) "🎁" else "🔒"} ${ach.title}",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (unlocked) AccentLime else if (ready) AccentGold else Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = ach.desc,
+                                                fontSize = 8.sp,
+                                                color = TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

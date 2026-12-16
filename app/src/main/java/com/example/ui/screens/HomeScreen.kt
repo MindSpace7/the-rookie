@@ -20,9 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,13 +46,10 @@ fun HomeScreen(
     onOpenNews: () -> Unit,
     onOpenLeague: () -> Unit,
     onToast: (String) -> Unit,
-    onClaimSponsorMission: () -> Unit = {},
-    onRunAllStarEvent: () -> Unit = {},
-    onConductMediaInterview: (String) -> Unit = {},
-    onPlayRivalryDerby: () -> Unit = {},
-    onRehabInjury: () -> Unit = {}
+    onRehabInjury: () -> Unit = {},
+    autoTrainingEnabled: Boolean = false,
+    onToggleAutoTraining: () -> Unit = {}
 ) {
-    val clipboardManager = LocalClipboardManager.current
     val p = state.player
     val d = state.date
     val r = state.resources
@@ -551,7 +546,7 @@ fun HomeScreen(
             }
         }
 
-        // 2.2. 경기일정 잠금 / 훈련 가능 상태 배너
+        // 2.2. 경기일정 잠금 / 훈련 가능 상태 배너 + 자동훈련 모드 버튼
         item {
             Surface(
                 modifier = Modifier
@@ -565,15 +560,15 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = when {
-                            isMatchToday -> "🏟️ 공식 경기일: 경기를 완료해야 훈련·휴식·교류가 개방됩니다"
-                            isTransferOpen -> "🟢 이적/드래프트 협상 개방 · 다음 경기 D-${d.daysToNextMatch}"
-                            else -> "✅ 훈련·휴식 가능일 · 다음 경기 D-${d.daysToNextMatch}"
+                            isMatchToday -> "🏟️ 공식 경기일 (D-0)"
+                            isTransferOpen -> "🟢 협상 개방 · D-${d.daysToNextMatch}"
+                            else -> "✅ 훈련 가능 · D-${d.daysToNextMatch}"
                         },
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
@@ -582,8 +577,28 @@ fun HomeScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        color = if (autoTrainingEnabled) AccentLime else Color(0xFF1A2230),
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, if (autoTrainingEnabled) AccentLime else AccentCyan.copy(alpha = 0.65f)),
+                        modifier = Modifier
+                            .testTag("auto_training_toggle_button")
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(onClick = onToggleAutoTraining)
+                    ) {
+                        Text(
+                            text = if (autoTrainingEnabled) "🤖 자동훈련 ON" else "▶ 자동훈련",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = if (autoTrainingEnabled) BgMain else AccentCyan,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                     if (isMatchToday) {
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(6.dp))
                         Surface(
                             color = AccentGold,
                             shape = RoundedCornerShape(5.dp),
@@ -596,7 +611,7 @@ fun HomeScreen(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.Black,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
@@ -784,7 +799,7 @@ fun HomeScreen(
             }
         }
 
-        // 4. 훈련 4종 카드 리스트 (이모지 배지 + 콤팩트 패딩)
+        // 4. 훈련 4종 카드 리스트 (세션 크기 20% 축소 + Lv.1~10 랜덤 경험치 바)
         itemsIndexed(state.currentTrainings) { index, tr ->
             val isHeal = tr.hpDelta > 0
             val iconEmoji = when {
@@ -793,16 +808,19 @@ fun HomeScreen(
                 isHeal -> "🎧"
                 else -> "⚾"
             }
+            val isMaxLv = tr.lv >= 10
+            val reqXp = tr.reqXp.coerceAtLeast(1)
+            val xpRatio = if (isMaxLv) 1f else (tr.prog.toFloat() / reqXp).coerceIn(0.02f, 1f)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 3.5.dp)
-                    .minimumInteractiveComponentSize()
+                    .padding(horizontal = 12.dp, vertical = 1.5.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("train_card_$index")
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(9.dp))
                     .clickable { onTrainClick(index) },
                 color = Color.Transparent,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(9.dp),
                 border = BorderStroke(1.dp, if (tr.isEvent) Color(0x80FBBF24) else BorderColor)
             ) {
                 Row(
@@ -811,35 +829,36 @@ fun HomeScreen(
                             if (tr.isEvent) Brush.horizontalGradient(listOf(Color(0x14FBBF24), BgCard))
                             else Brush.horizontalGradient(listOf(BgCard, BgCard))
                         )
-                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(6.dp))
                                 .background(Color(0x14FFFFFF)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(text = iconEmoji, fontSize = 14.sp)
+                            Text(text = iconEmoji, fontSize = 11.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 if (tr.isEvent) {
-                                    Text("★", color = AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                                    Text("★", color = AccentGold, fontSize = 10.5.sp, fontWeight = FontWeight.Black)
                                 }
                                 Text(
                                     text = tr.title,
-                                    fontSize = 13.sp,
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 13.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -848,22 +867,24 @@ fun HomeScreen(
                                 if (tr.lv > 0) {
                                     val bonusPct = BaseballEngine.getTrainingLevelBonusPct(tr.lv)
                                     Surface(
-                                        color = if (tr.lv >= 5) Color(0x28FACC15) else if (tr.lv >= 2) Color(0x22B4F51E) else Color(0x16FFFFFF),
+                                        color = if (isMaxLv) Color(0x28FACC15) else if (tr.lv >= 5) Color(0x22B4F51E) else Color(0x16FFFFFF),
                                         shape = RoundedCornerShape(4.dp)
                                     ) {
                                         Text(
-                                            text = if (tr.lv >= 5) "Lv.5 MAX" else "Lv.${tr.lv}",
-                                            fontSize = 9.5.sp,
+                                            text = if (isMaxLv) "Lv.10 MAX" else "Lv.${tr.lv}",
+                                            fontSize = 8.sp,
+                                            lineHeight = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFamily = NumericFontFamily,
-                                            color = if (tr.lv >= 5) AccentGold else if (tr.lv >= 2) AccentLime else AccentCyan,
-                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            color = if (isMaxLv) AccentGold else if (tr.lv >= 5) AccentLime else AccentCyan,
+                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 0.5.dp)
                                         )
                                     }
                                     if (bonusPct > 0) {
                                         Text(
                                             text = "+$bonusPct% EXP",
-                                            fontSize = 9.sp,
+                                            fontSize = 8.sp,
+                                            lineHeight = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = NumericFontFamily,
                                             color = AccentGold
@@ -871,48 +892,55 @@ fun HomeScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(1.dp))
                             Text(
                                 text = tr.desc,
-                                fontSize = 11.sp,
+                                fontSize = 9.sp,
+                                lineHeight = 11.sp,
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (tr.lv > 0) {
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    val filledSteps = if (tr.lv >= 5) 3 else tr.prog.coerceIn(0, 3)
-                                    for (step in 1..3) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(3.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(Color(0xFF1F2937))
+                                    ) {
                                         Box(
                                             modifier = Modifier
-                                                .width(18.dp)
-                                                .height(4.dp)
+                                                .fillMaxHeight()
+                                                .fillMaxWidth(xpRatio)
                                                 .clip(RoundedCornerShape(2.dp))
-                                                .background(
-                                                    when {
-                                                        tr.lv >= 5 -> AccentGold
-                                                        step <= filledSteps -> AccentLime
-                                                        else -> Color(0xFF1F2937)
-                                                    }
-                                                )
+                                                .background(if (isMaxLv) AccentGold else AccentLime)
                                         )
                                     }
+                                    Text(
+                                        text = if (isMaxLv) "MAX" else "${tr.prog}/${reqXp} XP",
+                                        fontSize = 8.sp,
+                                        lineHeight = 10.sp,
+                                        fontFamily = NumericFontFamily,
+                                        color = if (isMaxLv) AccentGold else TextMuted
+                                    )
                                 }
                             }
                         }
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(
                         text = when {
                             isMatchToday -> "경기우선"
                             isHeal -> "HP ▲"
                             else -> "HP ▼"
                         },
-                        fontSize = 11.sp,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = when {
                             isMatchToday -> TextSecondary
@@ -924,274 +952,28 @@ fun HomeScreen(
             }
         }
 
-        // 5. v25~v27 스폰서십 미션 & 올스타 · 하이라이트 카드
-        item {
-            val sponsorCleared = remember(state.seasonStats, state.player.role) {
-                BaseballEngine.isSponsorMissionCleared(state)
-            }
-            val missionCondition = if (p.role == "batter") {
-                "목표: 시즌 타율 .300+ & 홈런 2개+"
-            } else {
-                "목표: 시즌 2승+ & 15K+ & ERA 3.50↓"
-            }
-            Surface(
-                color = BgCard,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BorderColor),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-                    .testTag("home_v27_action_card")
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.injuryWeeks > 0) {
+            item {
+                Surface(
+                    onClick = onRehabInjury,
+                    color = Color(0xFF281214),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, AccentRed),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .minimumInteractiveComponentSize()
+                        .testTag("home_rehab_button")
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "💼 ${state.sponsorMissionName}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentGold
-                            )
-                            Text(
-                                text = if (state.sponsorMissionClaimed) "시즌 스폰서 보상 수령 완료 (+1,200팬 · +50만원)" else missionCondition,
-                                fontSize = 10.sp,
-                                color = if (sponsorCleared && !state.sponsorMissionClaimed) AccentLime else TextSecondary
-                            )
-                        }
-                        Surface(
-                            onClick = onClaimSponsorMission,
-                            color = if (sponsorCleared && !state.sponsorMissionClaimed) AccentLime else Color(0xFF1F2430),
-                            shape = RoundedCornerShape(7.dp),
-                            border = BorderStroke(1.dp, if (sponsorCleared && !state.sponsorMissionClaimed) AccentLime else BorderColor),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_sponsor_claim_button")
-                        ) {
-                            Text(
-                                text = if (state.sponsorMissionClaimed) "수령완료" else "미션수령",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (sponsorCleared && !state.sponsorMissionClaimed) BgMain else Color.White,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-
-                    HorizontalDivider(color = BorderColor.copy(alpha = 0.6f))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            onClick = onRunAllStarEvent,
-                            color = Color(0xFF1B1630),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFF6D28D9)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_allstar_event_button")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("⭐ 올스타 팬투표/더비", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE9D5FF))
-                                Text(
-                                    text = if (state.allStarSelected) "${state.allStarVoteRank}위 · ${GameCatalog.formatNumber(state.allStarFanVotes.toLong())}표" else "팬투표 캠페인 진행",
-                                    fontSize = 9.sp,
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Surface(
-                            onClick = {
-                                clipboardManager.setText(AnnotatedString(BaseballEngine.buildSeasonHighlightText(state)))
-                                onToast("커리어 하이라이트 요약이 클립보드에 복사되었습니다!")
-                            },
-                            color = Color(0xFF10202C),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.55f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_copy_highlight_button")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("📋 하이라이트 복사", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                                Text("SNS 공유용 성적 요약", fontSize = 9.sp, color = TextSecondary, maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. v28 커리어 레벨 · 미디어 인터뷰 · 라이벌 더비 · 부상 재활
-        item {
-            val expRatio = (state.careerExp.toFloat() / state.careerNextExp.coerceAtLeast(1)).coerceIn(0f, 1f)
-            Surface(
-                color = BgCard,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, BorderColor),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .testTag("home_v28_career_media_card")
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "🎖️ 커리어 Lv.${state.careerLevel}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = NumericFontFamily,
-                            color = AccentLime
-                        )
-                        Text(
-                            text = "${GameCatalog.formatNumber(state.careerExp.toLong())} / ${GameCatalog.formatNumber(state.careerNextExp.toLong())} EXP",
-                            fontSize = 10.sp,
-                            fontFamily = NumericFontFamily,
-                            color = TextSecondary
-                        )
-                    }
-                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0xFF0A0F1C))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(expRatio.coerceAtLeast(0.02f))
-                                .background(Brush.horizontalGradient(listOf(AccentCyan, AccentLime)))
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "🎙️ 미디어 & 여론 ${state.publicOpinion} · 구단신뢰 ${state.clubTrust}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = NumericFontFamily,
-                            color = AccentCyan
-                        )
-                        Text(
-                            text = "${state.mediaInterviewCount}회 인터뷰",
-                            fontSize = 9.5.sp,
-                            color = TextMuted
-                        )
-                    }
-                    Text(
-                        text = "“${state.lastMediaHeadline}”",
-                        fontSize = 10.sp,
-                        color = Color(0xFFD1D5DB),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            onClick = { onConductMediaInterview("HUMBLE") },
-                            color = Color(0xFF10202C),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_media_humble_button")
-                        ) {
-                            Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                                Text("🤝 겸손 인터뷰 (신뢰+)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = AccentCyan, maxLines = 1)
-                            }
-                        }
-                        Surface(
-                            onClick = { onConductMediaInterview("BOLD") },
-                            color = Color(0xFF231618),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, AccentGold.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_media_bold_button")
-                        ) {
-                            Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                                Text("🔥 당찬 포부 (팬+)", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = AccentGold, maxLines = 1)
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            onClick = onPlayRivalryDerby,
-                            color = Color(0xFF1E1428),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0xFF9333EA)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("home_rivalry_derby_button")
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("⚔️ 라이벌전 (${state.rivalTeam})", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFE9D5FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    text = "${state.derbyWins}승 · ${state.derbyStreak}연승",
-                                    fontSize = 9.sp,
-                                    fontFamily = NumericFontFamily,
-                                    color = TextSecondary
-                                )
-                            }
-                        }
-                        if (state.injuryWeeks > 0) {
-                            Surface(
-                                onClick = onRehabInjury,
-                                color = Color(0xFF281214),
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, AccentRed),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("home_rehab_button")
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text("🏥 부상 집중 재활", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFCA5A5))
-                                    Text("잔여 ${state.injuryWeeks}주 단축", fontSize = 9.sp, fontFamily = NumericFontFamily, color = AccentGold)
-                                }
-                            }
-                        }
+                        Text("🏥 부상 집중 재활", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFCA5A5))
+                        Text("잔여 ${state.injuryWeeks}주 단축", fontSize = 10.sp, fontFamily = NumericFontFamily, color = AccentGold)
                     }
                 }
             }

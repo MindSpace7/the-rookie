@@ -403,7 +403,7 @@ private fun StatsSubContent(
             item {
                 StatGroupBox(
                     title = "타격 능력",
-                    rightNote = "수치 / 다음레벨 EXP%",
+                    rightNote = "경험치",
                     defs = GameCatalog.BATTER_BATTING_STATS,
                     state = state,
                     effStatsMap = effStatsMap,
@@ -469,7 +469,7 @@ private fun StatsSubContent(
             item {
                 StatGroupBox(
                     title = "투구 능력",
-                    rightNote = "수치 / 다음레벨 EXP%",
+                    rightNote = "경험치",
                     defs = GameCatalog.PITCHER_PITCHING_STATS,
                     state = state,
                     effStatsMap = effStatsMap,
@@ -801,11 +801,40 @@ private fun StatGroupBox(
                     targetValue = (eff / 100f).coerceIn(0.03f, 1f),
                     label = "statBar_${def.key}"
                 )
+                val gradeBadge = getSubdividedStatGrade(eff)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(def.name, modifier = Modifier.width(78.dp), fontSize = 12.sp, color = Color(0xFFD1D5DB), fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.width(104.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = def.name,
+                            fontSize = 11.5.sp,
+                            color = Color(0xFFD1D5DB),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            color = gradeBadge.bgColor,
+                            shape = RoundedCornerShape(4.dp),
+                            border = BorderStroke(1.dp, gradeBadge.color.copy(alpha = 0.65f))
+                        ) {
+                            Text(
+                                text = gradeBadge.grade,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = JetBrainsMonoFamily,
+                                color = gradeBadge.color,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -826,7 +855,7 @@ private fun StatGroupBox(
                         modifier = Modifier.width(26.dp),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (eff >= 70) accentColor else Color.White,
+                        color = gradeBadge.color,
                         fontFamily = JetBrainsMonoFamily
                     )
                     Text("$expPct%", modifier = Modifier.width(34.dp), fontSize = 9.sp, color = TextMuted, fontFamily = JetBrainsMonoFamily)

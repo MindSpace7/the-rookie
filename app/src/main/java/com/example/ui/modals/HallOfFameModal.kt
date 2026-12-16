@@ -38,9 +38,9 @@ fun HallOfFameModal(
     val c = state.careerStats
     val ovr = BaseballEngine.calculateOVR(state)
     val hofRank = when {
-        state.hofScore >= 600 -> "👑 영구결번 & 명예의 전당 헌액 확정"
-        state.hofScore >= 300 -> "⭐ 리그 대표 프랜차이즈 스타"
-        else -> "🌱 유망주 성장 단계 (목표: 300 / 600점)"
+        state.hofScore >= 100 -> "👑 영구결번 & 명예의 전당 헌액 확정"
+        state.hofScore >= 30 -> "⭐ 리그 대표 프랜차이즈 스타"
+        else -> "🌱 유망주 성장 단계 (+1pt 극악 누적 · 목표 30 / 100점)"
     }
     val unlockedTrophies = state.trophies.count { it.unlocked }
 
@@ -108,6 +108,21 @@ fun HallOfFameModal(
                                     color = AccentLime,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                                 )
+                            }
+                            if (state.hofSpeechText.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "🎙️ ${state.hofSpeechText}",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFFE2E8F0),
+                                    lineHeight = 16.sp
+                                )
+                            }
+                            if (state.careerMoments.isNotEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                state.careerMoments.takeLast(3).forEach { m ->
+                                    Text("• $m", fontSize = 10.sp, color = AccentCyan)
+                                }
                             }
                             if (state.activePostseasonStage != null) {
                                 Spacer(Modifier.height(6.dp))

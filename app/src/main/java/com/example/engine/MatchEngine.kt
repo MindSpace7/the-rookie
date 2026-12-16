@@ -850,6 +850,14 @@ object MatchEngine {
         val isWin = sim.myScore > sim.oppScore
         val isDraw = sim.myScore == sim.oppScore
         val stolenBase = if (p.role == "batter" && h.hits > 0 && random.nextDouble() < 0.25) 1 else 0
+        val estimatedRuns = if (p.role == "batter") {
+            h.hr + if (sim.myScore > h.hr && (h.hits - h.hr + h.walks) > 0) {
+                min(sim.myScore - h.hr, max(0, (h.hits - h.hr + h.walks) / 2))
+            } else 0
+        } else 0
+        val earnedHold = if (p.role == "pitcher" && !isWin && !isDraw && state.pitchingRole == "RP" && h.ipOuts >= 3 && h.er <= 1) 1 else 0
+        val runsAllowedToday = if (p.role == "pitcher") h.er + (if (h.er > 0 && random.nextDouble() < 0.25) 1 else 0) else 0
+        val hbpToday = if (p.role == "pitcher" && h.ipOuts >= 6 && random.nextDouble() < 0.15) 1 else 0
 
         fun accumulate(st: PlayerSeasonStats): PlayerSeasonStats {
             return if (p.role == "batter") {
@@ -857,6 +865,7 @@ object MatchEngine {
                     games = st.games + 1, pa = st.pa + h.pa, ab = st.ab + h.ab,
                     hits = st.hits + h.hits, doubles = st.doubles + h.doubles,
                     hr = st.hr + h.hr, rbi = st.rbi + h.rbi,
+                    runs = st.runs + estimatedRuns,
                     bb = st.bb + h.walks, soBat = st.soBat + h.soBat,
                     sb = st.sb + stolenBase
                 )
@@ -864,10 +873,13 @@ object MatchEngine {
                 st.copy(
                     games = st.games + 1, ipOuts = st.ipOuts + h.ipOuts,
                     soPit = st.soPit + h.so, bbPit = st.bbPit + h.bb,
+                    hbpPit = st.hbpPit + hbpToday,
                     ha = st.ha + h.ha, hra = st.hra + h.hra, er = st.er + h.er,
+                    runsAllowed = st.runsAllowed + runsAllowedToday,
                     pitchesThrown = st.pitchesThrown + h.pitches,
                     wins = st.wins + if (isWin && h.ipOuts >= 15 && h.er <= 3) 1 else 0,
-                    losses = st.losses + if (!isWin && !isDraw && h.er >= 3) 1 else 0
+                    losses = st.losses + if (!isWin && !isDraw && h.er >= 3) 1 else 0,
+                    holds = st.holds + earnedHold
                 )
             }
         }
@@ -938,16 +950,6 @@ object MatchEngine {
         val nextFamePoints = p.famePoints + (if (isWin) 4 else 1) + (if (wasIntl) 5 else 0) + (if (wasPostseason != null && isWin) 12 else 0)
         val nextFameRank = computeFameRank(nextFamePoints)
 
-        // 명예의 전당 포인트 & 금메달 & 우승 타이틀 누적
-        var hofDelta = if (p.role == "batter") {
-            h.hits * 4 + h.hr * 15 + h.rbi * 2
-        } else {
-            h.so * 4 + (h.ipOuts / 3) * 3 + if (isWin && h.ipOuts >= 15 && h.er <= 3) 12 else 0
-        }
-        hofDelta += if (isWin) 10 else 2
-        if (wasIntl) {
-            hofDelta += if (isWin) 150 else 60
-        }
         val nextGoldMedals = state.goldMedals + if (wasIntl && isWin) 1 else 0
         val nextTitles = state.titles.toMutableList()
 
@@ -1002,14 +1004,13 @@ object MatchEngine {
 
         if (wasPostseason != null) {
             if (isWin) {
-                hofDelta += 250
                 nextTitles.add("${state.date.year} $wasPostseason 우승 · MVP")
                 newsList.add(
                     0,
                     NewsArticle(
                         category = "포스트시즌",
                         title = "🏆 [$wasPostseason 우승] ${p.team} 정상 등극 · ${p.name} MVP 수상!",
-                        body = "${p.team}이(가) 대망의 $wasPostseason 무대를 제패했습니다! ${p.name} 선수는 시리즈 MVP 영예와 함께 명예의 전당 포인트 +250점을 획득했습니다.",
+                        body = "${p.team}이(가) 대망의 $wasPostseason 무대를 제패했습니다! ${p.name} 선수는 시리즈 MVP 영예와 함께 명예의 전당 포인트 +1점을 획득했습니다.",
                         dateStr = dateStr
                     )
                 )
@@ -1201,6 +1202,63 @@ object MatchEngine {
         val nextPitcherFatigue = (state.pitcherFatigue + fatigueAdd).coerceIn(0, 100)
         val nextPitcherRestDays = if (didHeroPitch) 0 else state.pitcherRestDays + 1
 
+        val autoVoteGain = BaseballEngine.calcAutoFanVoteGainFromMatch(
+            role = p.role,
+            h = h,
+            season = updatedSeason,
+            career = updatedCareer,
+            isWin = isWin,
+            isPostseason = wasPostseason != null,
+            isIntl = wasIntl
+        )
+        val nextAllStarVotes = state.allStarFanVotes + autoVoteGain
+        val nextAllStarRank = BaseballEngine.computeFanVoteRank(nextAllStarVotes)
+        val nextAllStarSelected = state.allStarSelected || nextAllStarRank <= 3
+
+        // 명예의 전당 포인트 극악 1포인트씩 누적
+        val hofMilestoneHit = when {
+            wasPostseason != null && isWin -> true
+            wasPostseason == null && nextPostseasonStage != null -> true
+            wasIntl && isWin -> true
+            p.role == "batter" -> (h.hits >= 3 || h.hr >= 2 || h.rbi >= 3)
+            else -> ((h.ipOuts >= 18 && h.er <= 1) || h.so >= 8)
+        }
+        val hofDelta = if (hofMilestoneHit) 1 else 0
+        val spontaneousInterviewTriggered = strongPerf || (isWin && (h.rbi >= 2 || h.so >= 4))
+        val nextInterviewCount = state.mediaInterviewCount + if (spontaneousInterviewTriggered) 1 else 0
+        val isSuperGame = (p.role == "batter" && (h.hr >= 1 || h.hits >= 3)) || (p.role != "batter" && h.so >= 7)
+        val interviewOpinionDelta = if (!spontaneousInterviewTriggered) 0 else if (isSuperGame) 5 else 4
+        val interviewTrustDelta = if (!spontaneousInterviewTriggered) 0 else if (isSuperGame) 2 else 3
+        val interviewFanBonus = when {
+            !spontaneousInterviewTriggered -> 0
+            p.leagueIdx <= 2 -> if (isSuperGame) 3 else 2
+            p.leagueIdx == 3 || p.leagueIdx == 6 -> if (isSuperGame) 25 else 15
+            else -> if (isSuperGame) 240 else 160
+        }
+        val interviewMsg: String? = if (spontaneousInterviewTriggered) {
+            if (isSuperGame) {
+                "${p.name}, '$summaryStr' 맹활약 후 돌발 수훈선수 인터뷰 (여론 +$interviewOpinionDelta · 팬 +$interviewFanBonus)"
+            } else {
+                "${p.name}, 경기 직후 기자단 돌발 인터뷰 \"팀과 팬을 위해 뛰었다\" (신뢰 +$interviewTrustDelta · 팬 +$interviewFanBonus)"
+            }
+        } else {
+            null
+        }
+        if (interviewMsg != null) {
+            val topCat = newsList.firstOrNull()?.category
+            val insertIdx = if (topCat in listOf("국가대표", "포스트시즌", "1군 콜업")) 1 else 0
+            newsList.add(
+                insertIdx.coerceAtMost(newsList.size),
+                NewsArticle(
+                    category = "미디어",
+                    title = "🎙️ [경기 후 돌발 인터뷰] $interviewMsg",
+                    body = "경기 직후 취재진의 스포트라이트를 받으며 팬들과 구단의 큰 지지를 이끌어냈습니다.",
+                    dateStr = dateStr
+                )
+            )
+        }
+        val finalNewsHeadline = newsList.firstOrNull()?.title ?: finalHeadline
+
         var nextState = state.copy(
             player = p.copy(famePoints = nextFamePoints, fameRank = nextFameRank),
             date = state.date.copy(
@@ -1219,7 +1277,7 @@ object MatchEngine {
             seasonStats = updatedSeason,
             careerStats = updatedCareer,
             gameLogs = (listOf(logEntry) + state.gameLogs).take(60),
-            newsHeadline = finalHeadline,
+            newsHeadline = finalNewsHeadline,
             newsArchive = newsList.take(25),
             teamStandings = updatedStandings,
             worldRankings = updatedWorldRankings,
@@ -1230,11 +1288,18 @@ object MatchEngine {
             goldMedals = nextGoldMedals,
             hofScore = state.hofScore + hofDelta,
             titles = nextTitles,
-            fans = max(0, state.fans + fanDelta),
+            fans = max(0, state.fans + fanDelta + interviewFanBonus),
+            allStarFanVotes = nextAllStarVotes,
+            allStarVoteRank = nextAllStarRank,
+            allStarSelected = nextAllStarSelected,
             isFuturesLeague = nextFutures,
             slumpScore = nextSlump,
             injuryWeeks = nextInjuryWeeks,
-            battingOrder = nextOrder
+            battingOrder = nextOrder,
+            mediaInterviewCount = nextInterviewCount,
+            publicOpinion = (state.publicOpinion + interviewOpinionDelta).coerceIn(0, 100),
+            clubTrust = (state.clubTrust + interviewTrustDelta).coerceIn(0, 100),
+            lastMediaHeadline = interviewMsg ?: state.lastMediaHeadline
         )
 
         nextState = BaseballEngine.updateMissionProgress(nextState, "hits", h.hits)
@@ -1242,6 +1307,7 @@ object MatchEngine {
         nextState = fanChecked
         nextState = BaseballEngine.updateMissionProgress(nextState, "games", 1)
         nextState = BaseballEngine.updateMissionProgress(nextState, "power_or_k", if (p.role == "batter") h.hr else h.so / 5)
+        nextState = BaseballEngine.syncAutoAwardsAndLegendStatus(nextState).first
         nextState = BaseballEngine.syncAutoInvestments(nextState).first
 
         val resultShortLog = when {
@@ -1250,14 +1316,20 @@ object MatchEngine {
             else -> "패배"
         }
         val finalLog = MatchPlayLog("🏁 경기 종료! $resultShortLog | 경기 경험치 +$perfExp 정산 완료!", "hero-event")
+        val interviewLogs = if (interviewMsg != null) {
+            listOf(MatchPlayLog("🎙️ [경기 후 돌발 인터뷰] $interviewMsg", "score-event"))
+        } else {
+            emptyList()
+        }
         val finalSim = sim.copy(
             finished = true,
             lastSoundCue = if (isWin) MatchSoundCue.CROWD_CHEER else null,
-            logs = sim.logs + finalLog,
+            logs = sim.logs + finalLog + interviewLogs,
             summaryStr = summaryStr,
             expGained = perfExp,
             raisedStats = raised,
-            matchPay = matchPay
+            matchPay = matchPay,
+            postMatchInterviewMsg = interviewMsg
         )
         return nextState to finalSim
     }

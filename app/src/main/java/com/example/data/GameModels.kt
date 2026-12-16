@@ -105,7 +105,39 @@ data class GameState(
     val derbyWins: Int = 1,
     val derbyStreak: Int = 1,
     val lastDerbyBonus: String = "더비 승리 팬 +220",
-    val investmentLevels: Map<String, Int> = emptyMap()
+    val investmentLevels: Map<String, Int> = emptyMap(),
+    // v28~v30 cumulative features (Moshi default-safe)
+    val oneTimeMissionsClaimed: List<String> = emptyList(),
+    val unlockedAchievementIds: List<String> = emptyList(),
+    val frontOfficeActive: Boolean = false,
+    val frontOfficeRoleTitle: String = "현역 선수 (미전환)",
+    val clubBudgetMan: Long = 85000L,
+    val ownedClubName: String = "",
+    val stadiumLevel: Int = 1,
+    val merchRevenueMan: Long = 4200L,
+    val draftPickTokens: Int = 2,
+    val farmProspects: List<String> = listOf("김서현급 강속구 유망주 (S급)", "문동주급 1선발 유망주 (A급)"),
+    val foRookiePicks: List<String> = emptyList(),
+    val foForeignSignings: List<String> = emptyList(),
+    val championshipsAsOwner: Int = 0,
+    val postseasonStage: String = "와일드카드",
+    val postseasonWins: Int = 0,
+    val postseasonLosses: Int = 0,
+    val postseasonChampionships: Int = 0,
+    val postseasonMvp: String = "미정",
+    val hofSpeechText: String = "명예의전당 헌액 판정 후 연설문이 자동 생성됩니다.",
+    val careerMoments: List<String> = emptyList(),
+    val salaryCapLimitMan: Long = 120000L,
+    val currentPayrollMan: Long = 78000L,
+    val protectedCount: Int = 20,
+    val compPlayersReleased: List<String> = emptyList(),
+    val lastFaCompLog: String = "샐러리캡 여유 42,000만 원 · 보호선수 20인 확정",
+    val academyFounded: Boolean = false,
+    val academyName: String = "",
+    val academyLevel: Int = 1,
+    val academyDisciples: List<AcademyDisciple> = emptyList(),
+    val legends20Index: Int = 0,
+    val selectedUniverseOrigin: String = "kr_hs"
 )
 
 @JsonClass(generateAdapter = true)
@@ -397,11 +429,14 @@ data class PlayerSeasonStats(
     val wins: Int = 0,
     val losses: Int = 0,
     val saves: Int = 0,
+    val holds: Int = 0,
     val ipOuts: Int = 0,
     val ha: Int = 0,
     val hra: Int = 0,
     val er: Int = 0,
+    val runsAllowed: Int = 0,
     val bbPit: Int = 0,
+    val hbpPit: Int = 0,
     val soPit: Int = 0,
     val pitchesThrown: Int = 0,
     // 누적 메타
@@ -439,8 +474,9 @@ data class TrainingOption(
     val hpDelta: Int = 0,
     val mot: Int = 0,
     val cond: Int = 0,
-    val lv: Int = 0,
+    val lv: Int = 1,
     val prog: Int = 0,
+    val reqXp: Int = 100,
     val money: Long = 0L,
     val isEvent: Boolean = false,
     val bondId: String? = null
@@ -465,6 +501,7 @@ data class LeagueBatterLeader(
     val isMe: Boolean = false,
     val ab: Int = 0,
     val hits: Int = 0,
+    val runs: Int = 0,
     val sb: Int = 0,
     val wrcPlus: Int = 100,
     val war: Double = 0.0
@@ -483,6 +520,9 @@ data class LeaguePitcherLeader(
     val ip: String = "0.0",
     val whip: String = "1.20",
     val saves: Int = 0,
+    val holds: Int = 0,
+    val runsAllowed: Int = 0,
+    val saGu: Int = 0,
     val k9: String = "7.5",
     val war: Double = 0.0
 )
@@ -495,7 +535,48 @@ data class DraftProspectEntry(
     val ovr: Int,
     val roundLabel: String,
     val score: Double,
-    val isMe: Boolean = false
+    val isMe: Boolean = false,
+    val projectedGrade: String = "B"
+)
+
+@JsonClass(generateAdapter = true)
+data class AcademyDisciple(
+    val name: String,
+    val grade: String,
+    val status: String
+)
+
+data class OneTimeMissionDef(
+    val id: String,
+    val title: String,
+    val reqType: String,
+    val reqVal: Int,
+    val rewardExp: Int,
+    val rewardFans: Int
+)
+
+data class HardcoreAchievementDef(
+    val id: String,
+    val title: String,
+    val desc: String,
+    val reqType: String,
+    val reqVal: Int,
+    val titleBadge: String,
+    val rewardExp: Int,
+    val rewardFans: Int
+)
+
+data class Legend20Entry(
+    val name: String,
+    val league: String,
+    val stats: String,
+    val note: String
+)
+
+data class MultiUniversePreset(
+    val id: String,
+    val label: String,
+    val leagueTrackId: String
 )
 
 data class LeagueDefinition(
@@ -671,5 +752,6 @@ data class MatchSimState(
     val expGained: Int = 0,
     val raisedStats: List<String> = emptyList(),
     val matchPay: Long = 0L,
-    val manualBoost: String? = null // "power" | "contact" | "fastball" | "slider"
+    val manualBoost: String? = null, // "power" | "contact" | "fastball" | "slider"
+    val postMatchInterviewMsg: String? = null
 )

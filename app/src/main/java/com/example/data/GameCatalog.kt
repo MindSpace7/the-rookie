@@ -571,9 +571,9 @@ object GameCatalog {
             key = "center",
             name = "🏢 전담 트레이닝 센터",
             cost = 0L,
-            reqOvr = 35,
+            reqOvr = 48,
             desc = "모든 훈련 효율(EXP) +(Lv×10%) 영구 자동 증가",
-            reqFans = 1000,
+            reqFans = 300,
             stepOvr = 8,
             stepFans = 2000,
             maxLevel = 5
@@ -593,9 +593,9 @@ object GameCatalog {
             key = "physio",
             name = "🩺 전담 메디컬 팀",
             cost = 0L,
-            reqOvr = 40,
+            reqOvr = 45,
             desc = "휴식 시 체력(HP) 회복 +(Lv×4) & 부상 방지",
-            reqFans = 1500,
+            reqFans = 200,
             stepOvr = 8,
             stepFans = 2500,
             maxLevel = 5
@@ -991,6 +991,54 @@ object GameCatalog {
 
     fun getStatKoreanName(key: String): String =
         ALL_STAT_DEFINITIONS.find { it.key == key }?.name ?: key
+
+    val ONE_TIME_MISSIONS_DB: List<OneTimeMissionDef> = listOf(
+        OneTimeMissionDef("M1", "시즌 첫 안타 기록", "h", 1, 3, 100),
+        OneTimeMissionDef("M2", "시즌 첫 홈런 달성", "hr", 1, 5, 250),
+        OneTimeMissionDef("M3", "누적 팬 15,000명 돌파", "fans", 15000, 4, 300),
+        OneTimeMissionDef("M4", "투수 탈삼진 45K 돌파", "so", 45, 4, 200)
+    )
+
+    val HARDCORE_ACHIEVEMENTS_DB: List<HardcoreAchievementDef> = listOf(
+        HardcoreAchievementDef("A_CYCLE", "사이클링 히트 (1회 달성)", "단일 경기 단타·2루타·3루타·홈런 달성", "cycle", 1, "히트 포 더 사이클", 15, 1500),
+        HardcoreAchievementDef("A_3030", "30-30 클럽 가입", "시즌 30홈런 & 30도루 동시 달성", "hr_sb", 30, "30-30 호타준족", 20, 2500),
+        HardcoreAchievementDef("A_4040", "40-40 클럽 가입", "시즌 40홈런 & 40도루 동시 달성", "hr_sb", 40, "40-40 레전드", 30, 4500),
+        HardcoreAchievementDef("A_5050", "50-50 클럽 가입", "시즌 50홈런 & 50도루 최초 돌파", "hr_sb", 50, "50-50 전설의 개척자", 45, 8000),
+        HardcoreAchievementDef("A_6060", "60-60 클럽 가입", "시즌 60홈런 & 60도루 불멸의 대기록", "hr_sb", 60, "60-60 야구의 신", 65, 15000),
+        HardcoreAchievementDef("A_NOHIT", "노히트노런 달성", "투수 등판 9이닝 무피안타 무실점", "nohit", 1, "언터처블 에이스", 35, 5000)
+    )
+
+    val LEGENDS_20_DB: List<Legend20Entry> = listOf(
+        Legend20Entry("이승엽 (KBO)", "KBO", "통산 467HR · 1,498RBI · 2,156H", "국민타자 · 삼성 영구결번 #36"),
+        Legend20Entry("이종범 (KBO/NPB)", "KBO/NPB", "통산 1,797H · 510SB · 타율 .297", "바람의 아들 · 1994 .393 신화"),
+        Legend20Entry("선동열 (KBO/NPB)", "KBO/NPB", "통산 146W · 132SV · ERA 1.20", "무등산 폭격기 · 0점대 ERA 3회"),
+        Legend20Entry("박찬호 (MLB/KBO)", "MLB/KBO", "MLB 124W · 1,715SO · ERA 4.36", "코리안 특급 · 아시아 최다승"),
+        Legend20Entry("추신수 (MLB/KBO)", "MLB/KBO", "MLB 218HR · 157SB · 1,671H", "출루 머신 · 아시아 최초 20-20 3회"),
+        Legend20Entry("류현진 (KBO/MLB)", "KBO/MLB", "한미 통산 186W · 2,200+SO", "코리안 몬스터 · MLB ERA 1위"),
+        Legend20Entry("양준혁 (KBO)", "KBO", "통산 2,318H · 351HR · 1,389RBI", "양신 · 통산 OPS 1.000대 전설"),
+        Legend20Entry("최정 (KBO)", "KBO", "통산 495+HR · 1,560+RBI", "KBO 역대 통산 홈런 1위"),
+        Legend20Entry("스즈키 이치로 (NPB/MLB)", "NPB/MLB", "미일 통산 4,367H · 타율 .322", "안타 제조기 · 10년 연속 200안타"),
+        Legend20Entry("오타니 쇼헤이 (NPB/MLB)", "NPB/MLB", "50-50 클럽 · 투타 겸업 MVP 3회", "현대 야구 이도류 아이콘"),
+        Legend20Entry("오 사다하루 (NPB)", "NPB", "통산 868HR · 2,170RBI · 2,786H", "세계 프로야구 최다 홈런"),
+        Legend20Entry("다르빗슈 유 (NPB/MLB)", "NPB/MLB", "미일 통산 200+W · 3,400+SO", "변화구 마스터 에이스"),
+        Legend20Entry("마쓰이 히데키 (NPB/MLB)", "NPB/MLB", "미일 통산 507HR · WS MVP", "고질라 · 월드시리즈 MVP"),
+        Legend20Entry("베이브 루스 (MLB)", "MLB", "통산 714HR · 94W · OPS 1.164", "야구의 신 · 밤비노"),
+        Legend20Entry("배리 본즈 (MLB)", "MLB", "통산 762HR · 514SB · 2,935H", "MLB 단일시즌 73HR · 500-500"),
+        Legend20Entry("행크 애런 (MLB)", "MLB", "통산 755HR · 2,297RBI · 3,771H", "해머링 행크 · 통산 타점 1위"),
+        Legend20Entry("윌리 메이스 (MLB)", "MLB", "통산 660HR · 3,283H · 골드글러브 12회", "더 캐치 · 파이브툴의 정석"),
+        Legend20Entry("마이크 트라웃 (MLB)", "MLB", "통산 378+HR · 212+SB · MVP 3회", "21세기 최고 중견수"),
+        Legend20Entry("데릭 지터 (MLB)", "MLB", "통산 3,465H · WS 우승 5회", "더 캡틴 · 양키스 영구결번 #2"),
+        Legend20Entry("그렉 매덕스 (MLB)", "MLB", "통산 355W · 3,371SO · ERA 3.16", "제구의 마법사 · 사이영상 4연패")
+    )
+
+    val MULTI_UNIVERSE_PRESETS: List<MultiUniversePreset> = listOf(
+        MultiUniversePreset("kr_hs", "한국 고교 (전국 주말리그 · 30G)", "kr_hs"),
+        MultiUniversePreset("kr_pro", "한국 KBO 1군 (10구단 · 144G)", "kr_pro"),
+        MultiUniversePreset("jp_hs", "일본 고시엔 고교 (25G)", "jp_hs"),
+        MultiUniversePreset("jp_pro", "일본 NPB 1군 (12구단 · 143G)", "jp_pro"),
+        MultiUniversePreset("us_col", "미국 NCAA D1 대학 (56G)", "us_col"),
+        MultiUniversePreset("us_pro", "미국 MLB 메이저리그 (30구단 · 162G)", "us_pro")
+    )
 
     fun formatNumber(value: Number): String =
         NumberFormat.getNumberInstance(Locale.KOREA).format(value)

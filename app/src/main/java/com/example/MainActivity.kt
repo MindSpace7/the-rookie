@@ -190,8 +190,8 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenHallOfFame = viewModel::openHallOfFameModal,
                             standingsSubTab = uiState.standingsSubTab,
                             onSelectStandingsSubTab = viewModel::setStandingsSubTab,
-                            onClaimPitchingTitles = viewModel::claimPitchingTitles,
-                            onDesignateRetiredNumber = viewModel::designateRetiredNumber,
+                            onCycleLegend20 = viewModel::cycleLegend20Compare,
+                            onGenerateHofSpeech = viewModel::generateHofInductionSpeech,
                             onToast = viewModel::showToast
                         )
                         MainTab.GOALS -> GoalsScreen(
@@ -205,7 +205,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onCheckTrophy = viewModel::checkAndUnlockTrophy,
                             onAddBonusQuest = viewModel::generateRandomBonusQuest,
                             onClaimQuest = viewModel::claimQuest,
-                            onClaimAllGoals = viewModel::claimAllGoals
+                            onClaimAllGoals = viewModel::claimAllGoals,
+                            onClaimOneTimeMission = viewModel::claimOneTimeMission,
+                            onUnlockHardcoreAchievement = viewModel::unlockHardcoreAchievement
                         )
                         MainTab.HOME -> HomeScreen(
                             state = state,
@@ -218,11 +220,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenNews = viewModel::openNewsModal,
                             onOpenLeague = viewModel::openLeagueModal,
                             onToast = viewModel::showToast,
-                            onClaimSponsorMission = viewModel::claimSponsorMission,
-                            onRunAllStarEvent = viewModel::runAllStarFanEvent,
-                            onConductMediaInterview = viewModel::conductMediaInterview,
-                            onPlayRivalryDerby = viewModel::playRivalryDerby,
-                            onRehabInjury = viewModel::rehabInjurySession
+                            onRehabInjury = viewModel::rehabInjurySession,
+                            autoTrainingEnabled = uiState.autoTrainingEnabled,
+                            onToggleAutoTraining = viewModel::toggleAutoTraining
                         )
                         MainTab.INFO -> InfoScreen(
                             state = state,
@@ -264,7 +264,15 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenTestCareerModal = viewModel::openTestCareerModal,
                             onOpenHallOfFame = viewModel::openHallOfFameModal,
                             onOpenRetirementModal = { viewModel.openRetirementModal(isManual = true) },
-                            onDeleteCharacterClick = viewModel::openDeleteConfirmModal
+                            onDeleteCharacterClick = viewModel::openDeleteConfirmModal,
+                            onPlayPostseasonGame = viewModel::playPostseasonSeriesGame,
+                            onActivateFrontOffice = viewModel::activateFrontOfficeCareer,
+                            onRunFrontOfficeAction = viewModel::runFrontOfficeAction,
+                            onRunStadiumAction = viewModel::runStadiumBusinessAction,
+                            onRunFarmPickAction = viewModel::runFarmAndPickAction,
+                            onExecuteFaCapAction = viewModel::executeFaCompAndSalaryCap,
+                            onRunYouthAcademyAction = viewModel::runYouthAcademyAction,
+                            onStartMultiUniverse = viewModel::startMultiUniverseCareer
                         )
                     }
                 }

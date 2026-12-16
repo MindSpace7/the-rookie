@@ -4,17 +4,20 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -46,11 +49,15 @@ fun RecordsScreen(
     onOpenHallOfFame: () -> Unit,
     standingsSubTab: String = "team",
     onSelectStandingsSubTab: (String) -> Unit = {},
-    onClaimPitchingTitles: () -> Unit = {},
-    onDesignateRetiredNumber: () -> Unit = {},
+    onCycleLegend20: (Int) -> Unit = {},
+    onGenerateHofSpeech: () -> Unit = {},
     onToast: (String) -> Unit = {}
 ) {
     val clipboardManager = LocalClipboardManager.current
+    val listState = rememberLazyListState()
+    LaunchedEffect(subTab) {
+        listState.scrollToItem(0)
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -68,6 +75,7 @@ fun RecordsScreen(
         )
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("records_lazy_column"),
@@ -534,48 +542,45 @@ fun RecordsScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("⚾ ${track.shortName} 타자 순위 TOP", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
-                                        Text("타수·안타·도루·wRC+·WAR", fontSize = 9.5.sp, color = TextSecondary)
+                                        Text("⚾ ${track.shortName} 타자 순위", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
+                                        Text("타율·타점·득점·홈런·안타·도루·OPS", fontSize = 9.sp, color = TextSecondary)
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                                        Text("순위", Modifier.weight(0.5f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("선수 (소속)", Modifier.weight(1.8f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("타율", Modifier.weight(0.75f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("HR", Modifier.weight(0.5f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("타점", Modifier.weight(0.55f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("OPS", Modifier.weight(0.8f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("#", Modifier.weight(0.36f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                        Text("선수", Modifier.weight(1.35f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                        Text("타율", Modifier.weight(0.65f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("타점", Modifier.weight(0.45f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("득점", Modifier.weight(0.45f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("홈런", Modifier.weight(0.45f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("안타", Modifier.weight(0.48f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("도루", Modifier.weight(0.42f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("OPS", Modifier.weight(0.65f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                                     }
                                     HorizontalDivider(color = BorderColor)
                                     leaders.forEach { b ->
-                                        Column(
+                                        Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .background(if (b.isMe) Color(0x1AB4F51E) else Color.Transparent)
-                                                .padding(vertical = 7.dp, horizontal = 3.dp)
+                                                .padding(vertical = 7.dp, horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text("${b.rank}", Modifier.weight(0.5f), fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, fontFamily = NumericFontFamily, color = if (b.rank <= 3) AccentGold else Color.White)
-                                                Column(Modifier.weight(1.8f)) {
-                                                    Text(b.name, fontSize = 11.5.sp, fontWeight = if (b.isMe) FontWeight.ExtraBold else FontWeight.Bold, color = if (b.isMe) AccentLime else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text("${b.team} · ${b.pos}", fontSize = 9.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                                Text(b.avg, Modifier.weight(0.75f), fontSize = 11.sp, fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, color = AccentCyan, textAlign = TextAlign.End)
-                                                Text("${b.hr}", Modifier.weight(0.5f), fontSize = 11.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
-                                                Text("${b.rbi}", Modifier.weight(0.55f), fontSize = 11.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
-                                                Text(b.ops, Modifier.weight(0.8f), fontSize = 11.sp, fontFamily = NumericFontFamily, color = AccentGold, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                            Text("${b.rank}", Modifier.weight(0.36f), fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, fontFamily = NumericFontFamily, color = if (b.rank <= 3) AccentGold else Color.White)
+                                            Column(Modifier.weight(1.35f).padding(end = 3.dp)) {
+                                                Text(b.name, fontSize = 10.5.sp, fontWeight = if (b.isMe) FontWeight.ExtraBold else FontWeight.Bold, color = if (b.isMe) AccentLime else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${b.team.split(" ").first()} · ${b.pos}", fontSize = 8.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Spacer(Modifier.height(3.dp))
-                                            Text(
-                                                text = "${b.ab}타수 ${b.hits}안타 · ${b.sb}도루 · wRC+ ${b.wrcPlus} · WAR ${fmt(b.war, 1)}",
-                                                fontSize = 9.5.sp,
-                                                fontFamily = NumericFontFamily,
-                                                color = TextSecondary,
-                                                modifier = Modifier.padding(start = 22.dp)
-                                            )
+                                            Text(b.avg, Modifier.weight(0.65f), fontSize = 10.sp, fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, color = AccentCyan, textAlign = TextAlign.End)
+                                            Text("${b.rbi}", Modifier.weight(0.45f), fontSize = 10.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text("${b.runs}", Modifier.weight(0.45f), fontSize = 10.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text("${b.hr}", Modifier.weight(0.45f), fontSize = 10.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text("${b.hits}", Modifier.weight(0.48f), fontSize = 10.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text("${b.sb}", Modifier.weight(0.42f), fontSize = 10.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text(b.ops, Modifier.weight(0.65f), fontSize = 10.sp, fontFamily = NumericFontFamily, color = AccentGold, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                                         }
                                         HorizontalDivider(color = BorderColor.copy(alpha = 0.4f))
                                     }
@@ -593,46 +598,47 @@ fun RecordsScreen(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("🔥 ${track.shortName} 투수 순위 TOP", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                                        Text("이닝·WHIP·SV·K/9·WAR", fontSize = 9.5.sp, color = TextSecondary)
+                                        Text("🔥 ${track.shortName} 투수 순위", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                                        Text("승패·ERA·세이브·홀드·이닝·삼진·실점·사구", fontSize = 8.5.sp, color = TextSecondary)
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    Row(modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                                        Text("순위", Modifier.weight(0.5f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("선수 (소속)", Modifier.weight(1.85f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("승-패", Modifier.weight(0.8f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("ERA", Modifier.weight(0.75f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("삼진", Modifier.weight(0.7f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("#", Modifier.weight(0.32f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                        Text("선수", Modifier.weight(1.15f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                        Text("승패", Modifier.weight(0.55f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("ERA", Modifier.weight(0.58f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("세", Modifier.weight(0.35f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("홀", Modifier.weight(0.35f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("이닝", Modifier.weight(0.56f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("삼진", Modifier.weight(0.45f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("실점", Modifier.weight(0.40f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("사구", Modifier.weight(0.40f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                                     }
                                     HorizontalDivider(color = BorderColor)
                                     leaders.forEach { pt ->
-                                        Column(
+                                        Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .background(if (pt.isMe) Color(0x1AB4F51E) else Color.Transparent)
-                                                .padding(vertical = 7.dp, horizontal = 3.dp)
+                                                .padding(vertical = 7.dp, horizontal = 2.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text("${pt.rank}", Modifier.weight(0.5f), fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, fontFamily = NumericFontFamily, color = if (pt.rank <= 3) AccentGold else Color.White)
-                                                Column(Modifier.weight(1.85f)) {
-                                                    Text(pt.name, fontSize = 11.5.sp, fontWeight = if (pt.isMe) FontWeight.ExtraBold else FontWeight.Bold, color = if (pt.isMe) AccentLime else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                    Text("${pt.team} · ${pt.role}", fontSize = 9.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                }
-                                                Text("${pt.wins}-${pt.losses}", Modifier.weight(0.8f), fontSize = 11.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
-                                                Text(pt.era, Modifier.weight(0.75f), fontSize = 11.sp, fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, color = AccentLime, textAlign = TextAlign.End)
-                                                Text("${pt.so}K", Modifier.weight(0.7f), fontSize = 11.sp, fontFamily = NumericFontFamily, color = AccentCyan, textAlign = TextAlign.End)
+                                            Text("${pt.rank}", Modifier.weight(0.32f), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, fontFamily = NumericFontFamily, color = if (pt.rank <= 3) AccentGold else Color.White)
+                                            Column(Modifier.weight(1.15f).padding(end = 2.dp)) {
+                                                Text(pt.name, fontSize = 10.sp, fontWeight = if (pt.isMe) FontWeight.ExtraBold else FontWeight.Bold, color = if (pt.isMe) AccentLime else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text("${pt.team.split(" ").first()} · ${pt.role}", fontSize = 7.8.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             }
-                                            Spacer(Modifier.height(3.dp))
-                                            Text(
-                                                text = "${pt.ip}이닝 · WHIP ${pt.whip} · ${pt.saves}SV · K/9 ${pt.k9} · WAR ${fmt(pt.war, 1)}",
-                                                fontSize = 9.5.sp,
-                                                fontFamily = NumericFontFamily,
-                                                color = TextSecondary,
-                                                modifier = Modifier.padding(start = 22.dp)
-                                            )
+                                            Text("${pt.wins}-${pt.losses}", Modifier.weight(0.55f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text(pt.era, Modifier.weight(0.58f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, color = AccentLime, textAlign = TextAlign.End)
+                                            Text("${pt.saves}", Modifier.weight(0.35f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text("${pt.holds}", Modifier.weight(0.35f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text(pt.ip, Modifier.weight(0.56f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text("${pt.so}", Modifier.weight(0.45f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, color = AccentCyan, textAlign = TextAlign.End)
+                                            Text("${pt.runsAllowed}", Modifier.weight(0.40f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, color = TextPrimary, textAlign = TextAlign.End)
+                                            Text("${pt.saGu}", Modifier.weight(0.40f), fontSize = 9.5.sp, fontFamily = NumericFontFamily, color = TextSecondary, textAlign = TextAlign.End)
                                         }
                                         HorizontalDivider(color = BorderColor.copy(alpha = 0.4f))
                                     }
@@ -656,7 +662,7 @@ fun RecordsScreen(
                                         }
                                         Spacer(Modifier.height(4.dp))
                                         Text(
-                                            text = "현재 OVR과 시즌 퍼포먼스 점수를 바탕으로 실시간 지명 순위가 산정됩니다.",
+                                            text = "현재 시즌 성적만으로 실시간 지명 순위와 예상 드래프트 등급이 산정됩니다.",
                                             fontSize = 10.sp,
                                             color = TextSecondary
                                         )
@@ -668,14 +674,30 @@ fun RecordsScreen(
                                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("순위", Modifier.weight(0.48f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                            Text("유망주 (소속)", Modifier.weight(1.9f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                            Text("OVR", Modifier.weight(0.62f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                                            Text("예상 지명", Modifier.weight(1.35f), fontSize = 10.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                            Text("순위", Modifier.weight(0.36f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                            Text("유망주 (등급·능력치)", Modifier.weight(1.75f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                text = "예상등급",
+                                                modifier = Modifier.weight(1.50f),
+                                                fontSize = 9.5.sp,
+                                                color = TextSecondary,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = 2.sp,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1
+                                            )
+                                            Text("예상 지명", Modifier.weight(1.05f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                                         }
                                         Spacer(Modifier.height(4.dp))
                                         prospects.forEach { pr ->
                                             val isTop = pr.rank <= 3
+                                            val ovrBadge = getSubdividedStatGrade(pr.ovr)
+                                            val draftBadge = when (pr.projectedGrade) {
+                                                "SS", "S+" -> Color(0xFFFFD54F)
+                                                "S", "A+" -> AccentLime
+                                                "A", "B+" -> AccentCyan
+                                                else -> TextPrimary
+                                            }
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
@@ -691,21 +713,52 @@ fun RecordsScreen(
                                             ) {
                                                 Text(
                                                     text = "${pr.rank}",
-                                                    modifier = Modifier.weight(0.48f),
+                                                    modifier = Modifier.weight(0.36f),
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Black,
                                                     fontFamily = NumericFontFamily,
                                                     color = if (isTop) AccentGold else Color.White
                                                 )
-                                                Column(Modifier.weight(1.9f).padding(end = 4.dp)) {
-                                                    Text(
-                                                        text = pr.name,
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = if (pr.isMe) FontWeight.ExtraBold else FontWeight.Bold,
-                                                        color = if (pr.isMe) AccentLime else Color.White,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                Column(Modifier.weight(1.75f).padding(end = 4.dp)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = pr.name,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = if (pr.isMe) FontWeight.ExtraBold else FontWeight.Bold,
+                                                            color = if (pr.isMe) AccentLime else Color.White,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f, fill = false)
+                                                        )
+                                                        Surface(
+                                                            color = ovrBadge.bgColor,
+                                                            shape = RoundedCornerShape(4.dp),
+                                                            border = BorderStroke(1.dp, ovrBadge.color.copy(alpha = 0.65f))
+                                                        ) {
+                                                            Text(
+                                                                text = ovrBadge.grade,
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.Black,
+                                                                fontFamily = JetBrainsMonoFamily,
+                                                                color = ovrBadge.color,
+                                                                maxLines = 1,
+                                                                softWrap = false,
+                                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = "OVR ${pr.ovr}",
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            fontFamily = JetBrainsMonoFamily,
+                                                            color = ovrBadge.color,
+                                                            maxLines = 1,
+                                                            softWrap = false
+                                                        )
+                                                    }
                                                     Text(
                                                         text = "${pr.team} · ${pr.pos}",
                                                         fontSize = 9.5.sp,
@@ -715,25 +768,30 @@ fun RecordsScreen(
                                                     )
                                                 }
                                                 Box(
-                                                    modifier = Modifier.weight(0.62f),
+                                                    modifier = Modifier.weight(1.50f),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Surface(
                                                         color = Color(0x1E38BDF8),
-                                                        shape = RoundedCornerShape(5.dp)
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        border = BorderStroke(1.dp, draftBadge.copy(alpha = 0.45f))
                                                     ) {
                                                         Text(
-                                                            text = "${pr.ovr}",
+                                                            text = "${pr.projectedGrade}급",
                                                             fontSize = 11.sp,
                                                             fontFamily = NumericFontFamily,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = AccentCyan,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            fontWeight = FontWeight.Black,
+                                                            color = draftBadge,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            modifier = Modifier
+                                                                .padding(horizontal = 18.dp, vertical = 3.dp)
+                                                                .graphicsLayer(scaleX = 2.0f, scaleY = 1.0f)
                                                         )
                                                     }
                                                 }
                                                 Box(
-                                                    modifier = Modifier.weight(1.35f),
+                                                    modifier = Modifier.weight(1.05f),
                                                     contentAlignment = Alignment.CenterEnd
                                                 ) {
                                                     Surface(
@@ -743,12 +801,12 @@ fun RecordsScreen(
                                                     ) {
                                                         Text(
                                                             text = pr.roundLabel,
-                                                            fontSize = 9.5.sp,
+                                                            fontSize = 9.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             color = if (isTop) AccentGold else TextPrimary,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp)
                                                         )
                                                     }
                                                 }
@@ -828,6 +886,7 @@ fun RecordsScreen(
 
                 RecordSubTab.AWARDS -> {
                     val unlocked = state.trophies.filter { it.unlocked }
+                    val legend = GameCatalog.LEGENDS_20_DB[state.legends20Index.coerceIn(0, GameCatalog.LEGENDS_20_DB.lastIndex)]
                     item {
                         SectionBox(borderColor = AccentGold) {
                             Row(
@@ -836,11 +895,11 @@ fun RecordsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("🏛️ 명예의 전당 & 레전드 누적", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
+                                    Text("🏛️ 명예의 전당 · 극악 +1pt 누적", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
                                     Spacer(Modifier.height(3.dp))
                                     Text(
-                                        text = "HOF 포인트: ${state.hofScore}점 · 국제 금메달: 🥇 ${state.goldMedals}개 · 우승 타이틀: ${state.titles.size}회",
-                                        fontSize = 11.sp,
+                                        text = "HOF 포인트: ${state.hofScore}점 (업적/우승/경기당 +1 극악 누적) · 금메달 🥇 ${state.goldMedals}개 · 우승 ${state.titles.size}회",
+                                        fontSize = 10.5.sp,
                                         color = TextSecondary
                                     )
                                 }
@@ -850,6 +909,34 @@ fun RecordsScreen(
                                     modifier = Modifier.testTag("records_open_hof_button"),
                                     onClick = onOpenHallOfFame
                                 )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Surface(
+                                color = Color(0xFF171326),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Color(0x66A855F7)),
+                                modifier = Modifier.fillMaxWidth().testTag("awards_auto_fanvote_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "⭐ 올스타 팬투표 (경기 성적 자동 집계)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color(0xFFE9D5FF)
+                                        )
+                                        Text(
+                                            text = "득표 ${GameCatalog.formatNumber(state.allStarFanVotes.toLong())}표 · 순위 ${state.allStarVoteRank}위 · ${if (state.allStarSelected) "올스타 선발권!" else "누적 성적으로 자동 상승"}",
+                                            fontSize = 10.sp,
+                                            fontFamily = NumericFontFamily,
+                                            color = if (state.allStarSelected) AccentLime else TextSecondary
+                                        )
+                                    }
+                                }
                             }
                             if (state.titles.isNotEmpty()) {
                                 Spacer(Modifier.height(8.dp))
@@ -861,56 +948,112 @@ fun RecordsScreen(
                             }
                         }
                     }
-                    // v25~v27 투수 공식 시상 & 프랜차이즈 영구결번 지정
+                    // 레전드 20인 비교 & 자동 영구결번 · 자동 투수 시상 (수동 정산/지정 버튼 삭제됨)
                     item {
                         SectionBox(borderColor = AccentCyan.copy(alpha = 0.45f)) {
-                            Text("👑 레전드 비교 & 영구결번 · 투수 시상", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                            Spacer(Modifier.height(6.dp))
-                            val careerHitsPct = ((state.careerStats.hits / 2500.0) * 100).coerceAtMost(100.0)
-                            val careerHrPct = ((state.careerStats.hr / 467.0) * 100).coerceAtMost(100.0)
-                            Text(
-                                text = "레전드 비교(양준혁 2,318H · 이승엽 467HR 기준): 통산 ${state.careerStats.hits}H (${fmt(careerHitsPct, 1)}%) · ${state.careerStats.hr}HR (${fmt(careerHrPct, 1)}%) · ${state.careerStats.wins}W",
-                                fontSize = 10.5.sp,
-                                color = Color(0xFFE2E8F0),
-                                lineHeight = 15.sp
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            if (!state.retiredNumberLabel.isNullOrBlank()) {
+                            Column(modifier = Modifier.fillMaxWidth().testTag("records_legend_auto_awards_card")) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("👑 레전드 20인 비교 & 자동 시상·영구결번", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan, modifier = Modifier.weight(1f))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        SecondaryDarkButton(
+                                            text = "◀",
+                                            modifier = Modifier.testTag("legend20_prev_button"),
+                                            onClick = { onCycleLegend20(-1) }
+                                        )
+                                        SecondaryDarkButton(
+                                            text = "▶",
+                                            modifier = Modifier.testTag("legend20_next_button"),
+                                            onClick = { onCycleLegend20(1) }
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Surface(
+                                    color = BgSub,
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, BorderColor),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            text = "[${state.legends20Index + 1}/20] ${legend.league} 레전드 · ${legend.name}",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = AccentGold
+                                        )
+                                        Text(
+                                            text = "${legend.stats} · ${legend.note}",
+                                            fontSize = 10.sp,
+                                            fontFamily = NumericFontFamily,
+                                            color = TextSecondary
+                                        )
+                                        Text(
+                                            text = "내 통산 기록: ${state.careerStats.hits}H · ${state.careerStats.hr}HR · ${state.careerStats.wins}W · ${state.careerStats.soPit}K",
+                                            fontSize = 10.sp,
+                                            fontFamily = NumericFontFamily,
+                                            color = AccentLime
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(6.dp))
                                 Text(
-                                    text = "🏅 지정 완료: ${state.retiredNumberLabel}",
-                                    fontSize = 11.5.sp,
+                                    text = if (!state.retiredNumberLabel.isNullOrBlank()) {
+                                        "🏅 자동 영구결번 지정됨: ${state.retiredNumberLabel}"
+                                    } else {
+                                        "🏅 영구결번 자동 심사: 성적(1,200H 또는 100W) & 팬투표(40,000표) 달성 시 자동 지정"
+                                    },
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = AccentGold
+                                    color = if (!state.retiredNumberLabel.isNullOrBlank()) AccentGold else TextSecondary
                                 )
-                            }
-                            if (state.pitchingAwards.isNotEmpty()) {
+                                Spacer(Modifier.height(3.dp))
                                 Text(
-                                    text = "🔥 투수 시상: ${state.pitchingAwards.joinToString(" · ")}",
-                                    fontSize = 11.sp,
+                                    text = if (state.pitchingAwards.isNotEmpty()) {
+                                        "🔥 투수 시상(성적·팬투표 자동 반영): ${state.pitchingAwards.joinToString(" · ")}"
+                                    } else {
+                                        "🔥 투수 시상: 시즌 성적(다승·ERA·탈삼진) 및 팬투표 결과에 따라 자동 반영됩니다"
+                                    },
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = AccentLime,
-                                    modifier = Modifier.padding(top = 4.dp)
+                                    color = if (state.pitchingAwards.isNotEmpty()) AccentLime else TextSecondary
                                 )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                                Spacer(Modifier.height(8.dp))
                                 SecondaryDarkButton(
-                                    text = "🏅 투수 시상 정산",
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("claim_pitching_titles_button"),
-                                    onClick = onClaimPitchingTitles
+                                    text = "🎙️ HOF 헌액 연설 & 명장면 리포트 생성",
+                                    modifier = Modifier.fillMaxWidth().testTag("awards_generate_hof_speech_button"),
+                                    onClick = onGenerateHofSpeech
                                 )
-                                SecondaryDarkButton(
-                                    text = if (state.retiredNumberLabel == null) "👑 영구결번 지정" else "영구결번 지정됨",
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("designate_retired_number_button"),
-                                    onClick = onDesignateRetiredNumber
-                                )
+                                if (state.hofSpeechText.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = state.hofSpeechText,
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFFE2E8F0),
+                                        lineHeight = 15.sp
+                                    )
+                                }
+                                if (state.careerMoments.isNotEmpty()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = "📌 커리어 명장면 (${state.careerMoments.size}건)",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = AccentGold
+                                    )
+                                    state.careerMoments.take(3).forEach { moment ->
+                                        Text(
+                                            text = "• $moment",
+                                            fontSize = 9.5.sp,
+                                            color = TextSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

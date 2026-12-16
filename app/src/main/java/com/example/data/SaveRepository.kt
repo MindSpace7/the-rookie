@@ -361,8 +361,8 @@ class SaveRepository(private val context: Context) {
                 activeBuffId = normalizedBuffId,
                 careerArchive = state.careerArchive,
                 fanGoalLevel = state.fanGoalLevel.coerceAtLeast(1),
-                trainingLevels = state.trainingLevels.mapValues { (_, v) -> v.coerceIn(1, 5) },
-                trainingProgress = state.trainingProgress.mapValues { (_, v) -> v.coerceIn(0, 2) },
+                trainingLevels = state.trainingLevels.mapValues { (_, v) -> v.coerceIn(1, 10) },
+                trainingProgress = state.trainingProgress.mapValues { (_, v) -> v.coerceAtLeast(0) },
                 sponsorMissionName = state.sponsorMissionName.ifBlank { "넥스트스포츠 테크" },
                 worldRankings = normalizedWorldRankings,
                 pitcherFatigue = state.pitcherFatigue.coerceIn(0, 100),
@@ -386,7 +386,30 @@ class SaveRepository(private val context: Context) {
                 derbyWins = state.derbyWins.coerceAtLeast(0),
                 derbyStreak = state.derbyStreak.coerceAtLeast(0),
                 lastDerbyBonus = state.lastDerbyBonus.ifBlank { "라이벌전 준비 완료" },
-                investmentLevels = state.investmentLevels.mapValues { (_, v) -> v.coerceIn(0, 5) }
+                investmentLevels = state.investmentLevels.mapValues { (_, v) -> v.coerceIn(0, 5) },
+                frontOfficeRoleTitle = state.frontOfficeRoleTitle.ifBlank { "현역 선수 (미전환)" },
+                ownedClubName = state.ownedClubName.ifBlank { safeTeam },
+                stadiumLevel = state.stadiumLevel.coerceIn(1, 5),
+                merchRevenueMan = state.merchRevenueMan.coerceAtLeast(1000L),
+                draftPickTokens = state.draftPickTokens.coerceAtLeast(0),
+                farmProspects = state.farmProspects.ifEmpty {
+                    listOf("김서현급 강속구 유망주 (S급)", "문동주급 1선발 유망주 (A급)")
+                },
+                postseasonStage = state.postseasonStage.ifBlank { "와일드카드" },
+                hofSpeechText = state.hofSpeechText.ifBlank { "명예의전당 헌액 판정 후 연설문이 자동 생성됩니다." },
+                salaryCapLimitMan = state.salaryCapLimitMan.coerceAtLeast(60000L),
+                currentPayrollMan = state.currentPayrollMan.coerceAtLeast(20000L),
+                protectedCount = state.protectedCount.coerceIn(10, 30),
+                lastFaCompLog = state.lastFaCompLog.ifBlank { "샐러리캡 여유 확보 · 보호선수 20인 확정" },
+                academyName = state.academyName.ifBlank { "${state.player.name} 베이스볼 아카데미" },
+                academyLevel = state.academyLevel.coerceIn(1, 5),
+                academyDisciples = state.academyDisciples.ifEmpty {
+                    listOf(AcademyDisciple("서준호 (18세 · 유격수)", "S급 제자", "드래프트 대기"))
+                },
+                legends20Index = if (GameCatalog.LEGENDS_20_DB.isNotEmpty()) {
+                    ((state.legends20Index % GameCatalog.LEGENDS_20_DB.size) + GameCatalog.LEGENDS_20_DB.size) % GameCatalog.LEGENDS_20_DB.size
+                } else 0,
+                selectedUniverseOrigin = state.selectedUniverseOrigin.ifBlank { normalizedWorldLeagueId }
             )
             return BaseballEngine.syncAutoInvestments(migrated).first
         }
