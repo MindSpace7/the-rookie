@@ -167,7 +167,7 @@ fun SkillGachaModal(
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = "C급 80% · B급 10% · A급 7.9% · S급 1.0% · SS급 0.1%\n획득한 카드는 즉시 미장착 보관함에 저장됩니다.",
+                                        text = "브론즈 55% · 실버 26% · 골드 12.5% · 플래티넘 5% · 레전드 1.5%\n컴프야 V26 기반 스킬카드가 미장착 보관함에 저장됩니다.",
                                         fontSize = 11.sp,
                                         color = TextSecondary,
                                         lineHeight = 16.sp
@@ -193,14 +193,15 @@ fun SkillGachaModal(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             pair.forEach { card ->
-                                                val glowCol = when (card.grade) {
-                                                    "SS" -> GradeSS
-                                                    "S" -> GradeS
-                                                    "A" -> GradeA
-                                                    "B" -> GradeB
+                                                val displayGrade = GameCatalog.normalizeSkillGrade(card.grade)
+                                                val glowCol = when (displayGrade) {
+                                                    "레전드" -> GradeSS
+                                                    "플래티넘" -> GradeS
+                                                    "골드" -> Color(0xFFF59E0B)
+                                                    "실버" -> Color(0xFF94A3B8)
                                                     else -> BorderColor
                                                 }
-                                                val isHigh = card.grade == "SS" || card.grade == "S"
+                                                val isHigh = displayGrade == "레전드" || displayGrade == "플래티넘"
                                                 Surface3D(
                                                     modifier = Modifier.weight(1f),
                                                     cornerRadius = 11.dp,
@@ -210,7 +211,7 @@ fun SkillGachaModal(
                                                     lipColor = Color(0xFF05070B),
                                                     lipDepth = if (isHigh) 4.dp else 3.dp,
                                                     elevation = if (isHigh) 7.dp else 4.dp,
-                                                    glowColor = if (isHigh || card.grade == "A") glowCol else null,
+                                                    glowColor = if (isHigh || displayGrade == "골드") glowCol else null,
                                                     perspectiveTiltX = if (isHigh) -2.2f else 0f
                                                 ) {
                                                     Column(modifier = Modifier.padding(6.dp)) {
@@ -220,13 +221,13 @@ fun SkillGachaModal(
                                                                 .height(34.dp)
                                                                 .clip(RoundedCornerShape(7.dp))
                                                         ) {
-                                                            SkillCardArtCanvas(grade = card.grade, iconType = card.icon)
+                                                            SkillCardArtCanvas(grade = displayGrade, iconType = card.icon)
                                                             Box(
                                                                 modifier = Modifier
                                                                     .align(Alignment.TopStart)
                                                                     .padding(3.dp)
                                                             ) {
-                                                                GradeBadge(card.grade)
+                                                                GradeBadge(displayGrade)
                                                             }
                                                             Surface3D(
                                                                 cornerRadius = 4.dp,

@@ -1493,8 +1493,8 @@ fun RadarChart(
     val textMeasurer = rememberTextMeasurer()
     Canvas(modifier = modifier.size(chartSize)) {
         val cx = size.width / 2f
-        val cy = size.height / 2f + 2f
-        val maxR = size.minDimension * 0.30f
+        val cy = size.height / 2f + 1.5f
+        val maxR = size.minDimension * 0.335f
 
         fun point(idx: Int, ratio: Float): Offset {
             val angle = (-90.0 + idx * 72.0) * PI / 180.0
@@ -1511,10 +1511,17 @@ fun RadarChart(
             }
             close()
         }
-        drawPath(outerPath, brush = Brush.radialGradient(listOf(Color(0x2238BDF8), Color(0x0F0F172A)), center = Offset(cx, cy), radius = maxR))
-        drawPath(outerPath, color = Color(0x52FFFFFF), style = Stroke(width = 1.5f))
+        drawPath(
+            outerPath,
+            brush = Brush.radialGradient(
+                listOf(Color(0x3638BDF8), Color(0x140F172A)),
+                center = Offset(cx, cy),
+                radius = maxR
+            )
+        )
+        drawPath(outerPath, color = Color(0x78FFFFFF), style = Stroke(width = 1.6f))
 
-        listOf(0.68f, 0.36f).forEach { ring ->
+        listOf(0.75f, 0.50f, 0.25f).forEach { ring ->
             val ringPath = Path().apply {
                 (0 until 5).forEach { i ->
                     val pt = point(i, ring)
@@ -1522,16 +1529,16 @@ fun RadarChart(
                 }
                 close()
             }
-            drawPath(ringPath, color = Color(0x26FFFFFF), style = Stroke(width = 1f))
+            drawPath(ringPath, color = Color(0x30FFFFFF), style = Stroke(width = 0.9f))
         }
         (0 until 5).forEach { i ->
-            drawLine(color = Color(0x1EFFFFFF), start = Offset(cx, cy), end = point(i, 1f), strokeWidth = 1f)
+            drawLine(color = Color(0x2EFFFFFF), start = Offset(cx, cy), end = point(i, 1f), strokeWidth = 1f)
         }
 
         if (axes.size == 5) {
             val statShadowPath = Path().apply {
                 axes.forEachIndexed { i, axis ->
-                    val r = (axis.value / 100f).coerceIn(0.18f, 1f)
+                    val r = (axis.value / 100f).coerceIn(0.18f, 1.0f)
                     val pt = point(i, r)
                     if (i == 0) moveTo(pt.x + 1.5f, pt.y + 2f) else lineTo(pt.x + 1.5f, pt.y + 2f)
                 }
@@ -1541,7 +1548,7 @@ fun RadarChart(
 
             val statPath = Path().apply {
                 axes.forEachIndexed { i, axis ->
-                    val r = (axis.value / 100f).coerceIn(0.18f, 1f)
+                    val r = (axis.value / 100f).coerceIn(0.18f, 1.0f)
                     val pt = point(i, r)
                     if (i == 0) moveTo(pt.x, pt.y) else lineTo(pt.x, pt.y)
                 }
@@ -1550,24 +1557,31 @@ fun RadarChart(
             drawPath(
                 statPath,
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0x78B4F51E), Color(0x3000D2FF)),
+                    colors = listOf(Color(0x9CB4F51E), Color(0x4500D2FF)),
                     center = Offset(cx, cy),
                     radius = maxR
                 )
             )
-            drawPath(statPath, color = AccentLime, style = Stroke(width = 2.3f))
+            drawPath(statPath, color = AccentLime, style = Stroke(width = 2.6f))
 
             axes.forEachIndexed { i, axis ->
-                val r = (axis.value / 100f).coerceIn(0.18f, 1f)
+                val r = (axis.value / 100f).coerceIn(0.18f, 1.0f)
                 val vPt = point(i, r)
-                drawCircle(color = Color.White, radius = 2.4f, center = vPt)
+                drawCircle(color = AccentLime.copy(alpha = 0.45f), radius = 4.6f, center = vPt)
+                drawCircle(color = Color.White, radius = 2.3f, center = vPt)
 
                 val angle = (-90.0 + i * 72.0) * PI / 180.0
-                val lx = cx + ((maxR + size.minDimension * 0.135f) * cos(angle)).toFloat()
-                val ly = cy + ((maxR + size.minDimension * 0.125f) * sin(angle)).toFloat()
+                val labelRadius = maxR + size.minDimension * 0.13f
+                val lx = cx + (labelRadius * cos(angle)).toFloat()
+                val ly = cy + (labelRadius * sin(angle)).toFloat()
                 val measured = textMeasurer.measure(
                     axis.label,
-                    TextStyle(color = Color(0xFFD1D5DB), fontSize = 7.sp, fontWeight = FontWeight.Bold, fontFamily = OutfitFontFamily)
+                    TextStyle(
+                        color = Color(0xFFF3F4F6),
+                        fontSize = 8.4.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = OutfitFontFamily
+                    )
                 )
                 drawText(
                     measured,
@@ -1707,7 +1721,7 @@ fun PlayerPortraitCanvas(
     }
 }
 
-private fun drawStarMotif(
+internal fun drawStarMotif(
     scope: androidx.compose.ui.graphics.drawscope.DrawScope,
     cx: Float,
     cy: Float,
@@ -1734,122 +1748,15 @@ private fun drawStarMotif(
 fun ClubLogoBadge(
     teamName: String,
     size: Dp = 36.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBanner: Boolean = size >= 30.dp
 ) {
-    val brand = remember(teamName) { GameCatalog.getTeamBrand(teamName) }
-    val textMeasurer = rememberTextMeasurer()
-    val code = brand.code.ifBlank { "PRO" }
-    val codeFontSize = remember(size, code) {
-        val ratio = when {
-            code.length >= 3 -> 0.24f
-            code.length == 2 -> 0.30f
-            else -> 0.35f
-        }
-        (size.value * ratio).coerceIn(6f, 17f).sp
-    }
-
-    Canvas(modifier = modifier.size(size)) {
-        val r = this.size.minDimension / 2f
-        val cx = this.size.width / 2f
-        val cy = this.size.height / 2f
-        val primary = Color(brand.accentHex)
-        val secondary = Color(brand.secondaryHex)
-        val darkEnamel = blendColor(primary, Color(0xFF04060D), 0.72f)
-
-        // 1. Crossed Mini Bats Behind Shield Crest
-        listOf(-38f, 38f).forEach { ang ->
-            withTransform({ rotate(degrees = ang, pivot = Offset(cx, cy)) }) {
-                drawLine(
-                    brush = Brush.verticalGradient(listOf(Color(0xFFFEF3C7), Color(0xFFD97706), Color(0xFF78350F))),
-                    start = Offset(cx, cy - r * 0.92f),
-                    end = Offset(cx, cy + r * 0.88f),
-                    strokeWidth = (r * 0.13f).coerceAtLeast(1.4f),
-                    cap = StrokeCap.Round
-                )
-            }
-        }
-
-        // 2. 3D Extruded Shield Crest Drop Shadow + Metallic Beveled Rim
-        fun shieldPath(scale: Float, yOff: Float = 0f): Path = Path().apply {
-            val sr = r * scale
-            moveTo(cx, cy - sr * 0.94f + yOff)
-            lineTo(cx + sr * 0.86f, cy - sr * 0.62f + yOff)
-            lineTo(cx + sr * 0.74f, cy + sr * 0.24f + yOff)
-            quadraticTo(cx + sr * 0.42f, cy + sr * 0.78f + yOff, cx, cy + sr * 0.96f + yOff)
-            quadraticTo(cx - sr * 0.42f, cy + sr * 0.78f + yOff, cx - sr * 0.74f, cy + sr * 0.24f + yOff)
-            lineTo(cx - sr * 0.86f, cy - sr * 0.62f + yOff)
-            close()
-        }
-        drawPath(shieldPath(0.95f, r * 0.10f), color = Color(0xC8000000))
-        val outerShield = shieldPath(0.94f)
-        drawPath(
-            path = outerShield,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFF8FAFC), secondary, blendColor(secondary, Color(0xFF0F172A), 0.55f)),
-                start = Offset(cx - r, cy - r),
-                end = Offset(cx + r, cy + r)
-            )
-        )
-
-        // 3. Recessed Team Enamel Shield Core + Specular Gloss
-        val innerShield = shieldPath(0.81f)
-        drawPath(
-            path = innerShield,
-            brush = Brush.radialGradient(
-                colors = listOf(blendColor(primary, Color.White, 0.22f), primary, darkEnamel),
-                center = Offset(cx - r * 0.18f, cy - r * 0.26f),
-                radius = r * 1.18f
-            )
-        )
-
-        // 4. Metallic Embroidery Stitch Rim inside Shield
-        val stitchShield = shieldPath(0.73f)
-        drawPath(
-            path = stitchShield,
-            color = secondary.copy(alpha = 0.75f),
-            style = Stroke(
-                width = (r * 0.048f).coerceAtLeast(0.8f),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 0.16f, r * 0.10f), 0f)
-            )
-        )
-
-        // 5. Crown Star Motif at Top & Baseball Seam Arc
-        drawStarMotif(this, cx, cy - r * 0.55f, (r * 0.13f).coerceAtLeast(1.8f), secondary, Color(0xFFB45309))
-
-        // 6. 3D Beveled Bold Sports Serif Club Monogram
-        val shadowMeasured = textMeasurer.measure(
-            text = code,
-            style = TextStyle(
-                color = Color(0xCC030508),
-                fontSize = codeFontSize,
-                fontWeight = FontWeight.Black,
-                fontFamily = SportsSerifFontFamily
-            )
-        )
-        val bevelMeasured = textMeasurer.measure(
-            text = code,
-            style = TextStyle(
-                color = secondary.copy(alpha = 0.92f),
-                fontSize = codeFontSize,
-                fontWeight = FontWeight.Black,
-                fontFamily = SportsSerifFontFamily
-            )
-        )
-        val measured = textMeasurer.measure(
-            text = code,
-            style = TextStyle(
-                color = Color.White,
-                fontSize = codeFontSize,
-                fontWeight = FontWeight.Black,
-                fontFamily = SportsSerifFontFamily
-            )
-        )
-        val tx = cx - measured.size.width / 2f
-        val ty = cy - measured.size.height / 2f + r * 0.04f
-        drawText(textLayoutResult = shadowMeasured, topLeft = Offset(tx + 1.3f, ty + 1.6f))
-        drawText(textLayoutResult = bevelMeasured, topLeft = Offset(tx + 0.6f, ty + 0.7f))
-        drawText(textLayoutResult = measured, topLeft = Offset(tx, ty))
-    }
+    ProClubCrestBadge(
+        teamName = teamName,
+        size = size,
+        modifier = modifier,
+        showBanner = showBanner
+    )
 }
 
 /**
@@ -1914,21 +1821,49 @@ fun SportsEmblemCrestCanvas(
             }
         }
 
-        // 2. 3D Extruded Shield Crest Body + Bevel Rim + Metallic Embroidery
+        // 2. 3D Extruded Shield Crest Body + Bevel Rim + Metallic Embroidery (Style-Adaptive)
         fun buildShield(scale: Float, yShift: Float = 0f): Path = Path().apply {
             val sr = r * scale
-            moveTo(cx, cy - sr * 0.92f + yShift)
-            quadraticTo(cx + sr * 0.48f, cy - sr * 0.88f + yShift, cx + sr * 0.90f, cy - sr * 0.62f + yShift)
-            lineTo(cx + sr * 0.78f, cy + sr * 0.25f + yShift)
-            quadraticTo(cx + sr * 0.46f, cy + sr * 0.80f + yShift, cx, cy + sr * 0.98f + yShift)
-            quadraticTo(cx - sr * 0.46f, cy + sr * 0.80f + yShift, cx - sr * 0.78f, cy + sr * 0.25f + yShift)
-            lineTo(cx - sr * 0.90f, cy - sr * 0.62f + yShift)
-            quadraticTo(cx - sr * 0.48f, cy - sr * 0.88f + yShift, cx, cy - sr * 0.92f + yShift)
-            close()
+            when (brand.style) {
+                "power" -> {
+                    moveTo(cx, cy - sr * 0.94f + yShift)
+                    lineTo(cx + sr * 0.56f, cy - sr * 0.80f + yShift)
+                    lineTo(cx + sr * 0.94f, cy - sr * 0.52f + yShift)
+                    lineTo(cx + sr * 0.84f, cy + sr * 0.24f + yShift)
+                    lineTo(cx + sr * 0.56f, cy + sr * 0.66f + yShift)
+                    lineTo(cx, cy + sr * 0.98f + yShift)
+                    lineTo(cx - sr * 0.56f, cy + sr * 0.66f + yShift)
+                    lineTo(cx - sr * 0.84f, cy + sr * 0.24f + yShift)
+                    lineTo(cx - sr * 0.94f, cy - sr * 0.52f + yShift)
+                    lineTo(cx - sr * 0.56f, cy - sr * 0.80f + yShift)
+                    close()
+                }
+                "speed" -> {
+                    val lean = sr * 0.07f
+                    moveTo(cx + lean, cy - sr * 0.94f + yShift)
+                    lineTo(cx + sr * 0.92f + lean * 0.6f, cy - sr * 0.56f + yShift)
+                    lineTo(cx + sr * 0.72f, cy + sr * 0.26f + yShift)
+                    quadraticTo(cx + sr * 0.36f, cy + sr * 0.76f + yShift, cx - lean, cy + sr * 0.98f + yShift)
+                    quadraticTo(cx - sr * 0.42f, cy + sr * 0.76f + yShift, cx - sr * 0.76f, cy + sr * 0.26f + yShift)
+                    lineTo(cx - sr * 0.88f + lean * 0.6f, cy - sr * 0.56f + yShift)
+                    close()
+                }
+                else -> {
+                    moveTo(cx, cy - sr * 0.92f + yShift)
+                    quadraticTo(cx + sr * 0.48f, cy - sr * 0.88f + yShift, cx + sr * 0.90f, cy - sr * 0.62f + yShift)
+                    lineTo(cx + sr * 0.78f, cy + sr * 0.25f + yShift)
+                    quadraticTo(cx + sr * 0.46f, cy + sr * 0.80f + yShift, cx, cy + sr * 0.98f + yShift)
+                    quadraticTo(cx - sr * 0.46f, cy + sr * 0.80f + yShift, cx - sr * 0.78f, cy + sr * 0.25f + yShift)
+                    lineTo(cx - sr * 0.90f, cy - sr * 0.62f + yShift)
+                    quadraticTo(cx - sr * 0.48f, cy - sr * 0.88f + yShift, cx, cy - sr * 0.92f + yShift)
+                    close()
+                }
+            }
         }
 
-        // Extruded cast shadow
-        drawPath(buildShield(0.95f, r * 0.11f), color = Color(0xCC020408))
+        // Extruded cast shadow & high-contrast outer silhouette
+        drawPath(buildShield(0.96f, r * 0.11f), color = Color(0xCC020408))
+        drawPath(buildShield(1.00f), color = Color(0xFF03060C))
         // Metallic beveled outer rim
         val outerShield = buildShield(0.94f)
         drawPath(

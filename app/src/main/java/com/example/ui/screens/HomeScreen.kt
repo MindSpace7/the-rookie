@@ -52,6 +52,8 @@ fun HomeScreen(
     onOpenNews: () -> Unit,
     onOpenLeague: () -> Unit,
     onOpenSchedule: () -> Unit = onOpenLeague,
+    onOpenNatRank: () -> Unit = onOpenLeague,
+    onOpenFanVote: () -> Unit = {},
     onToast: (String) -> Unit,
     onRehabInjury: () -> Unit = {},
     autoTrainingEnabled: Boolean = false,
@@ -142,6 +144,9 @@ fun HomeScreen(
                     BaseballEngine.getNationalTeamSelectionStatus(state, ovr)
                 }
                 val activeBuff = remember(state.activeBuffId) { BaseballEngine.getActiveBuff(state) }
+                val coachCare = remember(state.player.role, state.seasonStats) {
+                    BaseballEngine.getCoachCareStatus(state)
+                }
 
                 Column(
                     modifier = Modifier
@@ -273,8 +278,8 @@ fun HomeScreen(
                         verticalAlignment = Alignment.Top
                     ) {
                         Column(
-                            modifier = Modifier.widthIn(max = 152.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.widthIn(max = 160.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.5.dp),
                             horizontalAlignment = Alignment.Start
                         ) {
                             // 1. 소속 리그
@@ -285,67 +290,94 @@ fun HomeScreen(
                                 borderColor = Color(0xFF3B82F6),
                                 lipColor = Color(0xFF06090F),
                                 lipDepth = 1.dp,
-                                elevation = 3.dp,
+                                elevation = 2.dp,
                                 modifier = Modifier.testTag("home_league_pill"),
                                 onClick = onOpenSchedule
                             ) {
                                 Text(
                                     text = "${track.countryFlag} ${track.shortName} (${track.gamesPerSeason}G)",
-                                    fontSize = 8.sp,
-                                    lineHeight = 9.sp,
+                                    fontSize = 8.6.sp,
+                                    lineHeight = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color(0xFF93C5FD),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    modifier = Modifier.padding(horizontal = 6.5.dp, vertical = 2.5.dp)
                                 )
                             }
-                            // 2. 코치 1:1
+                            // 2. 코치 1:1 집중 케어 (성적 연동 버프/디버프)
                             Surface3D(
+                                modifier = Modifier.testTag("home_coach_care_badge"),
                                 cornerRadius = 6.dp,
-                                topColor = Color(0xD82F2510),
-                                bottomColor = Color(0xD8171106),
-                                borderColor = AccentGold.copy(alpha = 0.72f),
+                                topColor = when {
+                                    coachCare.isBuff -> Color(0xE01A3614)
+                                    coachCare.isDebuff -> Color(0xE03A1418)
+                                    else -> Color(0xD82F2510)
+                                },
+                                bottomColor = when {
+                                    coachCare.isBuff -> Color(0xE00C1C08)
+                                    coachCare.isDebuff -> Color(0xE01C080A)
+                                    else -> Color(0xD8171106)
+                                },
+                                borderColor = when {
+                                    coachCare.isBuff -> AccentLime.copy(alpha = 0.85f)
+                                    coachCare.isDebuff -> AccentRed.copy(alpha = 0.85f)
+                                    else -> AccentGold.copy(alpha = 0.72f)
+                                },
                                 lipColor = Color(0xFF0A0703),
                                 lipDepth = 1.dp,
-                                elevation = 4.dp,
-                                glowColor = AccentGold,
-                                onClick = { onToast("감독/코치 집중 케어: 훈련 경험치 +10% 적용 중") }
+                                elevation = 3.dp,
+                                glowColor = when {
+                                    coachCare.isBuff -> AccentLime
+                                    coachCare.isDebuff -> AccentRed
+                                    else -> AccentGold
+                                },
+                                onClick = { onToast(coachCare.detail) }
                             ) {
                                 Text(
-                                    text = "✦ 코치 1:1 ⓘ",
-                                    color = Color(0xFFFDE68A),
-                                    fontSize = 8.sp,
-                                    lineHeight = 9.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
-                            // 3. 국대 랭킹 순위
-                            Surface3D(
-                                modifier = Modifier.testTag("home_nat_badge"),
-                                cornerRadius = 6.dp,
-                                topColor = Color(0xD8102A42),
-                                bottomColor = Color(0xD8081624),
-                                borderColor = AccentSky.copy(alpha = 0.72f),
-                                lipColor = Color(0xFF040A12),
-                                lipDepth = 1.dp,
-                                elevation = 4.dp,
-                                glowColor = AccentSky,
-                                onClick = onOpenLeague
-                            ) {
-                                Text(
-                                    text = natStatusLabel,
-                                    color = Color(0xFFBAE6FD),
-                                    fontSize = 8.sp,
-                                    lineHeight = 9.sp,
+                                    text = coachCare.badgeLabel,
+                                    color = when {
+                                        coachCare.isBuff -> AccentLime
+                                        coachCare.isDebuff -> Color(0xFFFCA5A5)
+                                        else -> Color(0xFFFDE68A)
+                                    },
+                                    fontSize = 8.6.sp,
+                                    lineHeight = 10.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    modifier = Modifier.padding(horizontal = 6.5.dp, vertical = 2.5.dp)
                                 )
+                            }
+                            // 3. 국대 랭킹 순위 (클릭 시 국대 랭킹 순위 팝업 연동)
+                            Surface3D(
+                                modifier = Modifier
+                                    .heightIn(min = 29.dp)
+                                    .testTag("home_nat_badge"),
+                                cornerRadius = 7.dp,
+                                topColor = Color(0xE6102A42),
+                                bottomColor = Color(0xE6081624),
+                                borderColor = AccentSky.copy(alpha = 0.85f),
+                                lipColor = Color(0xFF040A12),
+                                lipDepth = 1.5.dp,
+                                elevation = 3.dp,
+                                glowColor = AccentSky,
+                                onClick = onOpenNatRank
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 7.5.dp, vertical = 3.5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "$natStatusLabel ▸",
+                                        color = Color(0xFFBAE6FD),
+                                        fontSize = 8.9.sp,
+                                        lineHeight = 10.8.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                             // 4. 활성 버프 (예: 타격감 상승)
                             if (activeBuff != null) {
@@ -357,7 +389,7 @@ fun HomeScreen(
                                     borderColor = AccentLime.copy(alpha = 0.78f),
                                     lipColor = Color(0xFF050E08),
                                     lipDepth = 1.dp,
-                                    elevation = 4.dp,
+                                    elevation = 3.dp,
                                     glowColor = AccentLime,
                                     onClick = {
                                         onToast("월간 버프 적용 중: ${activeBuff.label} (최소 1개월 유지 · 잔여 ${state.activeBuffMonthsLeft}개월)")
@@ -366,12 +398,12 @@ fun HomeScreen(
                                     Text(
                                         text = if (activeBuff.label.startsWith("⚡")) activeBuff.label else "⚡ ${activeBuff.label}",
                                         color = AccentLime,
-                                        fontSize = 8.sp,
-                                        lineHeight = 9.sp,
+                                        fontSize = 8.2.sp,
+                                        lineHeight = 9.6.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 2.dp)
                                     )
                                 }
                             }
@@ -384,19 +416,19 @@ fun HomeScreen(
                                 borderColor = Color(0x66FFFFFF),
                                 lipColor = Color(0xFF04060A),
                                 lipDepth = 1.dp,
-                                elevation = 4.dp,
-                                onClick = onOpenLeague
+                                elevation = 3.dp,
+                                onClick = onOpenSchedule
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     ClubLogoBadge(teamName = activeClubTeam, size = 12.dp)
                                     Text(
                                         text = "${p.team} ${if (p.leagueIdx <= 2) "${p.gradeYear}학년" else p.fameRank} · 대회표 ▾",
-                                        fontSize = 8.sp,
-                                        lineHeight = 9.sp,
+                                        fontSize = 8.2.sp,
+                                        lineHeight = 9.6.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = Color(0xFFE5E7EB),
                                         maxLines = 1,
@@ -404,11 +436,45 @@ fun HomeScreen(
                                     )
                                 }
                             }
+                            // 6. 프로 진입 이후 올스타 팬투표 순위 (발생 시 표시, 클릭 시 포지션별 팝업)
+                            if (!isAmateur && state.allStarFanVotes > 0) {
+                                val myVotePos = remember(p.role, p.pos, state.pitchingRole) {
+                                    BaseballEngine.resolvePlayerNationalPosition(state)
+                                }
+                                val myPosVoteRank = remember(state.allStarFanVotes, p.team, p.name, p.role, p.pos, state.pitchingRole, ovr) {
+                                    BaseballEngine.buildAllStarFanVoteRankings(state, positionFilter = myVotePos)
+                                        .firstOrNull { it.isMe }?.rank ?: state.allStarVoteRank
+                                }
+                                Surface3D(
+                                    modifier = Modifier.testTag("home_allstar_vote_badge"),
+                                    cornerRadius = 6.dp,
+                                    topColor = Color(0xD8311A4D),
+                                    bottomColor = Color(0xD8170C26),
+                                    borderColor = AccentPurple.copy(alpha = 0.85f),
+                                    lipColor = Color(0xFF0A0512),
+                                    lipDepth = 1.dp,
+                                    elevation = 3.dp,
+                                    glowColor = AccentPurple,
+                                    onClick = onOpenFanVote
+                                ) {
+                                    Text(
+                                        text = "⭐ 올스타 $myVotePos ${myPosVoteRank}위 ▾",
+                                        color = Color(0xFFE9D5FF),
+                                        fontSize = 8.2.sp,
+                                        lineHeight = 9.6.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 5.5.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
                         }
 
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(4.dp))
 
                         Surface3D(
+                            modifier = Modifier.width(144.dp).testTag("home_radar_pod"),
                             cornerRadius = 10.dp,
                             topColor = Color(0xE0181E2B),
                             bottomColor = Color(0xE00B0E15),
@@ -418,16 +484,11 @@ fun HomeScreen(
                             elevation = 6.dp,
                             onClick = onOpenInfo
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)
                             ) {
-                                RadarChart(axes = radarAxes, ovr = ovr, showOvrCenter = false, chartSize = 66.dp)
-                                Text(
-                                    text = "상세 >",
-                                    fontSize = 8.sp,
-                                    color = TextSecondary
-                                )
+                                RadarChart(axes = radarAxes, ovr = ovr, showOvrCenter = false, chartSize = 118.dp)
                             }
                         }
                     }
@@ -490,6 +551,7 @@ fun HomeScreen(
                         }
 
                     Surface3D(
+                        modifier = Modifier.width(144.dp).testTag("home_mini_stats_card"),
                         cornerRadius = 9.dp,
                         topColor = Color(0xE0181D2A),
                         bottomColor = Color(0xE00A0C12),
@@ -499,8 +561,8 @@ fun HomeScreen(
                         elevation = 5.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             if (p.role == "batter") {
                                 val avg = if (s.ab > 0) String.format(Locale.US, "%.3f", s.hits.toDouble() / s.ab) else "0.000"

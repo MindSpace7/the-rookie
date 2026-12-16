@@ -18,10 +18,14 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +33,7 @@ import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.data.NewsArticle
 import com.example.engine.BaseballEngine
+import com.example.ui.components.ChampionshipCrestImage
 import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.SecondaryDarkButton
@@ -277,10 +282,18 @@ fun LeagueSystemModal(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text("KR · JP · US BASEBALL & NATIONAL TEAM", fontSize = 11.sp, color = AccentCyan, fontWeight = FontWeight.ExtraBold)
-                        Text("한·일·미 리그 전체 구단 (74팀) & 국대 선발", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ChampionshipCrestImage(size = 38.dp)
+                        Column {
+                            Text("KR · JP · US BASEBALL & NATIONAL TEAM", fontSize = 10.sp, color = AccentCyan, fontWeight = FontWeight.ExtraBold)
+                            Text("한·일·미 리그 전체 구단 (74팀) & 국대 선발", fontSize = 15.5.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
+                    Spacer(Modifier.width(8.dp))
                     SecondaryDarkButton(
                         text = "닫기",
                         modifier = Modifier.testTag("league_modal_close"),
@@ -337,147 +350,6 @@ fun LeagueSystemModal(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (selectedFilter == "ALL") {
-                        // 1. v17 대한민국 야구 국가대표팀 선발 통합 랭킹
-                        item {
-                            SectionBox(borderColor = AccentCyan.copy(alpha = 0.6f)) {
-                                Column(modifier = Modifier.fillMaxWidth().testTag("nat_ranking_card")) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "🇰🇷 대한민국 야구 국가대표팀 선발",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = AccentCyan,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Surface3D(
-                                            cornerRadius = 5.dp,
-                                            topColor = Color(0xFF263514),
-                                            bottomColor = Color(0xFF121A09),
-                                            borderColor = AccentLime.copy(alpha = 0.55f),
-                                            lipDepth = 1.dp,
-                                            elevation = 2.dp
-                                        ) {
-                                            Text(
-                                                text = "KBO·MLB·NPB·고교·대학",
-                                                fontSize = 9.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = AccentLime,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "한국·일본·미국 리그에 속한 전체 한국 국적 선수의 능력치(OVR)와 시즌 기록(WAR·OPS)을 반영하여 상위 3명을 국가대표에 자동 발탁합니다.",
-                                        fontSize = 10.5.sp,
-                                        color = Color(0xFFCBD5E1),
-                                        lineHeight = 15.sp
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Surface3D(
-                                        cornerRadius = 9.dp,
-                                        topColor = if (isNatSelected) Color(0xFF1A311A) else Color(0xFF161D2D),
-                                        bottomColor = if (isNatSelected) Color(0xFF0C180C) else Color(0xFF0B0F18),
-                                        borderColor = if (isNatSelected) AccentLime else BorderColor,
-                                        lipDepth = 2.dp,
-                                        elevation = 3.dp,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = if (isNatSelected) {
-                                                "전체 ${myRank}위 · 🇰🇷 국가대표 최종 엔트리 발탁! (커트라인 3위)"
-                                            } else {
-                                                "전체 ${myRank}위 / ${natRanking.size}명 (발탁 커트라인 3위 이내)"
-                                            },
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isNatSelected) AccentLime else Color(0xFFE2E8F0),
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                    natRanking.forEach { entry ->
-                                        val isTop3 = entry.rank <= 3
-                                        Surface3D(
-                                            cornerRadius = 8.dp,
-                                            topColor = if (entry.isMe) Color(0xFF233015) else Color(0xFF141926),
-                                            bottomColor = if (entry.isMe) Color(0xFF121A09) else Color(0xFF0A0D14),
-                                            borderColor = if (entry.isMe) AccentLime else Color(0xFF242D42),
-                                            lipDepth = 2.dp,
-                                            elevation = if (entry.isMe) 4.dp else 2.dp,
-                                            modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.weight(1f),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "${entry.rank}",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Black,
-                                                        fontFamily = JetBrainsMonoFamily,
-                                                        color = if (isTop3) AccentLime else TextMuted,
-                                                        modifier = Modifier.width(16.dp)
-                                                    )
-                                                    Surface3D(
-                                                        cornerRadius = 4.dp,
-                                                        topColor = Color(0xFF263047),
-                                                        bottomColor = Color(0xFF121826),
-                                                        borderColor = AccentCyan.copy(alpha = 0.4f),
-                                                        lipDepth = 1.dp,
-                                                        elevation = 1.dp
-                                                    ) {
-                                                        Text(
-                                                            text = entry.league,
-                                                            fontSize = 8.5.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = AccentCyan,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text = if (entry.isMe) "${entry.name} (나)" else entry.name,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = if (entry.isMe) AccentLime else Color.White,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = entry.team,
-                                                        fontSize = 9.5.sp,
-                                                        color = TextSecondary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                }
-                                                Spacer(Modifier.width(6.dp))
-                                                Text(
-                                                    text = "OVR ${entry.ovr} · WAR ${String.format(Locale.US, "%.1f", entry.war)}",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFamily = JetBrainsMonoFamily,
-                                                    color = if (isTop3) AccentCyan else TextSecondary
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
                         item {
                             val worldRows = remember(state.worldRankings) {
                                 BaseballEngine.getSortedWorldRankings(state)
@@ -503,11 +375,11 @@ fun LeagueSystemModal(
                                     ) {
                                         worldRows.forEachIndexed { idx, (country, pts) ->
                                             val isKr = country == "한국"
-                                            val flag = when (country) {
-                                                "일본" -> "🇯🇵"
-                                                "미국" -> "🇺🇸"
-                                                "한국" -> "🇰🇷"
-                                                else -> "🇹🇼"
+                                            val natTeamName = when (country) {
+                                                "일본" -> "일본 대표팀"
+                                                "미국" -> "미국 대표팀"
+                                                "한국" -> "대한민국 대표팀"
+                                                else -> "대만 대표팀"
                                             }
                                             Surface3D(
                                                 cornerRadius = 9.dp,
@@ -519,14 +391,16 @@ fun LeagueSystemModal(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
-                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
                                                 ) {
                                                     Text("${idx + 1}위", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextMuted)
-                                                    Text("$flag $country", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = if (isKr) AccentLime else Color.White)
+                                                    ClubLogoBadge(teamName = natTeamName, size = 34.dp)
+                                                    Text(country, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = if (isKr) AccentLime else Color.White)
                                                     Text(
                                                         text = GameCatalog.formatNumber(pts.toLong()),
-                                                        fontSize = 10.5.sp,
+                                                        fontSize = 10.sp,
                                                         fontWeight = FontWeight.Black,
                                                         fontFamily = NumericFontFamily,
                                                         color = AccentCyan
@@ -861,18 +735,39 @@ fun LeagueSystemModal(
                                         lipDepth = 2.dp,
                                         elevation = if (isMe) 4.dp else 2.dp
                                     ) {
+                                        val clubBrand = remember(team) { GameCatalog.getTeamBrand(team) }
+                                        val styleLabel = when (clubBrand.style) {
+                                            "power" -> "파워·거포형"
+                                            "speed" -> "스피드·기동형"
+                                            else -> "투수·수비형"
+                                        }
+                                        val styleColor = when (clubBrand.style) {
+                                            "power" -> AccentRed
+                                            "speed" -> AccentCyan
+                                            else -> AccentGold
+                                        }
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
-                                            ClubLogoBadge(teamName = team, size = 22.dp)
-                                            Text(
-                                                text = if (isMe) "$team ★" else team,
-                                                fontSize = 11.sp,
-                                                fontWeight = if (isMe) FontWeight.Black else FontWeight.Medium,
-                                                color = if (isMe) AccentLime else Color(0xFFE5E7EB)
-                                            )
+                                            ClubLogoBadge(teamName = team, size = 34.dp, showBanner = true)
+                                            Column {
+                                                Text(
+                                                    text = if (isMe) "$team ★" else team,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isMe) FontWeight.Black else FontWeight.Bold,
+                                                    color = if (isMe) AccentLime else Color(0xFFF1F5F9),
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = styleLabel,
+                                                    fontSize = 8.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = styleColor
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -883,3 +778,534 @@ fun LeagueSystemModal(
             }
         }
     }
+
+@Composable
+fun AllStarFanVotePopupDialog(
+    state: GameState,
+    onDismiss: () -> Unit
+) {
+    val myNatPos = remember(state.player.role, state.player.pos, state.pitchingRole) {
+        BaseballEngine.resolvePlayerNationalPosition(state)
+    }
+    var posFilter by remember(myNatPos) { mutableStateOf(myNatPos) }
+    val positions = remember {
+        listOf("ALL" to "전체") + listOf(
+            "SP", "RP", "CP", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"
+        ).map { it to it }
+    }
+    val rankings = remember(state.allStarFanVotes, state.player.team, state.player.name, state.player.role, state.player.pos, state.pitchingRole, state.stats, posFilter) {
+        BaseballEngine.buildAllStarFanVoteRankings(state, positionFilter = posFilter)
+    }
+    val myEntry = rankings.firstOrNull { it.isMe }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface3D(
+            cornerRadius = 16.dp,
+            topColor = Color(0xFF1F1836),
+            bottomColor = Color(0xFF0E0B1A),
+            borderColor = AccentPurple.copy(alpha = 0.8f),
+            lipColor = Color(0xFF06040D),
+            lipDepth = 4.dp,
+            elevation = 14.dp,
+            glowColor = AccentPurple,
+            metallicStitch = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .testTag("allstar_fan_vote_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "⭐ 올스타 팬투표 포지션별 순위",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color(0xFFE9D5FF)
+                        )
+                        Text(
+                            text = if (myEntry != null) {
+                                "내 순위(${if (posFilter == "ALL") "전체" else posFilter}): ${myEntry.rank}위 · ${GameCatalog.formatNumber(myEntry.votes.toLong())}표"
+                            } else {
+                                "내 포지션: $myNatPos · 조회: ${if (posFilter == "ALL") "전체" else posFilter}"
+                            },
+                            fontSize = 10.5.sp,
+                            fontFamily = NumericFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            color = if (myEntry != null && myEntry.rank == 1) AccentLime else AccentCyan
+                        )
+                    }
+                    SecondaryDarkButton(
+                        text = "닫기",
+                        modifier = Modifier.testTag("allstar_fan_vote_close_button"),
+                        onClick = onDismiss
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    positions.forEach { (posKey, posLabel) ->
+                        val selected = posFilter == posKey
+                        val isMyPos = posKey == myNatPos
+                        Surface3D(
+                            onClick = { posFilter = posKey },
+                            cornerRadius = 14.dp,
+                            topColor = when {
+                                selected -> Color(0xFF3A1E63)
+                                isMyPos -> Color(0xFF283314)
+                                else -> Color(0xFF1C212E)
+                            },
+                            bottomColor = when {
+                                selected -> Color(0xFF1C0E32)
+                                isMyPos -> Color(0xFF141B0A)
+                                else -> Color(0xFF10131C)
+                            },
+                            borderColor = when {
+                                selected -> AccentPurple
+                                isMyPos -> AccentLime.copy(alpha = 0.7f)
+                                else -> BorderColor
+                            },
+                            lipDepth = 1.5.dp,
+                            elevation = if (selected) 3.dp else 1.dp,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("allstar_pos_chip_$posKey")
+                        ) {
+                            Text(
+                                text = if (isMyPos) "$posLabel★" else posLabel,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected || isMyPos) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = when {
+                                    selected -> Color(0xFFE9D5FF)
+                                    isMyPos -> AccentLime
+                                    else -> TextSecondary
+                                },
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                HorizontalDivider(color = BorderColor.copy(alpha = 0.6f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("순위", Modifier.weight(0.45f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                    Text("선수 (소속 · 포지션)", Modifier.weight(1.9f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                    Text("OVR", Modifier.weight(0.55f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text("득표수", Modifier.weight(0.95f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    itemsIndexed(rankings) { _, entry ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = when {
+                                entry.isMe -> Color(0x28B4F51E)
+                                entry.rank <= 3 -> Color(0x18EAB308)
+                                else -> Color(0x12FFFFFF)
+                            },
+                            border = if (entry.isMe) BorderStroke(1.dp, AccentLime.copy(alpha = 0.7f)) else null,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${entry.rank}위",
+                                    modifier = Modifier.weight(0.45f),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = NumericFontFamily,
+                                    color = when {
+                                        entry.rank == 1 -> AccentGold
+                                        entry.rank <= 3 -> AccentCyan
+                                        entry.isMe -> AccentLime
+                                        else -> Color.White
+                                    }
+                                )
+                                Column(modifier = Modifier.weight(1.9f).padding(end = 4.dp)) {
+                                    Text(
+                                        text = if (entry.isMe) "${entry.name} (나)" else entry.name,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (entry.isMe) FontWeight.Black else FontWeight.Bold,
+                                        color = if (entry.isMe) AccentLime else Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${entry.team} · ${entry.pos}",
+                                        fontSize = 9.sp,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text(
+                                    text = "${entry.ovr}",
+                                    modifier = Modifier.weight(0.55f),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = NumericFontFamily,
+                                    color = AccentGold,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Text(
+                                    text = "${GameCatalog.formatNumber(entry.votes.toLong())}표",
+                                    modifier = Modifier.weight(0.95f),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontFamily = NumericFontFamily,
+                                    color = if (entry.isMe) AccentLime else Color(0xFFE9D5FF),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun NationalRankingPopupDialog(
+    state: GameState,
+    onDismiss: () -> Unit
+) {
+    val ovr = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId, state.player.role) {
+        BaseballEngine.calculateOVR(state)
+    }
+    val myNatPos = remember(state.player.role, state.player.pos, state.pitchingRole) {
+        BaseballEngine.resolvePlayerNationalPosition(state)
+    }
+    var posFilter by remember(myNatPos) { mutableStateOf(myNatPos) }
+    val positions = remember {
+        listOf("ALL" to "전체") + listOf(
+            "SP", "RP", "CP", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"
+        ).map { it to it }
+    }
+    val ranking = remember(state.stats, state.seasonStats, state.player.name, state.player.team, ovr, posFilter) {
+        BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = posFilter)
+    }
+    val allRanking = remember(state.stats, state.seasonStats, state.player.name, state.player.team, ovr) {
+        BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = "ALL")
+    }
+    val myEntry = ranking.firstOrNull { it.isMe }
+    val myAllRank = allRanking.firstOrNull { it.isMe }?.rank
+    val showPitcherStatsHeader = posFilter in setOf("SP", "RP", "CP") ||
+        (posFilter == "ALL" && state.player.role == "pitcher")
+
+    FullScreenModalOverlay {
+        Surface3D(
+            cornerRadius = 18.dp,
+            topColor = Color(0xFF172030),
+            bottomColor = Color(0xFF0B0F18),
+            borderColor = AccentCyan.copy(alpha = 0.65f),
+            lipColor = Color(0xFF04070D),
+            lipDepth = 4.dp,
+            elevation = 14.dp,
+            glowColor = AccentCyan,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .fillMaxHeight(0.86f)
+                .padding(horizontal = 12.dp)
+                .testTag("nat_rank_popup_dialog")
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "🇰🇷 대한민국 국대 랭킹",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            color = AccentCyan
+                        )
+                        val rankSub = when {
+                            myEntry != null && myAllRank != null && posFilter != "ALL" ->
+                                "내 순위($posFilter): ${myEntry.rank}위 / ${ranking.size}명 · 전체 ${myAllRank}위"
+                            myEntry != null ->
+                                "내 순위(${if (posFilter == "ALL") "전체" else posFilter}): ${myEntry.rank}위 / ${ranking.size}명"
+                            else ->
+                                "내 포지션: $myNatPos · 조회: ${if (posFilter == "ALL") "전체" else posFilter}"
+                        }
+                        Text(
+                            text = rankSub,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (myEntry != null) AccentLime else TextSecondary
+                        )
+                    }
+                    SecondaryDarkButton("닫기", onClick = onDismiss)
+                }
+                Spacer(Modifier.height(7.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    positions.forEach { (posKey, posLabel) ->
+                        val selected = posFilter == posKey
+                        val isMyPos = posKey == myNatPos
+                        Surface3D(
+                            onClick = { posFilter = posKey },
+                            cornerRadius = 10.dp,
+                            topColor = when {
+                                selected -> Color(0xFF12364A)
+                                isMyPos -> Color(0xFF283314)
+                                else -> Color(0xFF1C212E)
+                            },
+                            bottomColor = when {
+                                selected -> Color(0xFF091B26)
+                                isMyPos -> Color(0xFF141B0A)
+                                else -> Color(0xFF10131C)
+                            },
+                            borderColor = when {
+                                selected -> AccentCyan
+                                isMyPos -> AccentLime.copy(alpha = 0.7f)
+                                else -> BorderColor
+                            },
+                            lipDepth = 1.dp,
+                            elevation = if (selected) 3.dp else 1.dp,
+                            modifier = Modifier.testTag("nat_popup_chip_$posKey")
+                        ) {
+                            Text(
+                                text = if (isMyPos) "$posLabel★" else posLabel,
+                                fontSize = 9.5.sp,
+                                fontWeight = if (selected || isMyPos) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = when {
+                                    selected -> AccentCyan
+                                    isMyPos -> AccentLime
+                                    else -> TextSecondary
+                                },
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.5.dp),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(7.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(BgSub, RoundedCornerShape(6.dp))
+                        .padding(horizontal = 4.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("순위", Modifier.weight(0.32f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text("선수 (리그·팀)", Modifier.weight(1.24f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (showPitcherStatsHeader) "ERA · 승/세 · K" else "타율 · HR · OPS",
+                        modifier = Modifier.weight(1.18f),
+                        fontSize = 8.5.sp,
+                        color = TextSecondary,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Text("OVR", Modifier.weight(0.48f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text("WAR", Modifier.weight(0.40f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                }
+                Spacer(Modifier.height(2.dp))
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    itemsIndexed(ranking) { _, entry ->
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (entry.isMe) Color(0x1FB4F51E) else Color.Transparent, RoundedCornerShape(5.dp))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 5.5.dp, horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${entry.rank}",
+                                    modifier = Modifier.weight(0.32f),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = NumericFontFamily,
+                                    color = if (entry.rank <= 3) AccentGold else Color.White,
+                                    textAlign = TextAlign.Center
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1.24f)
+                                        .padding(end = 3.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .alpha(0.22f)
+                                    ) {
+                                        ClubLogoBadge(teamName = entry.team, size = 28.dp)
+                                    }
+                                    Column {
+                                        Text(
+                                            text = if (entry.isMe) "${entry.name} (나)" else entry.name,
+                                            fontSize = 10.sp,
+                                            lineHeight = 11.5.sp,
+                                            fontWeight = if (entry.isMe) FontWeight.ExtraBold else FontWeight.Bold,
+                                            color = if (entry.isMe) AccentLime else Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${entry.league} · ${entry.team} · ${entry.pos}",
+                                            fontSize = 7.8.sp,
+                                            lineHeight = 9.2.sp,
+                                            color = Color(0xFFB4BCD0),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1.18f)
+                                        .padding(horizontal = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    if (entry.statCol1.isNotBlank()) {
+                                        Text(
+                                            text = entry.statCol1,
+                                            modifier = Modifier.weight(1f),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = if (entry.isPitcher) AccentLime else AccentCyan,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        Text(
+                                            text = entry.statCol2,
+                                            modifier = Modifier.weight(0.9f),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = if (entry.isPitcher) Color.White else AccentGold,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                        Text(
+                                            text = entry.statCol3,
+                                            modifier = Modifier.weight(1.05f),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = if (entry.isPitcher) AccentCyan else AccentLime,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    } else {
+                                        Text(
+                                            text = entry.statSummary.ifBlank { "-" },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = AccentGold,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier.weight(0.48f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Surface3D(
+                                        cornerRadius = 6.dp,
+                                        topColor = Color(0xFF1D314F),
+                                        bottomColor = Color(0xFF0A111F),
+                                        borderColor = if (entry.isMe) AccentLime.copy(alpha = 0.85f) else AccentCyan.copy(alpha = 0.78f),
+                                        lipColor = Color(0xFF03070F),
+                                        lipDepth = 2.dp,
+                                        elevation = 3.dp,
+                                        modifier = Modifier.size(width = 30.dp, height = 21.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "${entry.ovr}",
+                                                style = TextStyle(
+                                                    fontSize = 9.8.sp,
+                                                    lineHeight = 9.8.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    color = if (entry.isMe) AccentLime else AccentCyan,
+                                                    textAlign = TextAlign.Center,
+                                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                                ),
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    text = String.format(Locale.US, "%.1f", entry.war),
+                                    modifier = Modifier.weight(0.40f),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = if (entry.isMe) AccentLime else Color(0xFFE5EAF5),
+                                    textAlign = TextAlign.End
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = BorderColor.copy(alpha = 0.35f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+

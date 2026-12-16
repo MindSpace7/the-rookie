@@ -28,10 +28,13 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 fun skillBannerBrush(grade: String): Brush = when (grade) {
-    "SS" -> Brush.linearGradient(listOf(Color(0xFF78350F), Color(0xFF281806), Color(0xFF140D04)))
-    "S" -> Brush.linearGradient(listOf(Color(0xFF581C87), Color(0xFF25113D), Color(0xFF120A1E)))
+    "SS", "레전드" -> Brush.linearGradient(listOf(Color(0xFF854D0E), Color(0xFF3A1F05), Color(0xFF140D04)))
+    "S", "플래티넘" -> Brush.linearGradient(listOf(Color(0xFF6B21A8), Color(0xFF2B1247), Color(0xFF120A1E)))
     "A" -> Brush.linearGradient(listOf(Color(0xFF0C4A6E), Color(0xFF10243C), Color(0xFF0A111D)))
+    "골드" -> Brush.linearGradient(listOf(Color(0xFF78350F), Color(0xFF38230A), Color(0xFF141008)))
     "B" -> Brush.linearGradient(listOf(Color(0xFF064E3B), Color(0xFF0A2420), Color(0xFF091217)))
+    "실버" -> Brush.linearGradient(listOf(Color(0xFF475569), Color(0xFF1E293B), Color(0xFF0F172A)))
+    "브론즈" -> Brush.linearGradient(listOf(Color(0xFF7C2D12), Color(0xFF33180C), Color(0xFF140C08)))
     else -> Brush.linearGradient(listOf(Color(0xFF252B3B), Color(0xFF161A25), Color(0xFF0E1017)))
 }
 
@@ -46,10 +49,13 @@ fun getSkillStatPillText(sk: OwnedSkill): String = when (sk.type) {
 }
 
 private fun gradePalette(grade: String): Pair<Color, Color> = when (grade) {
-    "SS" -> GradeSS to Color(0xFFB45309)
-    "S" -> GradeS to Color(0xFF6B21A8)
+    "SS", "레전드" -> GradeSS to Color(0xFFB45309)
+    "S", "플래티넘" -> GradeS to Color(0xFF6B21A8)
     "A" -> GradeA to Color(0xFF0369A1)
+    "골드" -> Color(0xFFF59E0B) to Color(0xFF92400E)
     "B" -> GradeB to Color(0xFF047857)
+    "실버" -> Color(0xFFCBD5E1) to Color(0xFF475569)
+    "브론즈" -> Color(0xFFCD7F32) to Color(0xFF7C2D12)
     else -> GradeC to Color(0xFF475569)
 }
 

@@ -49,7 +49,7 @@ fun MatchFieldCanvas(
     Surface3D(
         modifier = modifier
             .fillMaxWidth()
-            .height(190.dp),
+            .height(146.dp),
         cornerRadius = 13.dp,
         topColor = Color(0xFF0E1B16),
         bottomColor = Color(0xFF070D0A),
@@ -58,7 +58,7 @@ fun MatchFieldCanvas(
         lipDepth = 4.dp,
         elevation = 7.dp
     ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(186.dp)) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(142.dp)) {
             val w = size.width
             val h = size.height
 

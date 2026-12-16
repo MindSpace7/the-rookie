@@ -574,17 +574,20 @@ fun <T> SubTabsBar(
 @Composable
 fun GradeBadge(grade: String) {
     val bg = when (grade) {
-        "SS" -> GradeSS
-        "S" -> GradeS
-        "A" -> GradeA
-        "B" -> GradeB
+        "SS", "레전드" -> GradeSS
+        "S", "플래티넘" -> GradeS
+        "A", "골드" -> Color(0xFFF59E0B)
+        "B", "실버" -> Color(0xFF94A3B8)
+        "브론즈" -> Color(0xFFCD7F32)
         else -> GradeC
     }
+    val isKorean = grade.any { it.code in 0xAC00..0xD7A3 }
     val shape = RoundedCornerShape(6.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(width = 32.dp, height = 22.dp)
+            .defaultMinSize(minWidth = if (isKorean) 36.dp else 30.dp, minHeight = 20.dp)
+            .height(20.dp)
             .shadow(5.dp, shape, spotColor = bg)
             .drawBehind {
                 drawRoundRect(
@@ -606,12 +609,13 @@ fun GradeBadge(grade: String) {
                     strokeWidth = 1.3f
                 )
             }
+            .padding(horizontal = if (isKorean) 4.5.dp else 3.dp)
     ) {
         Text(
             text = grade,
             color = BgMain,
-            fontSize = 10.sp,
-            fontFamily = SportsSerifFontFamily,
+            fontSize = if (isKorean && grade.length >= 4) 7.5.sp else if (isKorean) 8.5.sp else 10.sp,
+            fontFamily = if (isKorean) androidx.compose.ui.text.font.FontFamily.Default else SportsSerifFontFamily,
             fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
             maxLines = 1,

@@ -3,6 +3,7 @@ package com.example.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.MatchSoundCue
 import com.example.audio.SoundEngine
 import com.example.data.*
 import com.example.engine.BaseballEngine
@@ -18,7 +19,7 @@ import java.io.OutputStream
 
 enum class MainTab { RECORDS, GOALS, HOME, INFO, SETTINGS }
 enum class RecordSubTab { PERSONAL, GAMES, STANDINGS, AWARDS }
-enum class GoalSubTab { MISSION, TROPHY, QUEST }
+enum class GoalSubTab { MISSION, TROPHY, QUEST, MILESTONE }
 enum class InfoSubTab { STATS, SKILLS, ITEMS }
 enum class SkillSubMode { INVENTORY, GACHA, COMBINE }
 enum class ItemSubMode { EQUIP, FACILITY }
@@ -52,6 +53,8 @@ data class RookieV1UiState(
     val showDeleteConfirmModal: Boolean = false,
     val showLeagueSchedulePopup: Boolean = false,
     val showMatchStartPopup: Boolean = false,
+    val showFanVotePopup: Boolean = false,
+    val showNatRankPopup: Boolean = false,
     val retirementIsManual: Boolean = false,
     val retirementFinalized: Boolean = false,
     val lastGachaDrawn: List<OwnedSkill> = emptyList(),
@@ -824,8 +827,8 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val target = ui.gameState.skills.find { it.uid == uid } ?: return
-        if (target.equipped || target.grade == "SS") {
-            showToast("장착 중이거나 최고 등급(SS) 카드는 조합할 수 없습니다.")
+        if (target.equipped || GameCatalog.normalizeSkillGrade(target.grade) == "레전드") {
+            showToast("장착 중이거나 최고 등급(레전드) 카드는 조합할 수 없습니다.")
             return
         }
         _uiState.update { it.copy(selectedCombineUids = cur + uid) }
@@ -834,7 +837,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     fun selectAllCombinableCards() {
         soundEngine.playClick()
         val combinable = _uiState.value.gameState.skills
-            .filter { !it.equipped && it.grade != "SS" }
+            .filter { !it.equipped && GameCatalog.normalizeSkillGrade(it.grade) != "레전드" }
         val allIds = combinable.map { it.uid }
         _uiState.update { it.copy(selectedCombineUids = allIds) }
         if (allIds.isEmpty()) {
@@ -980,6 +983,16 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(showLeagueModal = false) }
     }
 
+    fun openNatRankPopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showNatRankPopup = true) }
+    }
+
+    fun closeNatRankPopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showNatRankPopup = false) }
+    }
+
     fun moveToWorldLeague(trackId: String) {
         val current = _uiState.value.gameState
         val (next, msg) = BaseballEngine.moveToWorldLeague(current, trackId)
@@ -1003,6 +1016,25 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     fun closeHallOfFameModal() {
         soundEngine.playClick()
         _uiState.update { it.copy(showHallOfFameModal = false) }
+    }
+
+    fun openFanVotePopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showFanVotePopup = true) }
+    }
+
+    fun closeFanVotePopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showFanVotePopup = false) }
+    }
+
+    fun previewSoundCue(cue: MatchSoundCue) {
+        val state = _uiState.value.gameState
+        if (!state.soundEnabled) {
+            showToast("🔇 사운드가 음소거 상태입니다. 먼저 효과음을 켜주세요.")
+            return
+        }
+        soundEngine.playMatchCue(cue, isHighSchool = state.player.leagueIdx <= 2)
     }
 
     fun openRetirementModal(isManual: Boolean = true) {
@@ -1346,6 +1378,36 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                 )
             )
         }
+        // 특정 팬 수 돌파 시 홈 화면 팬 이벤트 팝업 발생
+        val fanMilestones = listOf(2_000, 5_000, 10_000, 30_000, 100_000, 500_000, 1_000_000)
+        val crossedMilestone = fanMilestones.lastOrNull { prev.fans < it && next.fans >= it }
+        if (crossedMilestone != null) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_fan_ms_$crossedMilestone",
+                    category = "팬 이벤트",
+                    title = "💖 팬 ${GameCatalog.formatNumber(crossedMilestone)}명 돌파 기념 팬 이벤트!",
+                    message = "응원해 주신 팬 여러분의 성원에 힘입어 특별 팬 사인회·미팅 이벤트가 성황리에 열렸습니다!",
+                    emoji = "💖",
+                    accentHex = 0xFFF472B6L
+                )
+            )
+        }
+        // 극악 확률 돌발 팬 이벤트 팝업
+        val latestArticle = next.newsArchive.firstOrNull()
+        val prevArticle = prev.newsArchive.firstOrNull()
+        if (latestArticle != null && latestArticle.category == "돌발 팬이벤트" && latestArticle.title != prevArticle?.title) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_surprise_fan",
+                    category = "돌발 팬이벤트",
+                    title = latestArticle.title,
+                    message = latestArticle.body,
+                    emoji = "🎉",
+                    accentHex = 0xFFF472B6L
+                )
+            )
+        }
         if (next.player.age > prev.player.age && next.player.age >= 38 && note?.contains("에이징 커브") == true) {
             list.add(
                 MajorEventAlert(
@@ -1450,7 +1512,14 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         val current = _uiState.value.gameState
         val (next, msg) = BaseballEngine.startMultiUniverseCareer(current, originId)
         soundEngine.playLevelUp()
-        _uiState.update { it.copy(gameState = next) }
+        _uiState.update {
+            it.copy(
+                gameState = next,
+                showRetirementModal = false,
+                retirementFinalized = false,
+                activeTab = MainTab.HOME
+            )
+        }
         showToast(msg)
         persist(next)
     }
@@ -1506,7 +1575,10 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         school: String,
         trait: String,
         jerseyNumber: Int = 7,
-        initialStats: Map<String, Int>? = null
+        initialStats: Map<String, Int>? = null,
+        height: Int = 0,
+        weight: Int = 0,
+        battingThrowing: String = ""
     ) {
         val prev = _uiState.value.gameState
         val preservedSound = prev.soundEnabled
@@ -1520,7 +1592,10 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             trait = trait,
             slotId = newSlotId,
             jerseyNumber = safeJersey,
-            initialStats = initialStats
+            initialStats = initialStats,
+            height = height,
+            weight = weight,
+            battingThrowing = battingThrowing
         ).copy(soundEnabled = preservedSound)
         soundEngine.enabled = preservedSound
         soundEngine.playLevelUp()
@@ -1534,7 +1609,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                 careerModalMode = null
             )
         }
-        showToast("🎲 출신 고교 [${next.almaMater}] 배정 · #${next.player.jerseyNumber} ${next.player.name} 생성 완료! (팬 0명 시작)")
+        showToast("🎉 #${next.player.jerseyNumber} ${next.player.name} 생성 완료! [${next.almaMater} · ${next.player.traitName} · ${next.player.growthStyle}]")
         viewModelScope.launch {
             repository.saveSlotState(prev)
             repository.saveGame(next)

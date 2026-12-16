@@ -47,6 +47,7 @@ import com.example.data.GameCatalog
 import com.example.engine.BaseballEngine
 import com.example.ui.components.MajorEventPopupDialog
 import com.example.ui.components.ToastBanner
+import com.example.ui.modals.AllStarFanVotePopupDialog
 import com.example.ui.modals.CareerNegotiationModal
 import com.example.ui.modals.CreatePlayerModal
 import com.example.ui.modals.DeleteCharacterConfirmModal
@@ -56,6 +57,7 @@ import com.example.ui.modals.LeagueSystemModal
 import com.example.ui.modals.MatchStartPopupDialog
 import com.example.ui.modals.RetirementModal
 import com.example.ui.modals.MatchSimulationModal
+import com.example.ui.modals.NationalRankingPopupDialog
 import com.example.ui.modals.NewsArchiveModal
 import com.example.ui.modals.SkillGachaModal
 import com.example.ui.screens.*
@@ -123,8 +125,14 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
     BackHandler(enabled = uiState.showNewsModal) {
         viewModel.closeNewsModal()
     }
+    BackHandler(enabled = uiState.showFanVotePopup) {
+        viewModel.closeFanVotePopup()
+    }
     BackHandler(enabled = uiState.showLeagueModal) {
         viewModel.closeLeagueModal()
+    }
+    BackHandler(enabled = uiState.showNatRankPopup) {
+        viewModel.closeNatRankPopup()
     }
     BackHandler(enabled = uiState.showDeleteConfirmModal) {
         viewModel.closeDeleteConfirmModal()
@@ -139,7 +147,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
         enabled = !uiState.showDeleteConfirmModal &&
             !uiState.showCreateModal &&
             !uiState.showNewsModal &&
+            !uiState.showFanVotePopup &&
             !uiState.showLeagueModal &&
+            !uiState.showNatRankPopup &&
             !uiState.showHallOfFameModal &&
             !uiState.showGachaModal &&
             !uiState.showRetirementModal &&
@@ -203,6 +213,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onSelectStandingsSubTab = viewModel::setStandingsSubTab,
                             onCycleLegend20 = viewModel::cycleLegend20Compare,
                             onGenerateHofSpeech = viewModel::generateHofInductionSpeech,
+                            onOpenFanVotePopup = viewModel::openFanVotePopup,
                             onToast = viewModel::showToast
                         )
                         MainTab.GOALS -> GoalsScreen(
@@ -231,6 +242,8 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenNews = viewModel::openNewsModal,
                             onOpenLeague = viewModel::openLeagueModal,
                             onOpenSchedule = viewModel::openLeagueSchedulePopup,
+                            onOpenNatRank = viewModel::openNatRankPopup,
+                            onOpenFanVote = viewModel::openFanVotePopup,
                             onToast = viewModel::showToast,
                             onRehabInjury = viewModel::rehabInjurySession,
                             autoTrainingEnabled = uiState.autoTrainingEnabled,
@@ -264,7 +277,8 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onNegotiateClause = viewModel::negotiateAgentClause,
                             onRestRotation = viewModel::restPitchingRotation,
                             onCyclePitchingRole = viewModel::cyclePitchingRole,
-                            onToggleTwoWay = viewModel::toggleTwoWayMode
+                            onToggleTwoWay = viewModel::toggleTwoWayMode,
+                            onOpenNatRankPopup = viewModel::openNatRankPopup
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             state = state,
@@ -284,7 +298,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onRunFarmPickAction = viewModel::runFarmAndPickAction,
                             onExecuteFaCapAction = viewModel::executeFaCompAndSalaryCap,
                             onRunYouthAcademyAction = viewModel::runYouthAcademyAction,
-                            onStartMultiUniverse = viewModel::startMultiUniverseCareer
+                            onStartMultiUniverse = viewModel::startMultiUniverseCareer,
+                            onPreviewSound = viewModel::previewSoundCue,
+                            onOpenLeagueModal = viewModel::openLeagueModal
                         )
                     }
                 }
@@ -348,6 +364,13 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             )
         }
 
+        if (uiState.showNatRankPopup) {
+            NationalRankingPopupDialog(
+                state = state,
+                onDismiss = viewModel::closeNatRankPopup
+            )
+        }
+
         if (uiState.showCreateModal) {
             CreatePlayerModal(
                 characterSlots = uiState.characterSlots,
@@ -390,6 +413,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                     viewModel.closeRetirementModal()
                     viewModel.openCreateModal()
                 },
+                onStartMultiUniverse = viewModel::startMultiUniverseCareer,
                 onDismiss = viewModel::closeRetirementModal
             )
         }
@@ -430,6 +454,13 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             state = state,
             onStartMatch = viewModel::confirmStartMatch,
             onDismiss = viewModel::closeMatchStartPopup
+        )
+    }
+
+    if (uiState.showFanVotePopup) {
+        AllStarFanVotePopupDialog(
+            state = state,
+            onDismiss = viewModel::closeFanVotePopup
         )
     }
 

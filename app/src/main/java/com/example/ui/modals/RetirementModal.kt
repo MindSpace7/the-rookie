@@ -39,9 +39,11 @@ fun RetirementModal(
     onFinalizeRetirement: () -> Unit,
     onStartManagerMode: () -> Unit,
     onOpenNewPlayer: () -> Unit,
+    onStartMultiUniverse: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var selectedOption by remember { mutableStateOf("cut30") }
+    var showUniverseChoices by remember { mutableStateOf(false) }
     val p = state.player
     val league = GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }
     val ovr = remember(state.stats, state.equippedItems, state.skills, p.role) {
@@ -296,14 +298,131 @@ fun RetirementModal(
                         }
 
                         SectionBox(borderColor = Color(0x888B5CF6)) {
-                            Text("👔 2회차 모드: 구단주 겸 감독 부임", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFC4B5FD))
+                            Text("🎯 은퇴 이후 진로 선택", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFC4B5FD))
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                text = "현역 시절 모은 자산과 명성으로 ${p.team}의 구단주 겸 감독으로 부임하여 차세대 슈퍼 유망주를 직접 육성할 수 있습니다!",
-                                fontSize = 12.sp,
+                                text = "은퇴 정산을 마치고 새 유망주를 시작하거나, 감독/구단주 2회차 또는 멀티유니버스 세계관으로 이어갈 수 있습니다.",
+                                fontSize = 11.5.sp,
                                 color = TextSecondary,
-                                lineHeight = 18.sp
+                                lineHeight = 16.sp
                             )
+                            Spacer(Modifier.height(10.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                // Choice 1: 은퇴 (새 유망주)
+                                Surface3D(
+                                    cornerRadius = 10.dp,
+                                    topColor = Color(0xFF1F2738),
+                                    bottomColor = Color(0xFF111622),
+                                    borderColor = AccentGold.copy(alpha = 0.7f),
+                                    lipColor = Color(0xFF06080E),
+                                    lipDepth = 2.5.dp,
+                                    elevation = 4.dp,
+                                    modifier = Modifier.fillMaxWidth().testTag("post_retire_choice_retire"),
+                                    onClick = onOpenNewPlayer
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("🎖️ 은퇴 (새 유망주 시작)", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
+                                            Text("명예의 전당 기록을 남기고 새로운 커리어를 시작합니다.", fontSize = 10.sp, color = TextSecondary)
+                                        }
+                                        Text("선택 ›", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AccentGold)
+                                    }
+                                }
+                                // Choice 2: 감독
+                                Surface3D(
+                                    cornerRadius = 10.dp,
+                                    topColor = Color(0xFF1B3312),
+                                    bottomColor = Color(0xFF0E1B09),
+                                    borderColor = AccentLime.copy(alpha = 0.8f),
+                                    lipColor = Color(0xFF050A03),
+                                    lipDepth = 2.5.dp,
+                                    elevation = 4.dp,
+                                    modifier = Modifier.fillMaxWidth().testTag("post_retire_choice_manager"),
+                                    onClick = onStartManagerMode
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("👔 감독 (구단주 겸 2회차)", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
+                                            Text("${p.team}의 구단주 겸 감독으로 부임하여 차세대 유망주를 육성합니다.", fontSize = 10.sp, color = TextSecondary)
+                                        }
+                                        Text("선택 ›", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = AccentLime)
+                                    }
+                                }
+                                // Choice 3: 멀티유니버스
+                                Surface3D(
+                                    cornerRadius = 10.dp,
+                                    topColor = Color(0xFF281942),
+                                    bottomColor = Color(0xFF130B21),
+                                    borderColor = Color(0xFFA78BFA).copy(alpha = 0.85f),
+                                    lipColor = Color(0xFF07040D),
+                                    lipDepth = 2.5.dp,
+                                    elevation = 4.dp,
+                                    modifier = Modifier.fillMaxWidth().testTag("post_retire_choice_universe"),
+                                    onClick = { showUniverseChoices = !showUniverseChoices }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("🌐 멀티유니버스 (평행세계)", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFD8B4FE))
+                                            Text("다른 출발점의 평행세계 커리어를 새로 시작합니다.", fontSize = 10.sp, color = TextSecondary)
+                                        }
+                                        Text(if (showUniverseChoices) "접기 ▲" else "펼치기 ▼", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFD8B4FE))
+                                    }
+                                }
+                                if (showUniverseChoices) {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 2.dp),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        GameCatalog.MULTI_UNIVERSE_PRESETS.forEach { preset ->
+                                            Surface3D(
+                                                cornerRadius = 8.dp,
+                                                topColor = Color(0xFF1E2233),
+                                                bottomColor = Color(0xFF10131F),
+                                                borderColor = Color(0xFF8B5CF6).copy(alpha = 0.65f),
+                                                lipDepth = 2.dp,
+                                                elevation = 3.dp,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .testTag("retirement_universe_${preset.id}"),
+                                                onClick = { onStartMultiUniverse(preset.id) }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(
+                                                            text = preset.label,
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color.White
+                                                        )
+                                                        Text(
+                                                            text = "출발 리그: ${GameCatalog.WORLD_LEAGUE_ROADMAP.find { it.id == preset.leagueTrackId }?.fullName ?: preset.leagueTrackId}",
+                                                            fontSize = 9.5.sp,
+                                                            color = AccentCyan
+                                                        )
+                                                    }
+                                                    Text("시작", fontSize = 10.sp, fontWeight = FontWeight.Black, color = AccentLime)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -353,14 +472,20 @@ fun RetirementModal(
                             }
                         } else {
                             SecondaryDarkButton(
-                                text = "✨ 새 유망주",
-                                modifier = Modifier.weight(1f),
+                                text = "은퇴 · 새 시작",
+                                modifier = Modifier.weight(1f).testTag("retirement_footer_retire_button"),
                                 onClick = onOpenNewPlayer
                             )
                             PrimaryLimeButton(
-                                text = "👔 감독/구단주 시작",
-                                modifier = Modifier.weight(1.5f).testTag("start_manager_mode_button"),
+                                text = "👔 감독 시작",
+                                modifier = Modifier.weight(1f).testTag("start_manager_mode_button"),
                                 onClick = onStartManagerMode
+                            )
+                            SecondaryDarkButton(
+                                text = "🌐 멀티유니버스",
+                                active = showUniverseChoices,
+                                modifier = Modifier.weight(1.1f).testTag("retirement_footer_universe_button"),
+                                onClick = { showUniverseChoices = !showUniverseChoices }
                             )
                         }
                     }

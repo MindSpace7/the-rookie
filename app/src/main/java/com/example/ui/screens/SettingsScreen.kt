@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.HorizontalDivider
+import com.example.audio.MatchSoundCue
 import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.engine.BaseballEngine
@@ -45,7 +46,9 @@ fun SettingsScreen(
     onRunFarmPickAction: (String) -> Unit = {},
     onExecuteFaCapAction: (String) -> Unit = {},
     onRunYouthAcademyAction: (String) -> Unit = {},
-    onStartMultiUniverse: (String) -> Unit = {}
+    onStartMultiUniverse: (String) -> Unit = {},
+    onPreviewSound: (MatchSoundCue) -> Unit = {},
+    onOpenLeagueModal: () -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier
@@ -144,13 +147,49 @@ fun SettingsScreen(
         }
 
         item {
+            val track = GameCatalog.resolveWorldLeagueTrack(state)
             CompactSettingsCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🔊 사운드 · 시뮬레이션 테스트", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("🌐 리그 정보", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text(
+                        text = "${track.countryFlag} ${track.shortName}",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentCyan
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "${track.fullName} · ${track.gamesPerSeason}경기제 · 소속 ${state.player.team}",
+                    fontSize = 9.5.sp,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(5.dp))
+                CompactSettingsActionButton(
+                    text = "🌏 한·일·미 세계 리그 정보 & 진출 팝업 열기",
+                    active = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_league_info_button"),
+                    onClick = onOpenLeagueModal
+                )
+            }
+        }
+
+        item {
+            CompactSettingsCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🔊 사운드", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text(
                         text = if (state.soundEnabled) "효과음 ON" else "음소거",
                         fontSize = 9.5.sp,
@@ -160,163 +199,13 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(5.dp))
                 CompactSettingsActionButton(
-                    text = if (state.soundEnabled) "🔊 사운드 효과 켜짐 (타구음·미트·함성)" else "🔇 사운드 효과 음소거 중",
+                    text = if (state.soundEnabled) "🔊 사운드 효과 켜짐 (타구·투구·판정·함성)" else "🔇 사운드 효과 음소거 중",
                     active = state.soundEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("sound_toggle_settings_button"),
                     onClick = onToggleSound
                 )
-                Spacer(Modifier.height(5.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    CompactSettingsActionButton(
-                        text = "📅 다음 경기일 이동",
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("quick_next_match_button"),
-                        onClick = onJumpToMatchDay
-                    )
-                    CompactSettingsActionButton(
-                        text = "🏆 드래프트/FA 테스트",
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("test_career_modal_button"),
-                        onClick = onOpenTestCareerModal
-                    )
-                }
-            }
-        }
-
-        item {
-            Surface3D(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("settings_v30_franchise_hub_card"),
-                cornerRadius = 12.dp,
-                topColor = Color(0xFF1C2332),
-                bottomColor = Color(0xFF10131C),
-                borderColor = AccentCyan.copy(alpha = 0.55f),
-                lipColor = Color(0xFF05070B),
-                lipDepth = 4.dp,
-                elevation = 6.dp,
-                metallicStitch = true
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("🏆 포스트시즌 단기전 (3선승)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
-                            Text(
-                                text = "${state.postseasonStage} (${state.postseasonWins}승 ${state.postseasonLosses}패) · 우승 ${state.postseasonChampionships}회",
-                                fontSize = 9.5.sp,
-                                fontFamily = NumericFontFamily,
-                                color = TextSecondary
-                            )
-                        }
-                        Surface3D(
-                            cornerRadius = 8.dp,
-                            topColor = Color(0xFFFFD54F),
-                            bottomColor = Color(0xFFD97706),
-                            borderColor = Color(0xFFFFF59D),
-                            lipColor = Color(0xFF78350F),
-                            lipDepth = 2.5.dp,
-                            elevation = 4.dp,
-                            glowColor = AccentGold,
-                            modifier = Modifier.minimumInteractiveComponentSize().testTag("postseason_play_button"),
-                            onClick = onPlayPostseasonGame
-                        ) {
-                            Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "단기전 1G",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = BgMain
-                                )
-                            }
-                        }
-                    }
-
-                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
-                    Text(
-                        text = "🏟️ 구장 Lv.${state.stadiumLevel}/5 · 지명권 ${state.draftPickTokens}장 · 유망주 ${state.farmProspects}명",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        CompactSettingsHubButton("구장 업글", Modifier.weight(1f).testTag("stadium_upgrade_button")) { onRunStadiumAction("STADIUM") }
-                        CompactSettingsHubButton("수익 수금", Modifier.weight(1f).testTag("stadium_collect_button")) { onRunStadiumAction("COLLECT_REVENUE") }
-                        CompactSettingsHubButton("지명권 확보", Modifier.weight(1f).testTag("farm_trade_pick_button")) { onRunFarmPickAction("TRADE_PICK") }
-                        CompactSettingsHubButton("유망주 승격", Modifier.weight(1f).testTag("farm_promote_button")) { onRunFarmPickAction("PROMOTE_PROSPECT") }
-                    }
-
-                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
-                    Text(
-                        text = "🏛️ 프런트 [${if (state.frontOfficeActive) state.frontOfficeRoleTitle else "미취임"}] · 자금 ${GameCatalog.formatNumber(state.clubBudgetMan)}만",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentCyan
-                    )
-                    if (!state.frontOfficeActive) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            CompactSettingsHubButton("감독 취임", Modifier.weight(1f).testTag("fo_manager_btn")) { onActivateFrontOffice("MANAGER") }
-                            CompactSettingsHubButton("단장(GM) 취임", Modifier.weight(1f).testTag("fo_gm_btn")) { onActivateFrontOffice("GM") }
-                            CompactSettingsHubButton("구단주 취임", Modifier.weight(1f).testTag("fo_owner_btn")) { onActivateFrontOffice("OWNER") }
-                        }
-                    } else {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            CompactSettingsHubButton("신인 지명", Modifier.weight(1f).testTag("fo_draft_btn")) { onRunFrontOfficeAction("DRAFT") }
-                            CompactSettingsHubButton("용병 영입", Modifier.weight(1f).testTag("fo_foreign_btn")) { onRunFrontOfficeAction("FOREIGN") }
-                            CompactSettingsHubButton("구단 시즌", Modifier.weight(1f).testTag("fo_sim_btn")) { onRunFrontOfficeAction("SEASON_SIM") }
-                        }
-                    }
-
-                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
-                    Text(
-                        text = "💼 샐러리캡 ${GameCatalog.formatNumber(state.currentPayrollMan)}/${GameCatalog.formatNumber(state.salaryCapLimitMan)}만 · 🎓 유스 ${if (state.academyFounded) "Lv.${state.academyLevel} (${state.academyDisciples.size}명)" else "미창단"}",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = AccentLime
-                    )
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        CompactSettingsHubButton("FA 대형계약", Modifier.weight(1f).testTag("cap_sign_fa_btn")) { onExecuteFaCapAction("SIGN_BIG_FA") }
-                        CompactSettingsHubButton("캡 초기화", Modifier.weight(1f).testTag("cap_reset_btn")) { onExecuteFaCapAction("RESET_CAP") }
-                        CompactSettingsHubButton(
-                            if (state.academyFounded) "유스 승격" else "유스 창단",
-                            Modifier.weight(1f).testTag("youth_found_btn")
-                        ) { onRunYouthAcademyAction("FOUND") }
-                        CompactSettingsHubButton("1R 제자육성", Modifier.weight(1f).testTag("youth_train_btn")) { onRunYouthAcademyAction("TRAIN_DISCIPLE") }
-                    }
-
-                    HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("🌐 멀티 유니버스 스타트", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFD8B4FE))
-                        Text("극악 (HELL EXP)", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = AccentGold)
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        GameCatalog.MULTI_UNIVERSE_PRESETS.forEach { preset ->
-                            val isSelected = state.selectedUniverseOrigin == preset.id
-                            CompactSettingsHubButton(
-                                text = preset.label.take(5),
-                                active = isSelected,
-                                modifier = Modifier.weight(1f).testTag("universe_${preset.id}")
-                            ) { onStartMultiUniverse(preset.id) }
-                        }
-                    }
-                }
             }
         }
 

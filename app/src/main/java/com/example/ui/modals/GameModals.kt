@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -13,16 +14,22 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import com.example.data.*
 import com.example.engine.BaseballEngine
+import java.util.Locale
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import kotlin.math.roundToInt
@@ -51,52 +58,52 @@ fun MatchSimulationModal(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier.weight(1f).padding(end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    ClubLogoBadge(teamName = sim.oppTeam, size = 24.dp)
+                    ClubLogoBadge(teamName = sim.oppTeam, size = 20.dp)
                     Column(modifier = Modifier.weight(1f, fill = false)) {
-                        Text(sim.leagueName, fontSize = 9.sp, lineHeight = 10.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
+                        Text(sim.leagueName, fontSize = 8.sp, lineHeight = 9.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
                         Text(
                             text = "${sim.oppTeam} vs ${sim.myTeam}",
-                            fontSize = 12.5.sp,
-                            lineHeight = 15.sp,
+                            fontSize = 11.5.sp,
+                            lineHeight = 13.5.sp,
                             fontWeight = FontWeight.Black,
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    ClubLogoBadge(teamName = sim.myTeam, size = 24.dp)
+                    ClubLogoBadge(teamName = sim.myTeam, size = 20.dp)
                 }
                 Surface3D(
-                    cornerRadius = 7.dp,
+                    cornerRadius = 6.dp,
                     topColor = Color(0xFF1A2233),
                     bottomColor = Color(0xFF0D1119),
                     borderColor = AccentCyan.copy(alpha = 0.55f),
-                    lipDepth = 2.dp,
-                    elevation = 3.dp
+                    lipDepth = 1.5.dp,
+                    elevation = 2.dp
                 ) {
                     Text(
                         text = "동기 ${state.resources.motivation}% · 컨디션 ${state.resources.condition}%",
-                        fontSize = 8.5.sp,
+                        fontSize = 8.sp,
                         fontFamily = NumericFontFamily,
                         color = AccentCyan,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         maxLines = 1,
                         softWrap = false
                     )
                 }
             }
 
-            // Adaptive Broadcast Body (2x linescore & win prob/BSO + dual lineup/pitcher + live text broadcast right below pitcher)
+            // Adaptive Broadcast Body (compact top scoreboard + full team lineups always visible + live text broadcast)
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -104,38 +111,38 @@ fun MatchSimulationModal(
                     .padding(horizontal = 10.dp)
             ) {
                 val isPitcherRole = state.player.role == "pitcher"
-                val isCompactBody = maxHeight < 520.dp
+                val isCompactBody = maxHeight < 500.dp
                 if (isCompactBody) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         InningLinescoreTable(sim)
                         WinProbabilityAndBsoHud(sim = sim, state = state)
                         MatchLineupSplitPanel(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 235.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
                         TextBroadcastSection(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
-                            modifier = Modifier.fillMaxWidth().height(115.dp)
+                            modifier = Modifier.fillMaxWidth().height(110.dp)
                         )
                     }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         InningLinescoreTable(sim)
                         WinProbabilityAndBsoHud(sim = sim, state = state)
                         MatchLineupSplitPanel(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 265.dp)
+                            modifier = Modifier.fillMaxWidth()
                         )
                         TextBroadcastSection(
                             sim = sim,
@@ -147,21 +154,21 @@ fun MatchSimulationModal(
             }
 
             // Dedicated Sticky Footer (always pinned and visible above system navigation bar)
-            HorizontalDivider(color = BorderColor, modifier = Modifier.padding(top = 4.dp))
+            HorizontalDivider(color = BorderColor, modifier = Modifier.padding(top = 2.dp))
             Surface3D(
-                cornerRadius = 12.dp,
+                cornerRadius = 10.dp,
                 topColor = Color(0xFF131926),
                 bottomColor = Color(0xFF080B12),
                 borderColor = BorderColor,
                 lipColor = Color(0xFF04060A),
                 lipDepth = 2.dp,
-                elevation = 6.dp,
+                elevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     if (sim.finished) {
                         val resultWord = when {
@@ -254,22 +261,67 @@ fun CreatePlayerModal(
         school: String,
         trait: String,
         jerseyNumber: Int,
-        initialStats: Map<String, Int>
+        initialStats: Map<String, Int>,
+        height: Int,
+        weight: Int,
+        battingThrowing: String
     ) -> Unit,
     onDeleteCharacterClick: () -> Unit = {}
 ) {
+    fun rollHeightWeight(r: String, rng: kotlin.random.Random): Pair<Int, Int> {
+        val h = if (r == "pitcher") rng.nextInt(176, 198) else rng.nextInt(170, 194)
+        val bmiTarget = 20.4 + rng.nextDouble() * 7.0
+        val w = (bmiTarget * (h / 100.0) * (h / 100.0)).roundToInt().coerceIn(62, 108)
+        return h to w
+    }
+
     var name by remember { mutableStateOf("이제한") }
     var jerseyInput by remember { mutableStateOf("7") }
     var role by remember { mutableStateOf("batter") }
     var pos by remember { mutableStateOf("1B") }
-    var school by remember { mutableStateOf("RANDOM") }
-    val trait = remember { GameCatalog.TRAIT_ORIGINS.random().first }
-    var statSeed by remember { mutableIntStateOf(1) }
+    var battingThrowing by remember { mutableStateOf("우투우타") }
 
+    var originSeed by remember { mutableIntStateOf(kotlin.random.Random.nextInt(1, 99999)) }
+    var schoolRerollsLeft by remember { mutableIntStateOf(3) }
+    var school by remember {
+        mutableStateOf(GameCatalog.SCHOOLS.random().first)
+    }
+    var height by remember {
+        mutableIntStateOf(rollHeightWeight("batter", kotlin.random.Random(originSeed)).first)
+    }
+    var weight by remember {
+        mutableIntStateOf(rollHeightWeight("batter", kotlin.random.Random(originSeed)).second)
+    }
+
+    var traitRerollsLeft by remember { mutableIntStateOf(3) }
+    var traitChoices by remember {
+        mutableStateOf(GameCatalog.getTraitPoolForRole("batter").shuffled().take(3))
+    }
+    var selectedTraitId by remember { mutableStateOf(traitChoices.first().id) }
+    var statSeed by remember { mutableIntStateOf(1) }
+    var showProfileSummary by remember { mutableStateOf(false) }
+
+    val selectedTrait = traitChoices.firstOrNull { it.id == selectedTraitId } ?: traitChoices.first()
+    val schoolBonus = remember(school) { GameCatalog.getSchoolBonus(school) }
+    val schoolLabel = remember(school) {
+        GameCatalog.SCHOOLS.firstOrNull { it.first == school }?.second ?: school
+    }
+    val bodyProfile = remember(height, weight, role) {
+        GameCatalog.resolveBodyGrowthProfile(height, weight, role)
+    }
     val posList = if (role == "batter") GameCatalog.BATTER_POSITIONS else GameCatalog.PITCHER_POSITIONS
-    val rolledStats = remember(role, trait, statSeed) {
-        val rng = kotlin.random.Random(statSeed * 997 + role.hashCode() * 31 + trait.hashCode())
-        BaseballEngine.rollRealisticDraftStats(role = role, trait = trait, random = rng)
+    val btList = if (role == "batter") GameCatalog.BATTING_THROWING_BATTER else GameCatalog.BATTING_THROWING_PITCHER
+
+    val rolledStats = remember(role, selectedTrait.id, school, height, weight, statSeed) {
+        val rng = kotlin.random.Random(statSeed * 997 + role.hashCode() * 31 + selectedTrait.id.hashCode() + school.hashCode())
+        BaseballEngine.rollRealisticDraftStats(
+            role = role,
+            trait = selectedTrait.id,
+            random = rng,
+            school = school,
+            height = height,
+            weight = weight
+        )
     }
     val draftOvr = remember(rolledStats, role) {
         val keys = if (role == "batter") {
@@ -286,7 +338,7 @@ fun CreatePlayerModal(
                 "파워" to (rolledStats["power"] ?: 34),
                 "선구안" to (rolledStats["eye"] ?: 34),
                 "주력" to (rolledStats["speed"] ?: 34),
-                "핸들링" to (rolledStats["handling"] ?: 34),
+                "수비" to (rolledStats["handling"] ?: 34),
                 "클러치" to (rolledStats["clutch"] ?: 34)
             )
         } else {
@@ -294,127 +346,279 @@ fun CreatePlayerModal(
                 "구속" to (rolledStats["velocity"] ?: 34),
                 "제구" to (rolledStats["control"] ?: 34),
                 "구위" to (rolledStats["movement"] ?: 34),
-                "체력" to (rolledStats["pitchStamina"] ?: 34),
+                "변화구" to (rolledStats["breaking"] ?: 34),
                 "탈삼진" to (rolledStats["kRate"] ?: 34),
-                "멘탈" to (rolledStats["mental"] ?: 34)
+                "체력" to (rolledStats["pitchStamina"] ?: 34)
             )
         }
     }
 
+    fun submitCreate() {
+        val safeName = name.trim().ifEmpty { GameCatalog.RANDOM_PLAYER_NAMES.random() }
+        val jerseyNum = jerseyInput.toIntOrNull()?.coerceIn(1, 99) ?: 7
+        onCreatePlayer(
+            safeName,
+            role,
+            pos,
+            school,
+            selectedTrait.id,
+            jerseyNum,
+            rolledStats,
+            height,
+            weight,
+            battingThrowing
+        )
+    }
+
     FullScreenModalOverlay(backgroundColor = Color(0xF5070A10)) {
         Column(modifier = Modifier.fillMaxSize()) {
+            // Compact Top Header
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val previewSchool = if (school == "RANDOM") "휘문고" else (GameCatalog.SCHOOLS.firstOrNull { it.first == school }?.second ?: "휘문고")
-                        SportsEmblemCrestCanvas(
-                            teamName = previewSchool,
-                            role = role,
-                            pos = pos,
-                            gradeOrOvrLabel = "OVR $draftOvr",
-                            size = 46.dp
+                    SportsEmblemCrestCanvas(
+                        teamName = school,
+                        role = role,
+                        pos = pos,
+                        gradeOrOvrLabel = "OVR $draftOvr",
+                        size = 34.dp
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (showProfileSummary) "PROFILE CONFIRMATION" else "CHARACTER SLOTS & NEW HERO",
+                            fontSize = 8.sp,
+                            lineHeight = 9.sp,
+                            fontFamily = SportsSerifFontFamily,
+                            color = AccentLime,
+                            fontWeight = FontWeight.ExtraBold
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "CHARACTER SLOTS & NEW HERO",
-                                fontSize = 9.5.sp,
-                                fontFamily = SportsSerifFontFamily,
-                                color = AccentLime,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = "캐릭터 슬롯 & 신규 생성",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = if (showProfileSummary) "선수 생성 프로필 확인" else "캐릭터 슬롯 & 신규 생성",
+                            fontSize = 13.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (!showProfileSummary) {
                         OutlinedButton(
                             onClick = onDeleteCharacterClick,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.7f)),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = Color(0xFF281216),
                                 contentColor = AccentRed
                             ),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 36.dp).testTag("create_player_top_delete")
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
+                            modifier = Modifier.height(28.dp).testTag("create_player_top_delete")
                         ) {
-                            Text("🗑️ 삭제", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
-                        Button(
-                            onClick = {
-                                val jerseyNum = jerseyInput.toIntOrNull()?.coerceIn(1, 99) ?: 7
-                                onCreatePlayer(name, role, pos, school, trait, jerseyNum, rolledStats)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentLime, contentColor = BgMain),
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 36.dp).testTag("create_player_top_confirm")
-                        ) {
-                            Text("✅ 생성 수락", fontSize = 11.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = onDismiss,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, BorderColor),
-                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 36.dp)
-                        ) {
-                            Text("닫기", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("🗑️ 삭제", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
                         }
                     }
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(7.dp),
+                        border = BorderStroke(1.dp, BorderColor),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
+                        modifier = Modifier.height(28.dp)
+                    ) {
+                        Text("닫기", fontSize = 9.5.sp, color = Color.White, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1)
+                    }
                 }
-                HorizontalDivider(color = BorderColor)
+            }
+            HorizontalDivider(color = BorderColor)
 
+            if (showProfileSummary) {
+                // Step 2: 생성 완료 프로필 확인 화면 (컴팩트)
+                val safeName = name.trim().ifEmpty { "신인선수" }
+                val safeJersey = jerseyInput.toIntOrNull()?.coerceIn(1, 99) ?: 7
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface3D(
+                        cornerRadius = 10.dp,
+                        topColor = Color(0xFF1D283A),
+                        bottomColor = Color(0xFF0D131E),
+                        borderColor = AccentLime.copy(alpha = 0.8f),
+                        lipColor = Color(0xFF06080D),
+                        lipDepth = 2.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentLime,
+                        metallicStitch = true,
+                        modifier = Modifier.fillMaxWidth().testTag("create_profile_summary_card")
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    SportsEmblemCrestCanvas(
+                                        teamName = school,
+                                        role = role,
+                                        pos = pos,
+                                        gradeOrOvrLabel = "OVR $draftOvr",
+                                        size = 44.dp
+                                    )
+                                    Column {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .background(AccentLime, RoundedCornerShape(4.dp))
+                                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text("#$safeJersey", fontSize = 9.5.sp, fontWeight = FontWeight.Black, color = BgMain, textAlign = TextAlign.Center)
+                                            }
+                                            Text(safeName, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                                        }
+                                        Text(
+                                            text = "${if (role == "pitcher") "투수" else "야수"} · $pos · $battingThrowing",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AccentCyan
+                                        )
+                                        Text(
+                                            text = "${height}cm · ${weight}kg (BMI ${String.format(Locale.US, "%.1f", bodyProfile.bmi)} · ${bodyProfile.bodyType})",
+                                            fontSize = 9.5.sp,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("초기 OVR", fontSize = 8.sp, color = TextMuted, textAlign = TextAlign.Center)
+                                    Text("$draftOvr", fontSize = 20.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily, color = AccentLime, textAlign = TextAlign.Center)
+                                }
+                            }
+
+                            HorizontalDivider(color = BorderColor.copy(alpha = 0.55f))
+
+                            CreateProfileRow(
+                                badge = "선택 특성",
+                                title = "${selectedTrait.name} (${selectedTrait.grade})",
+                                detail = selectedTrait.effect,
+                                accent = GradeSS
+                            )
+                            CreateProfileRow(
+                                badge = "출신 학교",
+                                title = "$schoolLabel · ${schoolBonus.archetype}",
+                                detail = schoolBonus.effectLabel,
+                                accent = AccentCyan
+                            )
+                            CreateProfileRow(
+                                badge = "육성 스타일",
+                                title = "${bodyProfile.growthStyle} (${bodyProfile.bodyType})",
+                                detail = bodyProfile.bonusLabel,
+                                accent = AccentLime
+                            )
+                        }
+                    }
+
+                    CompactCreateSection(borderColor = AccentCyan.copy(alpha = 0.55f)) {
+                        Text("📊 초기 핵심 능력치 요약", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                        Spacer(Modifier.height(4.dp))
+                        previewStats.chunked(3).forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                rowItems.forEach { (label, valNum) ->
+                                    Surface3D(
+                                        cornerRadius = 6.dp,
+                                        topColor = Color(0xFF1A202D),
+                                        bottomColor = Color(0xFF0D111A),
+                                        borderColor = BorderColor,
+                                        lipDepth = 1.dp,
+                                        elevation = 1.dp,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(label, fontSize = 8.5.sp, color = TextSecondary, textAlign = TextAlign.Center)
+                                            Text(
+                                                text = "$valNum",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Black,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                color = if (valNum >= 42) AccentLime else Color.White,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // Step 1: 캐릭터 생성 입력 화면 (여백 제거 & 컴팩트 사이즈)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (characterSlots.isNotEmpty()) {
-                        SectionBox(borderColor = AccentCyan) {
-                            Text("저장된 캐릭터 슬롯 (${characterSlots.size})", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                            Spacer(Modifier.height(6.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CompactCreateSection(borderColor = AccentCyan) {
+                            Text("저장된 캐릭터 슬롯 (${characterSlots.size})", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                            Spacer(Modifier.height(3.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 characterSlots.forEach { slot ->
                                     val isCurrent = slot.slotId == activeSlotId
                                     Surface3D(
-                                        cornerRadius = 9.dp,
+                                        cornerRadius = 6.dp,
                                         topColor = if (isCurrent) Color(0xFF233217) else Color(0xFF171E2C),
                                         bottomColor = if (isCurrent) Color(0xFF121B0A) else Color(0xFF0B0F18),
                                         borderColor = if (isCurrent) AccentLime else BorderColor,
                                         lipColor = Color(0xFF05070B),
-                                        lipDepth = 2.5.dp,
-                                        elevation = if (isCurrent) 5.dp else 3.dp,
+                                        lipDepth = 1.dp,
+                                        elevation = 2.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                                                .padding(horizontal = 6.dp, vertical = 3.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
                                                     text = "#${slot.jerseyNumber} ${slot.name} (${slot.pos} · OVR ${slot.ovr})",
-                                                    fontSize = 12.5.sp,
+                                                    fontSize = 10.5.sp,
+                                                    lineHeight = 12.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = if (isCurrent) AccentLime else Color.White,
                                                     maxLines = 1,
@@ -422,14 +626,15 @@ fun CreatePlayerModal(
                                                 )
                                                 Text(
                                                     text = "${slot.team} · ${slot.leagueName}",
-                                                    fontSize = 10.sp,
+                                                    fontSize = 8.5.sp,
+                                                    lineHeight = 10.sp,
                                                     color = TextSecondary,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
-                                            Spacer(Modifier.width(8.dp))
-                                            SecondaryDarkButton(
+                                            Spacer(Modifier.width(4.dp))
+                                            CompactOptionChip(
                                                 text = if (isCurrent) "플레이중" else "선택",
                                                 active = isCurrent,
                                                 enabled = !isCurrent,
@@ -442,199 +647,420 @@ fun CreatePlayerModal(
                         }
                     }
 
-                    SectionBox {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Column(modifier = Modifier.weight(1.8f)) {
-                                Text("선수 이름", fontSize = 12.sp, color = TextSecondary)
-                                Spacer(Modifier.height(6.dp))
-                                OutlinedTextField(
-                                    value = name,
-                                    onValueChange = { if (it.length <= 10) name = it },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().testTag("create_name_input"),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = Color(0xFF0D0F14),
-                                        unfocusedContainerColor = Color(0xFF0D0F14),
-                                        focusedBorderColor = AccentLime,
-                                        unfocusedBorderColor = BorderColor,
-                                        focusedTextColor = Color.White,
-                                        unfocusedTextColor = Color.White
-                                    ),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("등번호 (1~99)", fontSize = 12.sp, color = TextSecondary)
-                                Spacer(Modifier.height(6.dp))
-                                OutlinedTextField(
-                                    value = jerseyInput,
-                                    onValueChange = { input ->
-                                        val digits = input.filter { it.isDigit() }.take(2)
-                                        jerseyInput = digits
-                                    },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    placeholder = { Text("7", color = TextMuted) },
-                                    modifier = Modifier.fillMaxWidth().testTag("create_jersey_input"),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = Color(0xFF0D0F14),
-                                        unfocusedContainerColor = Color(0xFF0D0F14),
-                                        focusedBorderColor = AccentLime,
-                                        unfocusedBorderColor = BorderColor,
-                                        focusedTextColor = AccentGold,
-                                        unfocusedTextColor = AccentGold
-                                    ),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    SectionBox {
-                        Text("포지션 유형", fontSize = 12.sp, color = TextSecondary)
-                        Spacer(Modifier.height(6.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SecondaryDarkButton("타자 (야수)", active = role == "batter", modifier = Modifier.weight(1f)) {
-                                role = "batter"
-                                pos = GameCatalog.BATTER_POSITIONS.first().first
-                            }
-                            SecondaryDarkButton("투수", active = role == "pitcher", modifier = Modifier.weight(1f)) {
-                                role = "pitcher"
-                                pos = GameCatalog.PITCHER_POSITIONS.first().first
-                            }
-                        }
-
-                        Spacer(Modifier.height(12.dp))
-                        Text("세부 포지션 / 투구폼", fontSize = 12.sp, color = TextSecondary)
-                        Spacer(Modifier.height(6.dp))
-                        posList.chunked(2).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                row.forEach { (code, label) ->
-                                    SecondaryDarkButton(label, active = pos == code, modifier = Modifier.weight(1f)) {
-                                        pos = code
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    SectionBox {
-                        Text("출신 고교 (v13 랜덤 배정 지원)", fontSize = 12.sp, color = TextSecondary)
-                        Spacer(Modifier.height(6.dp))
-                        SecondaryDarkButton(
-                            text = "🎲 전국 12개 명문고 무작위(랜덤) 자동 배정",
-                            active = school == "RANDOM",
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("create_school_random")
-                        ) {
-                            school = "RANDOM"
-                        }
-                        GameCatalog.SCHOOLS.chunked(2).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                row.forEach { (code, label) ->
-                                    SecondaryDarkButton(label, active = school == code, modifier = Modifier.weight(1f)) {
-                                        school = code
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // v16 Randomizer Controls & Live 1:1 Stat Preview Grid
-                    SectionBox(borderColor = AccentCyan.copy(alpha = 0.6f)) {
+                    // 1. 선수 이름 & 등번호
+                    CompactCreateSection {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("🎲 초기 능력치 (1:1 실제 반영)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                            Text("1. 선수 이름 & 등번호", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            CompactRerollButton(
+                                text = "🎲 랜덤생성",
+                                enabled = true,
+                                modifier = Modifier.testTag("create_name_jersey_random_btn")
+                            ) {
+                                name = GameCatalog.RANDOM_PLAYER_NAMES.random()
+                                jerseyInput = kotlin.random.Random.nextInt(1, 100).toString()
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1.9f)) {
+                                Text("이름", fontSize = 8.5.sp, color = TextSecondary)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(32.dp)
+                                        .background(Color(0xFF0D0F14), RoundedCornerShape(6.dp))
+                                        .border(1.dp, BorderColor, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 8.dp),
+                                    contentAlignment = Alignment.CenterStart
+                                ) {
+                                    BasicTextField(
+                                        value = name,
+                                        onValueChange = { if (it.length <= 10) name = it },
+                                        singleLine = true,
+                                        cursorBrush = SolidColor(AccentLime),
+                                        textStyle = TextStyle(
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        modifier = Modifier.fillMaxWidth().testTag("create_name_input")
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(0.95f)) {
+                                Text("등번호", fontSize = 8.5.sp, color = TextSecondary)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(32.dp)
+                                        .background(Color(0xFF0D0F14), RoundedCornerShape(6.dp))
+                                        .border(1.dp, BorderColor, RoundedCornerShape(6.dp))
+                                        .padding(horizontal = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (jerseyInput.isEmpty()) {
+                                        Text(
+                                            text = "7",
+                                            color = TextMuted,
+                                            fontSize = 12.sp,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = jerseyInput,
+                                        onValueChange = { input ->
+                                            jerseyInput = input.filter { it.isDigit() }.take(2)
+                                        },
+                                        singleLine = true,
+                                        cursorBrush = SolidColor(AccentLime),
+                                        textStyle = TextStyle(
+                                            color = AccentGold,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Black,
+                                            textAlign = TextAlign.Center
+                                        ),
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        modifier = Modifier.fillMaxWidth().testTag("create_jersey_input")
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. 포지션 유형 / 세부 포지션 / 투타
+                    CompactCreateSection {
+                        Text("2. 포지션 & 투타 유형", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Spacer(Modifier.height(3.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            CompactOptionChip(
+                                text = "⚾ 야수",
+                                active = role == "batter",
+                                modifier = Modifier.weight(1f).testTag("create_role_batter")
+                            ) {
+                                if (role != "batter") {
+                                    role = "batter"
+                                    pos = GameCatalog.BATTER_POSITIONS.first().first
+                                    battingThrowing = "우투우타"
+                                    val newTraits = GameCatalog.getTraitPoolForRole("batter").shuffled().take(3)
+                                    traitChoices = newTraits
+                                    selectedTraitId = newTraits.first().id
+                                    traitRerollsLeft = 3
+                                }
+                            }
+                            CompactOptionChip(
+                                text = "🔥 투수",
+                                active = role == "pitcher",
+                                modifier = Modifier.weight(1f).testTag("create_role_pitcher")
+                            ) {
+                                if (role != "pitcher") {
+                                    role = "pitcher"
+                                    pos = GameCatalog.PITCHER_POSITIONS.first().first
+                                    battingThrowing = "우투우타"
+                                    val newTraits = GameCatalog.getTraitPoolForRole("pitcher").shuffled().take(3)
+                                    traitChoices = newTraits
+                                    selectedTraitId = newTraits.first().id
+                                    traitRerollsLeft = 3
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        posList.chunked(3).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                row.forEach { (code, label) ->
+                                    CompactOptionChip(
+                                        text = label,
+                                        active = pos == code,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        pos = code
+                                        if (role == "pitcher") {
+                                            battingThrowing = if (code.startsWith("좌완")) "좌투좌타" else "우투우타"
+                                        }
+                                    }
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            btList.forEach { bt ->
+                                CompactOptionChip(
+                                    text = bt,
+                                    active = battingThrowing == bt,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    battingThrowing = bt
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. 투수·야수 전용 특성 (괄호 제거 + 작은 다시뽑기 3회)
+                    CompactCreateSection(borderColor = GradeSS.copy(alpha = 0.6f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (role == "pitcher") "3. 투수 전용 특성" else "3. 야수 전용 특성",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentGold
+                            )
+                            CompactRerollButton(
+                                text = "🎲 다시뽑기 $traitRerollsLeft/3",
+                                enabled = traitRerollsLeft > 0,
+                                modifier = Modifier.testTag("create_trait_reroll_btn")
+                            ) {
+                                if (traitRerollsLeft > 0) {
+                                    traitRerollsLeft -= 1
+                                    val pool = GameCatalog.getTraitPoolForRole(role)
+                                    val fresh = pool.filter { it.id !in traitChoices.map { c -> c.id } }.shuffled()
+                                    val nextTraits = if (fresh.size >= 3) fresh.take(3) else pool.shuffled().take(3)
+                                    traitChoices = nextTraits
+                                    selectedTraitId = nextTraits.first().id
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.testTag("create_trait_choice_list")) {
+                            traitChoices.forEach { tr ->
+                                val picked = tr.id == selectedTrait.id
+                                val gColor = when (tr.grade) {
+                                    "SS" -> GradeSS
+                                    "S" -> GradeS
+                                    else -> AccentCyan
+                                }
+                                Surface3D(
+                                    onClick = { selectedTraitId = tr.id },
+                                    cornerRadius = 7.dp,
+                                    topColor = if (picked) Color(0xFF2B2814) else Color(0xFF171D2A),
+                                    bottomColor = if (picked) Color(0xFF141208) else Color(0xFF0C1018),
+                                    borderColor = if (picked) gColor else BorderColor,
+                                    lipDepth = 1.dp,
+                                    elevation = if (picked) 3.dp else 1.dp,
+                                    glowColor = if (picked) gColor else null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("create_trait_option_${tr.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            GradeBadge(tr.grade)
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = tr.name,
+                                                    fontSize = 10.5.sp,
+                                                    lineHeight = 12.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = if (picked) Color.White else TextPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = tr.effect,
+                                                    fontSize = 8.5.sp,
+                                                    lineHeight = 10.sp,
+                                                    color = if (picked) gColor else TextSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .background(
+                                                    if (picked) AccentLime.copy(alpha = 0.16f) else Color.Transparent,
+                                                    RoundedCornerShape(4.dp)
+                                                )
+                                                .padding(horizontal = 4.dp, vertical = 2.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = if (picked) "✔선택" else "선택",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (picked) AccentLime else TextMuted,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 4. 출신 학교 & 신체 정보 (다시뽑기 3회, 작은 버튼)
+                    CompactCreateSection(borderColor = AccentCyan.copy(alpha = 0.65f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("4. 출신 학교 & 신체 정보", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                            CompactRerollButton(
+                                text = "🎲 다시뽑기 $schoolRerollsLeft/3",
+                                enabled = schoolRerollsLeft > 0,
+                                modifier = Modifier.testTag("create_school_body_reroll_btn")
+                            ) {
+                                if (schoolRerollsLeft > 0) {
+                                    schoolRerollsLeft -= 1
+                                    originSeed += 137
+                                    val rng = kotlin.random.Random(originSeed)
+                                    val otherSchools = GameCatalog.SCHOOLS.filter { it.first != school }
+                                    school = (if (otherSchools.isNotEmpty()) otherSchools else GameCatalog.SCHOOLS).random(rng).first
+                                    val (nh, nw) = rollHeightWeight(role, rng)
+                                    height = nh
+                                    weight = nw
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
                             Surface3D(
-                                cornerRadius = 7.dp,
+                                cornerRadius = 6.dp,
+                                topColor = Color(0xFF132536),
+                                bottomColor = Color(0xFF0A141E),
+                                borderColor = AccentCyan.copy(alpha = 0.55f),
+                                lipDepth = 1.dp,
+                                elevation = 1.dp,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text("🏫 $schoolLabel", fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(schoolBonus.archetype, fontSize = 8.sp, lineHeight = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(schoolBonus.effectLabel, fontSize = 8.sp, lineHeight = 9.5.sp, color = AccentLime, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Surface3D(
+                                cornerRadius = 6.dp,
+                                topColor = Color(0xFF1B2718),
+                                bottomColor = Color(0xFF0E150C),
+                                borderColor = AccentLime.copy(alpha = 0.55f),
+                                lipDepth = 1.dp,
+                                elevation = 1.dp,
+                                modifier = Modifier.weight(1.1f)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = "📏 ${height}cm · ${weight}kg (${bodyProfile.bodyType})",
+                                        fontSize = 9.5.sp,
+                                        lineHeight = 11.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "육성: ${bodyProfile.growthStyle}",
+                                        fontSize = 8.5.sp,
+                                        lineHeight = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = AccentLime,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = bodyProfile.bonusLabel,
+                                        fontSize = 8.sp,
+                                        lineHeight = 9.5.sp,
+                                        color = TextPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. 초기 능력치 (괄호 제거)
+                    CompactCreateSection(borderColor = BorderColor) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("5. 초기 능력치", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Surface3D(
+                                cornerRadius = 5.dp,
                                 topColor = Color(0xFF233215),
                                 bottomColor = Color(0xFF111A09),
                                 borderColor = AccentLime.copy(alpha = 0.7f),
-                                lipDepth = 2.dp,
-                                elevation = 3.dp
+                                lipDepth = 1.dp,
+                                elevation = 1.dp
                             ) {
-                                Text(
-                                    text = "예상 OVR $draftOvr",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = AccentLime,
-                                    fontFamily = JetBrainsMonoFamily,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "예상 OVR $draftOvr",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = AccentLime,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            SecondaryDarkButton(
-                                text = "🎲 학교 랜덤",
-                                modifier = Modifier.weight(1f).testTag("create_school_random_btn")
-                            ) {
-                                val picked = GameCatalog.SCHOOLS.random()
-                                school = picked.first
-                            }
-                            SecondaryDarkButton(
-                                text = "🎲 포지션 랜덤",
-                                modifier = Modifier.weight(1.1f).testTag("create_pos_trait_random_btn")
-                            ) {
-                                val nextRole = if (kotlin.random.Random.nextBoolean()) "batter" else "pitcher"
-                                role = nextRole
-                                val pList = if (nextRole == "batter") GameCatalog.BATTER_POSITIONS else GameCatalog.PITCHER_POSITIONS
-                                pos = pList.random().first
-                                statSeed += 1
-                            }
-                            SecondaryDarkButton(
-                                text = "🎲 능력치",
-                                modifier = Modifier.weight(0.9f).testTag("create_stats_random_btn")
-                            ) {
-                                statSeed += 1
-                            }
-                        }
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(3.dp))
                         Column(
                             modifier = Modifier.fillMaxWidth().testTag("create_stats_preview"),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             previewStats.chunked(3).forEach { rowItems ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     rowItems.forEach { (label, valNum) ->
                                         Surface3D(
-                                            cornerRadius = 9.dp,
+                                            cornerRadius = 6.dp,
                                             topColor = Color(0xFF1A202D),
                                             bottomColor = Color(0xFF0D111A),
                                             borderColor = BorderColor,
                                             lipColor = Color(0xFF05070B),
-                                            lipDepth = 2.dp,
-                                            elevation = 3.dp,
+                                            lipDepth = 1.dp,
+                                            elevation = 1.dp,
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Column(
-                                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 8.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp, horizontal = 4.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
                                             ) {
-                                                Text(label, fontSize = 9.5.sp, color = TextSecondary)
+                                                Text(label, fontSize = 8.sp, lineHeight = 9.sp, color = TextSecondary, textAlign = TextAlign.Center)
                                                 Text(
                                                     text = "$valNum",
-                                                    fontSize = 14.sp,
+                                                    fontSize = 12.sp,
+                                                    lineHeight = 14.sp,
                                                     fontWeight = FontWeight.Black,
                                                     fontFamily = JetBrainsMonoFamily,
-                                                    color = if (valNum >= 40) AccentLime else Color.White
+                                                    color = if (valNum >= 42) AccentLime else Color.White,
+                                                    textAlign = TextAlign.Center
                                                 )
                                             }
                                         }
@@ -644,38 +1070,180 @@ fun CreatePlayerModal(
                         }
                     }
                 }
+            }
 
-                // Dedicated Sticky Footer (always visible on mobile)
-                HorizontalDivider(color = BorderColor)
-                Surface3D(
-                    cornerRadius = 0.dp,
-                    topColor = Color(0xFF131926),
-                    bottomColor = Color(0xFF090C13),
-                    borderColor = BorderColor,
-                    lipDepth = 0.dp,
-                    elevation = 8.dp
+            // Compact Sticky Footer
+            HorizontalDivider(color = BorderColor)
+            Surface3D(
+                cornerRadius = 0.dp,
+                topColor = Color(0xFF131926),
+                bottomColor = Color(0xFF090C13),
+                borderColor = BorderColor,
+                lipDepth = 0.dp,
+                elevation = 4.dp
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    if (showProfileSummary) {
+                        SecondaryDarkButton(
+                            text = "‹ 다시 수정",
+                            modifier = Modifier.weight(0.9f),
+                            onClick = { showProfileSummary = false }
+                        )
+                        PrimaryLimeButton(
+                            text = "🚀 커리어 시작!",
+                            modifier = Modifier.weight(1.5f).testTag("create_player_confirm"),
+                            onClick = { submitCreate() }
+                        )
+                    } else {
                         SecondaryDarkButton(
                             text = "취소",
                             modifier = Modifier.weight(0.75f),
                             onClick = onDismiss
                         )
                         PrimaryLimeButton(
-                            text = "✅ 캐릭터 생성 수락",
-                            modifier = Modifier.weight(1.5f).testTag("create_player_confirm"),
-                            onClick = {
-                                val jerseyNum = jerseyInput.toIntOrNull()?.coerceIn(1, 99) ?: 7
-                                onCreatePlayer(name, role, pos, school, trait, jerseyNum, rolledStats)
-                            }
+                            text = "프로필 확인 ›",
+                            modifier = Modifier.weight(1.5f).testTag("create_player_next_profile"),
+                            onClick = { showProfileSummary = true }
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactCreateSection(
+    borderColor: Color = BorderColor,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface3D(
+        cornerRadius = 8.dp,
+        topColor = Color(0xFF1A2130),
+        bottomColor = Color(0xFF0D111A),
+        borderColor = borderColor,
+        lipColor = Color(0xFF05070B),
+        lipDepth = 1.5.dp,
+        elevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
+private fun CompactOptionChip(
+    text: String,
+    active: Boolean,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface3D(
+        cornerRadius = 6.dp,
+        topColor = if (active) Color(0xFF283516) else Color(0xFF222836),
+        bottomColor = if (active) Color(0xFF161F0B) else Color(0xFF121620),
+        borderColor = if (active) AccentLime else Color(0xFF394159),
+        lipColor = if (active) Color(0xFF476407) else Color(0xFF07090E),
+        lipDepth = 1.dp,
+        elevation = 1.dp,
+        onClick = if (enabled) onClick else null,
+        modifier = modifier.height(26.dp)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                fontSize = 9.5.sp,
+                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                color = if (active) AccentLime else if (enabled) Color(0xFFE5EAF5) else TextMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactRerollButton(
+    text: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface3D(
+        cornerRadius = 5.dp,
+        topColor = if (enabled) Color(0xFF1B3042) else Color(0xFF181C24),
+        bottomColor = if (enabled) Color(0xFF0E1B26) else Color(0xFF0E1015),
+        borderColor = if (enabled) AccentCyan.copy(alpha = 0.75f) else BorderColor.copy(alpha = 0.5f),
+        lipDepth = 1.dp,
+        elevation = 1.dp,
+        onClick = if (enabled) onClick else null,
+        modifier = modifier.height(21.dp)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = text,
+                fontSize = 8.2.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = if (enabled) AccentCyan else TextMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
+private fun CreateProfileRow(
+    badge: String,
+    title: String,
+    detail: String,
+    accent: Color
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF111722), RoundedCornerShape(6.dp))
+            .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .background(accent.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
+                .padding(horizontal = 3.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = badge,
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = accent,
+                textAlign = TextAlign.Center,
+                maxLines = 1
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, fontSize = 8.8.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

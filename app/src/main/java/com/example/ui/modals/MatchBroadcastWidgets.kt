@@ -10,13 +10,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,35 +37,32 @@ import com.example.data.GameState
 import com.example.data.LineupPlayer
 import com.example.data.MatchSimState
 import com.example.data.PlateHistoryPill
-import com.example.engine.BaseballEngine
-import com.example.engine.MatchEngine
 import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 internal fun InningLinescoreTable(sim: MatchSimState) {
     val maxCols = maxOf(9, sim.awayInnings.size, sim.homeInnings.size).coerceAtMost(12)
     Surface3D(
-        cornerRadius = 11.dp,
+        cornerRadius = 9.dp,
         topColor = Color(0xFF151C2C),
         bottomColor = Color(0xFF090D16),
         borderColor = Color(0xFF283750),
         lipColor = Color(0xFF04060A),
-        lipDepth = 3.dp,
-        elevation = 5.dp,
+        lipDepth = 2.dp,
+        elevation = 4.dp,
         modifier = Modifier.fillMaxWidth().testTag("linescore_table")
     ) {
-        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "팀",
-                    modifier = Modifier.width(44.dp),
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
+                    modifier = Modifier.width(40.dp),
+                    fontSize = 8.5.sp,
+                    lineHeight = 10.sp,
                     color = TextSecondary,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -78,8 +73,8 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
                     Text(
                         text = "$i",
                         modifier = Modifier.weight(1f),
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
                         fontFamily = NumericFontFamily,
                         color = if (active) AccentGold else TextSecondary,
                         fontWeight = if (active) FontWeight.Black else FontWeight.SemiBold,
@@ -91,9 +86,9 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
                 listOf("R", "H", "E", "B").forEach { col ->
                     Text(
                         text = col,
-                        modifier = Modifier.width(16.dp),
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
+                        modifier = Modifier.width(14.dp),
+                        fontSize = 8.5.sp,
+                        lineHeight = 10.sp,
                         fontFamily = NumericFontFamily,
                         color = AccentGold,
                         fontWeight = FontWeight.Black,
@@ -103,7 +98,7 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
                     )
                 }
             }
-            HorizontalDivider(color = Color(0xFF1E293B), thickness = 1.dp, modifier = Modifier.padding(vertical = 3.dp))
+            HorizontalDivider(color = Color(0xFF1E293B), thickness = 1.dp, modifier = Modifier.padding(vertical = 1.5.dp))
             LinescoreRow(
                 teamName = sim.oppTeam,
                 innings = sim.awayInnings,
@@ -147,14 +142,14 @@ private fun LinescoreRow(
         fontFeatureSettings = "tnum"
     )
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = teamName,
-            modifier = Modifier.width(44.dp),
-            fontSize = 10.5.sp,
-            lineHeight = 14.sp,
+            modifier = Modifier.width(40.dp),
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
             fontWeight = FontWeight.Bold,
             color = if (isHeroTeam) AccentLime else Color(0xFFE2E8F0),
             maxLines = 1,
@@ -168,8 +163,8 @@ private fun LinescoreRow(
                 text = valStr,
                 modifier = Modifier.weight(1f),
                 style = numStyle,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
                 fontWeight = if (isActive) FontWeight.Black else FontWeight.Medium,
                 color = if (isActive) AccentGold else TextPrimary,
                 textAlign = TextAlign.Center,
@@ -177,10 +172,10 @@ private fun LinescoreRow(
                 softWrap = false
             )
         }
-        Text("$r", Modifier.width(16.dp), style = numStyle, fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Black, color = AccentGold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-        Text("$h", Modifier.width(16.dp), style = numStyle, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-        Text("$e", Modifier.width(16.dp), style = numStyle, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
-        Text("$b", Modifier.width(16.dp), style = numStyle, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("$r", Modifier.width(14.dp), style = numStyle, fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, color = AccentGold, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("$h", Modifier.width(14.dp), style = numStyle, fontSize = 9.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("$e", Modifier.width(14.dp), style = numStyle, fontSize = 9.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+        Text("$b", Modifier.width(14.dp), style = numStyle, fontSize = 9.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = TextSecondary, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
     }
 }
 
@@ -223,41 +218,40 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
     )
 
     Surface3D(
-        cornerRadius = 11.dp,
+        cornerRadius = 9.dp,
         topColor = Color(0xFF182236),
         bottomColor = Color(0xFF090D16),
         borderColor = Color(0xFF2C3F5E),
         lipColor = Color(0xFF04060A),
-        lipDepth = 3.dp,
-        elevation = 6.dp,
-        metallicStitch = true,
+        lipDepth = 2.dp,
+        elevation = 4.dp,
+        metallicStitch = false,
         modifier = Modifier.fillMaxWidth().testTag("win_prob_hud")
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.5.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.width(68.dp), horizontalAlignment = Alignment.Start) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ClubLogoBadge(teamName = sim.oppTeam, size = 20.dp)
+                Column(modifier = Modifier.width(62.dp), horizontalAlignment = Alignment.Start) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ClubLogoBadge(teamName = sim.oppTeam, size = 16.dp)
                         Text(
                             text = sim.oppTeam,
-                            fontSize = 10.5.sp,
-                            lineHeight = 13.sp,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
                             color = TextSecondary,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "${sim.oppScore}",
                         style = numStyle,
-                        fontSize = 26.sp,
-                        lineHeight = 30.sp,
+                        fontSize = 19.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
                         maxLines = 1,
@@ -272,13 +266,13 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = "$awayWinPct%",
                             style = numStyle,
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = AccentCyan,
                             maxLines = 1,
@@ -287,38 +281,38 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
                         ProgressBar3D(
                             progress = awayWinPct / 100f,
                             fillColors = listOf(Color(0xFF7DD3FC), AccentCyan, Color(0xFF0284C7)),
-                            height = 9.dp,
-                            cornerRadius = 4.5.dp,
+                            height = 6.dp,
+                            cornerRadius = 3.dp,
                             trackColor = Color(0xFF3F6212),
                             modifier = Modifier.weight(1f)
                         )
                         Text(
                             text = "$homeWinPct%",
                             style = numStyle,
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
+                            fontSize = 9.5.sp,
+                            lineHeight = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = AccentLime,
                             maxLines = 1,
                             softWrap = false
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(3.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = "${sim.inning}회${if (sim.isBottom) "말" else "초"}",
                             style = numStyle,
-                            fontSize = 13.sp,
-                            lineHeight = 16.sp,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
                             fontWeight = FontWeight.Black,
                             color = AccentGold,
                             maxLines = 1,
                             softWrap = false
                         )
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             HudLedRow("B", sim.balls, 4, Color(0xFF22C55E))
                             HudLedRow("S", sim.strikes, 3, AccentGold)
                             HudLedRow("O", sim.outs, 3, Color(0xFFEF4444))
@@ -327,26 +321,25 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
                     }
                 }
 
-                Column(modifier = Modifier.width(68.dp), horizontalAlignment = Alignment.End) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(modifier = Modifier.width(62.dp), horizontalAlignment = Alignment.End) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = sim.myTeam,
-                            fontSize = 10.5.sp,
-                            lineHeight = 13.sp,
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
                             color = AccentLime,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        ClubLogoBadge(teamName = sim.myTeam, size = 20.dp)
+                        ClubLogoBadge(teamName = sim.myTeam, size = 16.dp)
                     }
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         text = "${sim.myScore}",
                         style = numStyle,
-                        fontSize = 26.sp,
-                        lineHeight = 30.sp,
+                        fontSize = 19.sp,
+                        lineHeight = 22.sp,
                         fontWeight = FontWeight.Black,
                         color = AccentLime,
                         maxLines = 1,
@@ -356,127 +349,32 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
             }
 
             if (state != null) {
-                val eff = androidx.compose.runtime.remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
-                    BaseballEngine.computeEffectiveStatsMap(state)
-                }
-                val isBat = state.player.role == "batter"
-                val hasRisp = sim.bases.getOrElse(1) { false } || sim.bases.getOrElse(2) { false }
-                val formBonus = ((state.resources.condition - 50) + (state.resources.motivation - 50)) * 0.0009
-                val (myScore, oppScore, titleLabel, probSummary) = if (isBat) {
-                    val bp = MatchEngine.computeBatterMatchupProbs(
-                        eff = eff,
-                        oppPitcherVel = sim.oppPitcherVel,
-                        oppPitcherCtrl = sim.oppPitcherCtrl,
-                        formBonus = formBonus,
-                        hasRisp = hasRisp
-                    )
-                    listOf(
-                        bp.myBatScore.roundToInt().toString(),
-                        bp.oppPitScore.roundToInt().toString(),
-                        "⚔️ 내 타격 vs 상대투수 (OVR ${sim.oppTeamOvr})",
-                        "예상 타율 .${((bp.hitProb) * 1000).roundToInt().coerceIn(100, 450)} · HR ${(bp.hrProb * 100).roundToInt()}% · K ${(bp.kProb * 100).roundToInt()}%"
-                    )
-                } else {
-                    val pp = MatchEngine.computePitcherMatchupProbs(
-                        eff = eff,
-                        oppTeamOvr = sim.oppTeamOvr,
-                        formBonus = formBonus,
-                        tiredPenalty = MatchEngine.getPitcherFatiguePenalty(sim.hero.pitches)
-                    )
-                    listOf(
-                        pp.myPitScore.roundToInt().toString(),
-                        pp.oppBatScore.roundToInt().toString(),
-                        "🛡️ 내 투구 vs 상대타선 (OVR ${sim.oppTeamOvr})",
-                        "삼진 ${(pp.kProb * 100).roundToInt()}% · 피안타 .${(pp.hitProb * 1000).roundToInt().coerceIn(100, 450)} · 볼넷 ${(pp.bbProb * 100).roundToInt()}%"
-                    )
-                }
-                val myVal = myScore.toIntOrNull() ?: 50
-                val oppVal = oppScore.toIntOrNull() ?: 50
-                val diff = myVal - oppVal
-                val diffText = if (diff >= 0) "+$diff 우위" else "$diff 열세"
-                val diffColor = when {
-                    diff >= 6 -> AccentLime
-                    diff >= 0 -> AccentCyan
-                    diff >= -6 -> AccentGold
-                    else -> AccentRed
-                }
-                val ratio = (0.5f + diff / 48f).coerceIn(0.12f, 0.88f)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(3.dp))
                 Surface3D(
-                    cornerRadius = 8.dp,
+                    cornerRadius = 6.dp,
                     topColor = Color(0xFF101828),
                     bottomColor = Color(0xFF070B13),
-                    borderColor = diffColor.copy(alpha = 0.45f),
+                    borderColor = AccentCyan.copy(alpha = 0.35f),
                     lipColor = Color(0xFF030508),
-                    lipDepth = 2.dp,
-                    elevation = 2.dp,
+                    lipDepth = 1.dp,
+                    elevation = 1.dp,
                     modifier = Modifier.fillMaxWidth().testTag("match_stat_comparison_strip")
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 5.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 2.5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = titleLabel,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFE2E8F0),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = "내 $myVal vs $oppVal ($diffText)",
-                                    style = numStyle,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = diffColor,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                ProgressBar3D(
-                                    progress = ratio,
-                                    fillColors = if (diff >= 0) listOf(AccentCyan, AccentLime) else listOf(AccentRed, AccentGold),
-                                    height = 5.dp,
-                                    cornerRadius = 2.5.dp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = probSummary,
-                                    style = numStyle,
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = "⚾ ${sim.lastPitchType} ${sim.lastPitchSpeedKmh}km/h · ${sim.lastPitchCourse}",
-                                style = numStyle,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = AccentCyan,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.testTag("pitch_telemetry_label")
-                            )
-                        }
+                        Text(
+                            text = "⚾ 투구 정보 · ${sim.lastPitchType} ${sim.lastPitchSpeedKmh}km/h · ${sim.lastPitchCourse}",
+                            style = numStyle,
+                            fontSize = 8.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = AccentCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 6.dp).testTag("pitch_telemetry_label")
+                        )
                         MiniStrikeZoneGrid3D(zoneIdx = sim.lastPitchZoneIdx)
                     }
                 }
@@ -489,17 +387,15 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
 private fun MiniStrikeZoneGrid3D(zoneIdx: Int) {
     Canvas(
         modifier = Modifier
-            .size(26.dp)
+            .size(21.dp)
             .testTag("mini_strike_zone_grid")
     ) {
-        val pad = 4.dp.toPx()
+        val pad = 3.dp.toPx()
         val zw = size.width - pad * 2f
         val zh = size.height - pad * 2f
         val cellW = zw / 3f
         val cellH = zh / 3f
-        // Outer chase backdrop
         drawRect(color = Color(0xFF0B1220), topLeft = Offset.Zero, size = size)
-        // 3x3 strike zone box
         drawRect(
             color = Color(0xFF1E293B),
             topLeft = Offset(pad, pad),
@@ -509,20 +405,20 @@ private fun MiniStrikeZoneGrid3D(zoneIdx: Int) {
             color = Color(0xFF64748B),
             topLeft = Offset(pad, pad),
             size = Size(zw, zh),
-            style = Stroke(width = 1.dp.toPx())
+            style = Stroke(width = 0.9.dp.toPx())
         )
         for (i in 1..2) {
             drawLine(
                 color = Color(0xFF334155),
                 start = Offset(pad + cellW * i, pad),
                 end = Offset(pad + cellW * i, pad + zh),
-                strokeWidth = 0.7.dp.toPx()
+                strokeWidth = 0.6.dp.toPx()
             )
             drawLine(
                 color = Color(0xFF334155),
                 start = Offset(pad, pad + cellH * i),
                 end = Offset(pad + zw, pad + cellH * i),
-                strokeWidth = 0.7.dp.toPx()
+                strokeWidth = 0.6.dp.toPx()
             )
         }
         val (dotCenter, dotColor) = when (zoneIdx) {
@@ -537,30 +433,30 @@ private fun MiniStrikeZoneGrid3D(zoneIdx: Int) {
             11 -> Offset(size.width * 0.5f, size.height - pad * 0.45f) to AccentCyan
             else -> Offset(pad * 0.45f, size.height * 0.5f) to AccentCyan
         }
-        drawCircle(color = dotColor.copy(alpha = 0.35f), radius = 5.dp.toPx(), center = dotCenter)
-        drawCircle(color = dotColor, radius = 2.6.dp.toPx(), center = dotCenter)
-        drawCircle(color = Color.White, radius = 1.dp.toPx(), center = dotCenter)
+        drawCircle(color = dotColor.copy(alpha = 0.35f), radius = 4.dp.toPx(), center = dotCenter)
+        drawCircle(color = dotColor, radius = 2.2.dp.toPx(), center = dotCenter)
+        drawCircle(color = Color.White, radius = 0.9.dp.toPx(), center = dotCenter)
     }
 }
 
 @Composable
 private fun HudLedRow(label: String, count: Int, maxDots: Int, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
         Text(
             text = label,
-            fontSize = 9.5.sp,
-            lineHeight = 11.sp,
+            fontSize = 8.sp,
+            lineHeight = 9.sp,
             fontWeight = FontWeight.Black,
             fontFamily = NumericFontFamily,
             color = color,
-            modifier = Modifier.width(10.dp)
+            modifier = Modifier.width(8.dp)
         )
         repeat(maxDots) { idx ->
             val lit = idx < count
             Box(
                 modifier = Modifier
-                    .size(8.dp)
-                    .shadow(if (lit) 3.dp else 0.dp, CircleShape, spotColor = color)
+                    .size(6.5.dp)
+                    .shadow(if (lit) 2.dp else 0.dp, CircleShape, spotColor = color)
                     .clip(CircleShape)
                     .background(
                         if (lit) {
@@ -578,8 +474,8 @@ private fun HudLedRow(label: String, count: Int, maxDots: Int, color: Color) {
 
 @Composable
 private fun MiniDiamondGraphic(bases: List<Boolean>) {
-    Canvas(modifier = Modifier.size(width = 38.dp, height = 28.dp)) {
-        val bSize = 9.dp.toPx()
+    Canvas(modifier = Modifier.size(width = 30.dp, height = 22.dp)) {
+        val bSize = 7.dp.toPx()
         fun drawDiamondBase(cx: Float, cy: Float, active: Boolean) {
             rotate(degrees = 45f, pivot = Offset(cx, cy)) {
                 drawRect(
@@ -609,7 +505,7 @@ private fun MiniDiamondGraphic(bases: List<Boolean>) {
                         color = Color(0xFF64748B),
                         topLeft = Offset(cx - bSize / 2, cy - bSize / 2),
                         size = Size(bSize, bSize),
-                        style = Stroke(width = 1.4.dp.toPx())
+                        style = Stroke(width = 1.2.dp.toPx())
                     )
                 }
             }
@@ -632,7 +528,7 @@ internal fun MatchLineupSplitPanel(
     } else {
         sim.myStaffPitches > 95
     }
-    val bullpenPool = listOf("김택연", "박영현", "정해영")
+    val bullpenPool = listOf("김택윤", "박영훈", "정해윤")
     val relieverName = bullpenPool[(sim.inning + sim.myStaffPitches / 10).coerceAtLeast(0) % bullpenPool.size]
     val myActivePitcherName = if (myPitcherRelieved) "$relieverName (불펜)" else sim.myPitcherName
     val myActivePitchCount = if (isPitcherRole && !myPitcherRelieved) {
@@ -644,21 +540,20 @@ internal fun MatchLineupSplitPanel(
     }
 
     Surface3D(
-        cornerRadius = 11.dp,
+        cornerRadius = 10.dp,
         topColor = Color(0xFF121928),
         bottomColor = Color(0xFF080C14),
         borderColor = Color(0xFF25324B),
         lipColor = Color(0xFF04060A),
-        lipDepth = 3.dp,
-        elevation = 5.dp,
+        lipDepth = 2.dp,
+        elevation = 4.dp,
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             LineupColumn(
                 title = sim.oppTeam,
@@ -699,10 +594,11 @@ private fun LineupColumn(
         fontFamily = NumericFontFamily,
         fontFeatureSettings = "tnum"
     )
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Text(
             text = title,
-            fontSize = 9.5.sp,
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
             fontWeight = FontWeight.ExtraBold,
             color = TextSecondary,
             modifier = Modifier.fillMaxWidth(),
@@ -719,7 +615,7 @@ private fun LineupColumn(
                 lp.lastTag == "볼넷" -> Color(0xFF3B82F6) to Color.White
                 else -> Color(0xFF1E293B) to Color(0xFF94A3B8)
             }
-            val rowShape = RoundedCornerShape(5.dp)
+            val rowShape = RoundedCornerShape(4.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -731,31 +627,27 @@ private fun LineupColumn(
                             else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
                         }
                     )
-                    .then(
-                        if (isActive) {
-                            Modifier.background(Color.Transparent).clip(rowShape)
-                        } else Modifier
-                    )
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 1.5.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 1.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface3D(
-                        cornerRadius = 3.5.dp,
+                        cornerRadius = 3.dp,
                         topColor = tagBg.first,
                         bottomColor = Color(tagBg.first.red * 0.7f, tagBg.first.green * 0.7f, tagBg.first.blue * 0.7f, 1f),
                         borderColor = Color.White.copy(alpha = 0.25f),
-                        lipDepth = 1.dp,
+                        lipDepth = 0.5.dp,
                         elevation = 1.dp
                     ) {
                         Text(
                             text = lp.lastTag,
-                            fontSize = 7.5.sp,
+                            fontSize = 6.8.sp,
+                            lineHeight = 8.sp,
                             fontWeight = FontWeight.ExtraBold,
                             fontFamily = NumericFontFamily,
                             color = tagBg.second,
-                            modifier = Modifier.widthIn(min = 21.dp).padding(horizontal = 2.5.dp, vertical = 0.5.dp),
+                            modifier = Modifier.widthIn(min = 19.dp).padding(horizontal = 2.dp, vertical = 0.5.dp),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             softWrap = false
@@ -763,27 +655,30 @@ private fun LineupColumn(
                     }
                     Text(
                         text = "${lp.pos} ${lp.name}",
-                        fontSize = 8.5.sp,
+                        fontSize = 7.8.sp,
+                        lineHeight = 9.5.sp,
                         fontWeight = if (lp.isHero || isActive) FontWeight.ExtraBold else FontWeight.Medium,
                         color = if (lp.isHero) AccentLime else Color.White,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(horizontal = 3.dp)
+                        modifier = Modifier.weight(1f).padding(horizontal = 2.dp)
                     )
                     Text(
-                        text = "${lp.todayAb} - ${lp.todayHits}",
+                        text = "${lp.todayAb}-${lp.todayHits}",
                         style = numStyle,
-                        fontSize = 8.sp,
+                        fontSize = 7.2.sp,
+                        lineHeight = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (lp.todayHits > 0) AccentCyan else TextSecondary,
                         maxLines = 1,
                         softWrap = false
                     )
-                    Spacer(Modifier.width(3.dp))
+                    Spacer(Modifier.width(2.dp))
                     Text(
                         text = String.format(Locale.US, "%.3f", lp.avg),
                         style = numStyle,
-                        fontSize = 8.sp,
+                        fontSize = 7.2.sp,
+                        lineHeight = 9.sp,
                         fontWeight = FontWeight.Bold,
                         color = AccentGold,
                         maxLines = 1,
@@ -792,19 +687,19 @@ private fun LineupColumn(
                 }
             }
         }
-        HorizontalDivider(color = Color(0xFF1E293B), modifier = Modifier.padding(top = 2.dp))
+        HorizontalDivider(color = Color(0xFF1E293B), modifier = Modifier.padding(top = 1.dp))
         Surface3D(
-            cornerRadius = 6.dp,
+            cornerRadius = 5.dp,
             topColor = if (isPitchingNow) Color(0xFF162C44) else Color(0xFF121826),
             bottomColor = Color(0xFF080C15),
             borderColor = if (isPitchingNow) AccentCyan.copy(alpha = 0.7f) else Color(0xFF23304A),
             lipColor = Color(0xFF04060A),
-            lipDepth = 2.dp,
-            elevation = if (isPitchingNow) 4.dp else 2.dp,
+            lipDepth = 1.dp,
+            elevation = if (isPitchingNow) 3.dp else 1.dp,
             modifier = Modifier.fillMaxWidth().testTag(pitcherFooterTag)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 3.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -816,25 +711,27 @@ private fun LineupColumn(
                     if (isPitchingNow) {
                         Box(
                             modifier = Modifier
-                                .size(5.dp)
+                                .size(4.5.dp)
                                 .clip(CircleShape)
                                 .background(AccentCyan)
                         )
                     }
                     Text(
                         text = "투수 $pitcherName",
-                        fontSize = 8.5.sp,
+                        fontSize = 7.8.sp,
+                        lineHeight = 9.5.sp,
                         fontWeight = if (isPitchingNow) FontWeight.ExtraBold else FontWeight.SemiBold,
                         color = if (isPitchingNow) Color.White else TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Spacer(Modifier.width(4.dp))
+                Spacer(Modifier.width(3.dp))
                 Text(
                     text = "${pitchCount}구",
                     style = numStyle,
-                    fontSize = 8.5.sp,
+                    fontSize = 7.8.sp,
+                    lineHeight = 9.5.sp,
                     fontWeight = FontWeight.Black,
                     color = if (isPitchingNow) AccentCyan else AccentGold,
                     maxLines = 1,
@@ -1026,7 +923,7 @@ internal fun MyRecordAndSpeedControls(
                 )
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(3.dp))
         Row(
             modifier = Modifier.fillMaxWidth().testTag("match_speed_controls_row"),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1069,26 +966,25 @@ private fun MatchSpeedButton(
 ) {
     Surface3D(
         onClick = if (enabled) onClick else null,
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .heightIn(min = 44.dp),
-        cornerRadius = 9.dp,
+        modifier = modifier.height(30.dp),
+        cornerRadius = 7.dp,
         topColor = if (active) Color(0xFF293814) else Color(0xFF2A3042),
         bottomColor = if (active) Color(0xFF151D0A) else Color(0xFF161A25),
         borderColor = if (active) AccentLime else Color(0xFF3A435B),
         lipColor = if (active) Color(0xFF476407) else Color(0xFF07090E),
-        lipDepth = if (enabled) 2.5.dp else 1.dp,
-        elevation = if (enabled) 4.dp else 1.dp
+        lipDepth = if (enabled) 1.5.dp else 1.dp,
+        elevation = if (enabled) 3.dp else 1.dp
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 2.dp, vertical = 6.dp),
+                .fillMaxSize()
+                .padding(horizontal = 2.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = text,
-                fontSize = 11.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = NumericFontFamily,
                 color = if (!enabled) TextMuted else if (active) AccentLime else Color.White,

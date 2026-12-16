@@ -434,8 +434,12 @@ object MatchEngine {
         if (random.nextDouble() >= attemptProb) {
             return StealAttemptOutcome(bases, outs, h, myTodayBadges, null)
         }
-        val successProb = (0.62 + ((spd * 0.72 + reaction * 0.28) - oppTeamOvr) * 0.0048)
-            .coerceIn(0.55, 0.90)
+        val stealMult = computeMatchupMultiplier(
+            myStat = spd * 0.72 + reaction * 0.28,
+            oppStat = oppTeamOvr.toDouble(),
+            scale = 55.0
+        )
+        val successProb = (0.66 * stealMult).coerceIn(0.45, 0.88)
         return if (random.nextDouble() < successProb) {
             val nextBases = listOf(false, true, bases[2])
             val nextHero = h.copy(sb = h.sb + 1)
@@ -457,6 +461,211 @@ object MatchEngine {
         val badges: List<PlateHistoryPill>,
         val banner: String?
     )
+
+    // ============================================================================
+    // 상대 능력치 vs 내 능력치 비교 기반 보정 배율 & 정규화 안전장치 & 수비/주루 물리
+    // ============================================================================
+
+    data class NormalizedOutcomeProbs(
+        val bb: Double,
+        val k: Double,
+        val hr: Double,
+        val hit: Double,
+        val out: Double
+    ) {
+        val sum: Double get() = bb + k + hr + hit + out
+    }
+
+    data class NormalizedPitchProbs(
+        val ball: Double,
+        val strike: Double,
+        val inPlay: Double
+    ) {
+        val sum: Double get() = ball + strike + inPlay
+    }
+
+    data class NormalizedStrikeSplit(
+        val whiff: Double,
+        val foul: Double,
+        val looking: Double
+    ) {
+        val sum: Double get() = whiff + foul + looking
+    }
+
+    data class BattedBallProfile(
+        val direction: String,
+        val ballType: String,
+        val exitVelocityKmh: Int,
+        val distanceM: Int
+    )
+
+    enum class DefenseEventKind {
+        NONE, WEB_GEM, ERROR, DOUBLE_PLAY, EXTRA_BASE
+    }
+
+    data class DefenseResolution(
+        val kind: DefenseEventKind,
+        val label: String
+    )
+
+    /**
+     * 내 능력치(myStat)와 상대 능력치(oppStat)의 차이를 1.0 기준 배율로 변환.
+     * 급격한 쏠림을 방지하기 위해 [minMult, maxMult] (기본 0.65~1.45배)로 클램핑.
+     * 장비·스킬로 100 이상 오른 능력치도 그대로 반영됩니다.
+     */
+    fun computeMatchupMultiplier(
+        myStat: Double,
+        oppStat: Double,
+        scale: Double = 60.0,
+        minMult: Double = 0.65,
+        maxMult: Double = 1.45
+    ): Double = (1.0 + (myStat - oppStat) / scale).coerceIn(minMult, maxMult)
+
+    fun normalizeOutcomeProbs(
+        bbRaw: Double,
+        kRaw: Double,
+        hrRaw: Double,
+        hitRaw: Double,
+        outRaw: Double
+    ): NormalizedOutcomeProbs {
+        val bb = bbRaw.coerceAtLeast(0.015)
+        val k = kRaw.coerceAtLeast(0.03)
+        val hr = hrRaw.coerceAtLeast(0.004)
+        val hit = hitRaw.coerceAtLeast(0.06)
+        val out = outRaw.coerceAtLeast(0.15)
+        val total = bb + k + hr + hit + out
+        return NormalizedOutcomeProbs(
+            bb = bb / total,
+            k = k / total,
+            hr = hr / total,
+            hit = hit / total,
+            out = out / total
+        )
+    }
+
+    fun normalizePitchOutcomeProbs(
+        ballRaw: Double,
+        strikeRaw: Double,
+        inPlayRaw: Double
+    ): NormalizedPitchProbs {
+        val b = ballRaw.coerceAtLeast(0.08)
+        val s = strikeRaw.coerceAtLeast(0.15)
+        val p = inPlayRaw.coerceAtLeast(0.08)
+        val total = b + s + p
+        return NormalizedPitchProbs(
+            ball = b / total,
+            strike = s / total,
+            inPlay = p / total
+        )
+    }
+
+    fun normalizeStrikeSplit(
+        whiffRaw: Double,
+        foulRaw: Double,
+        lookingRaw: Double
+    ): NormalizedStrikeSplit {
+        val w = whiffRaw.coerceAtLeast(0.05)
+        val f = foulRaw.coerceAtLeast(0.05)
+        val l = lookingRaw.coerceAtLeast(0.05)
+        val total = w + f + l
+        return NormalizedStrikeSplit(
+            whiff = w / total,
+            foul = f / total,
+            looking = l / total
+        )
+    }
+
+    fun generateBattedBallProfile(
+        power: Int,
+        launchAngle: Int,
+        pitcherVel: Int,
+        pitcherMove: Int,
+        delivery: PitchDelivery?,
+        random: Random = Random.Default
+    ): BattedBallProfile {
+        val dirPool = listOf("좌측(당겨치기)", "좌중간", "중견수 방면", "우중간", "우측(밀어치기)")
+        val direction = dirPool[random.nextInt(dirPool.size)]
+        val powMult = computeMatchupMultiplier(power.toDouble(), pitcherVel.toDouble(), scale = 65.0)
+        val gbBias = (delivery?.gbBonus ?: 0.0) + ((pitcherMove - launchAngle) * 0.0022)
+        val typeRoll = random.nextDouble()
+        val gbCutoff = (0.43 + gbBias).coerceIn(0.24, 0.62)
+        val ldCutoff = (gbCutoff + 0.24).coerceIn(gbCutoff + 0.15, 0.84)
+        val ballType = when {
+            typeRoll < gbCutoff -> "땅볼"
+            typeRoll < ldCutoff -> "라인드라이브"
+            else -> "뜬공"
+        }
+        val baseEv = when (ballType) {
+            "라인드라이브" -> 148.0
+            "뜬공" -> 139.0
+            else -> 132.0
+        }
+        val exitVelocity = (baseEv * (0.86 + (powMult - 0.65) * 0.34) + random.nextInt(-8, 10))
+            .roundToInt().coerceIn(106, 186)
+        val baseDist = when (ballType) {
+            "땅볼" -> 22.0 + random.nextInt(0, 26)
+            "라인드라이브" -> 66.0 + (launchAngle - 40) * 0.38 + random.nextInt(-8, 18)
+            else -> 86.0 + (launchAngle - 40) * 0.56 + random.nextInt(-10, 26)
+        }
+        val distMult = if (ballType == "땅볼") 1.0 else (0.84 + (powMult - 0.65) * 0.36)
+        val distanceM = (baseDist * distMult).roundToInt().coerceIn(10, 146)
+        return BattedBallProfile(direction, ballType, exitVelocity, distanceM)
+    }
+
+    fun resolveDefenseOnBattedBall(
+        profile: BattedBallProfile,
+        isHitCandidate: Boolean,
+        isHr: Boolean,
+        defHandling: Int,
+        defRange: Int,
+        defThrow: Int,
+        runnerSpeed: Int,
+        bases: List<Boolean>,
+        outs: Int,
+        random: Random = Random.Default
+    ): DefenseResolution {
+        if (isHr) return DefenseResolution(DefenseEventKind.NONE, "")
+        val defCore = defHandling * 0.52 + defRange * 0.48
+        val evLoad = 35.0 + ((profile.exitVelocityKmh - 110).coerceAtLeast(0) * 0.85)
+        val defMult = computeMatchupMultiplier(defCore, evLoad, scale = 55.0)
+        val speedVsThrow = computeMatchupMultiplier(runnerSpeed.toDouble(), defThrow.toDouble(), scale = 55.0)
+
+        if (isHitCandidate) {
+            // 호수비: 빠른 타구/라인드라이브/뜬공에 대해 수비범위+핸들링 우위 시 아웃 처리
+            val webGemProb = when (profile.ballType) {
+                "라인드라이브", "뜬공" -> (0.045 * defMult).coerceIn(0.015, 0.11)
+                else -> (0.025 * defMult).coerceIn(0.008, 0.065)
+            }
+            if (random.nextDouble() < webGemProb) {
+                return DefenseResolution(DefenseEventKind.WEB_GEM, "🛡️ ${profile.direction} 호수비 캐치!")
+            }
+            // 추가 진루: 주자가 있고 외야 타구일 때 주력 vs 송구력 비교
+            val hasLeadRunner = bases[0] || bases[1]
+            if (hasLeadRunner && profile.ballType != "땅볼") {
+                val extraProb = (0.14 * speedVsThrow).coerceIn(0.05, 0.34)
+                if (random.nextDouble() < extraProb) {
+                    return DefenseResolution(DefenseEventKind.EXTRA_BASE, "🏃 빠른 주루로 추가 진루!")
+                }
+            }
+            return DefenseResolution(DefenseEventKind.NONE, "")
+        } else {
+            // 병살타: 1루 주자 + 2아웃 미만 + 땅볼일 때 수비력/송구력 vs 타자주자 주력 비교
+            if (profile.ballType == "땅볼" && bases[0] && outs < 2) {
+                val dpArmVsSpd = computeMatchupMultiplier(defHandling * 0.5 + defThrow * 0.5, runnerSpeed.toDouble(), scale = 55.0)
+                val dpProb = (0.28 * dpArmVsSpd).coerceIn(0.12, 0.52)
+                if (random.nextDouble() < dpProb) {
+                    return DefenseResolution(DefenseEventKind.DOUBLE_PLAY, "⚡ 병살타(더블플레이)!")
+                }
+            }
+            // 실책: 강한 타구 대비 낮은 수비 핸들링 시 출루 허용 (안타 미인정)
+            val errRiskMult = computeMatchupMultiplier(evLoad, defHandling.toDouble(), scale = 55.0)
+            val errProb = (0.032 * errRiskMult).coerceIn(0.010, 0.095)
+            if (random.nextDouble() < errProb) {
+                return DefenseResolution(DefenseEventKind.ERROR, "❗ 수비 실책 출루!")
+            }
+            return DefenseResolution(DefenseEventKind.NONE, "")
+        }
+    }
 
     private fun addInningRuns(innings: List<Int>, inning: Int, runs: Int): List<Int> {
         val idx = (inning - 1).coerceAtLeast(0)
@@ -637,19 +846,29 @@ object MatchEngine {
             }
         }
 
-        // 구종 x 코스 + 타자/투수 능력치 기반 투구 결과 분기
-        val eyePatienceEdge = if (!isPitchingHalf && p.role == "batter") {
-            (((eye + patience) * 0.5 - m.oppPitcherCtrl) * 0.0018).coerceIn(-0.04, 0.05)
+        // 구종 x 코스 + 내 능력치 vs 상대 능력치 배율 보정 + 합계 1.0 정규화
+        val ctrlVsEyeMult = if (!isPitchingHalf && p.role == "batter") {
+            computeMatchupMultiplier(m.oppPitcherCtrl.toDouble(), eye * 0.72 + patience * 0.28, scale = 60.0)
         } else if (isPitchingHalf && p.role == "pitcher") {
-            (((ctrl + pitchCtrl) * 0.5 - m.oppTeamOvr) * -0.0016).coerceIn(-0.04, 0.04)
-        } else 0.0
-
+            computeMatchupMultiplier(ctrl * 0.65 + pitchCtrl * 0.35, m.oppTeamOvr.toDouble(), scale = 60.0)
+        } else {
+            computeMatchupMultiplier(m.myTeamOvr.toDouble(), m.oppTeamOvr.toDouble(), scale = 65.0)
+        }
+        val stuffVsConMult = if (!isPitchingHalf && p.role == "batter") {
+            computeMatchupMultiplier(m.oppPitcherVel.toDouble(), con * 0.72 + reaction * 0.28, scale = 60.0)
+        } else if (isPitchingHalf && p.role == "pitcher") {
+            computeMatchupMultiplier(vel * 0.44 + kStat * 0.36 + breaking * 0.20, m.oppTeamOvr.toDouble(), scale = 60.0)
+        } else {
+            computeMatchupMultiplier(m.myTeamOvr.toDouble(), m.oppTeamOvr.toDouble(), scale = 65.0)
+        }
+        val pitchProbs = normalizePitchOutcomeProbs(
+            ballRaw = (0.345 + delivery.ballTilt * 0.40) / ctrlVsEyeMult + (if (isPitchingHalf) fatiguePen * 0.35 else 0.0),
+            strikeRaw = (0.455 + delivery.whiffBonus * 0.75 + (if (delivery.isCornerPaint) 0.02 else 0.0) - (if (delivery.isMistake) 0.05 else 0.0)) * stuffVsConMult,
+            inPlayRaw = 0.205 + (if (delivery.isMistake) 0.055 else 0.0) - (if (!delivery.inZone) 0.04 else 0.0) + (if (!isPitchingHalf) skillBias * 0.20 else -skillBias * 0.20)
+        )
         val r = random.nextDouble()
-        val ballCutoff = (0.352 + delivery.ballTilt * 0.42 + eyePatienceEdge - if (isPitchingHalf) skillBias * 0.35 else -skillBias * 0.22)
-            .coerceIn(0.18, 0.50)
-        val strikeBase = 0.445 + delivery.whiffBonus * 0.85 + (if (delivery.isCornerPaint) 0.025 else 0.0) - (if (delivery.isMistake) 0.055 else 0.0)
-        val strikeCutoff = (ballCutoff + strikeBase + if (isPitchingHalf) skillBias * 0.32 else -skillBias * 0.22)
-            .coerceIn(ballCutoff + 0.26, 0.86)
+        val ballCutoff = pitchProbs.ball
+        val strikeCutoff = pitchProbs.ball + pitchProbs.strike
 
         when {
             r < ballCutoff -> {
@@ -696,7 +915,13 @@ object MatchEngine {
                 }
             }
             r < strikeCutoff -> {
-                val isFoulWith2S = m.strikes >= 2 && random.nextDouble() < (0.33 + (if (!isPitchingHalf) ((con - 50) * 0.0018) else 0.0)).coerceIn(0.22, 0.44)
+                val strikeSplit = normalizeStrikeSplit(
+                    whiffRaw = (0.36 + delivery.whiffBonus * 1.4) * stuffVsConMult,
+                    foulRaw = (if (m.strikes >= 2) 0.42 else 0.16) / stuffVsConMult,
+                    lookingRaw = 0.28 + (if (delivery.isCornerPaint) 0.08 else 0.0)
+                )
+                val sr = random.nextDouble()
+                val isFoulWith2S = m.strikes >= 2 && sr >= strikeSplit.whiff && sr < strikeSplit.whiff + strikeSplit.foul
                 if (isFoulWith2S) {
                     animType = "out"
                     soundCue = MatchSoundCue.FOUL_CALL
@@ -705,8 +930,7 @@ object MatchEngine {
                     pitcherLog = "[$pitchInfoTag] 파울! 결정구가 커트됩니다."
                 } else {
                     val nextStrikes = m.strikes + 1
-                    val whiffRate = (0.45 + delivery.whiffBonus * 1.6 + if (isPitchingHalf) skillBias else -skillBias * 0.5).coerceIn(0.24, 0.74)
-                    val whiff = random.nextDouble() < whiffRate
+                    val whiff = sr < strikeSplit.whiff
                     soundCue = when {
                         nextStrikes >= 3 -> MatchSoundCue.OUT_CALL
                         whiff -> MatchSoundCue.SWING_MISS
@@ -741,25 +965,58 @@ object MatchEngine {
             }
             else -> {
                 val hitSupEdge = if (isPitchingHalf && p.role == "pitcher") ((hitSup - m.oppTeamOvr) * 0.0014).coerceIn(-0.03, 0.04) else 0.0
+                val inPlayPower = if (!isPitchingHalf && p.role == "batter") pow else m.oppTeamOvr
+                val inPlayLaunch = if (!isPitchingHalf && p.role == "batter") launchAngle else inPlayPower
+                val inPlayVel = if (isPitchingHalf && p.role == "pitcher") vel else m.oppPitcherVel
+                val inPlayMove = if (isPitchingHalf && p.role == "pitcher") mov else m.oppTeamOvr
+                val bbProfile = generateBattedBallProfile(
+                    power = inPlayPower,
+                    launchAngle = inPlayLaunch,
+                    pitcherVel = inPlayVel,
+                    pitcherMove = inPlayMove,
+                    delivery = delivery,
+                    random = random
+                )
+                val ballSpecTag = "${bbProfile.direction} ${bbProfile.ballType} (${bbProfile.exitVelocityKmh}km/h · ${bbProfile.distanceM}m)"
+                val defHand = if (isPitchingHalf) hnd else m.oppTeamOvr
+                val defRng = if (isPitchingHalf) rng else m.oppTeamOvr
+                val defThr = if (isPitchingHalf) (eff["throwAcc"] ?: hnd) else m.oppTeamOvr
+                val runSpd = if (!isPitchingHalf && p.role == "batter") spd else m.oppTeamOvr
+
                 val hitChance = (0.328 + delivery.hitQualityBonus + (if (!isPitchingHalf) skillBias * 0.55 + manualBatHitAdd + formBonus * 0.16 else -skillBias * 0.55 - hitSupEdge - formBonus * 0.14))
                     .coerceIn(0.15, 0.50)
-                val isHit = random.nextDouble() < hitChance
-                if (isHit) {
-                    val hrRoll = random.nextDouble()
-                    val hrBase = if (!isPitchingHalf && p.role == "batter") {
-                        (0.088 + ((pow - m.oppPitcherVel) * 0.0024) + manualBatHrAdd + formBonus * 0.16)
-                    } else if (isPitchingHalf && p.role == "pitcher") {
-                        (0.085 - ((hrSup - m.oppTeamOvr) * 0.0016) + manualBatHrAdd - formBonus * 0.12)
-                    } else {
-                        (0.090 + manualBatHrAdd - formBonus * 0.12)
-                    }
-                    val hrThreshold = (hrBase * delivery.hrMult).coerceIn(0.020, 0.34)
-                    val isHr = hrRoll < hrThreshold
+                val isHitCandidate = random.nextDouble() < hitChance
+                val hrRoll = random.nextDouble()
+                val hrBase = if (!isPitchingHalf && p.role == "batter") {
+                    (0.088 + ((pow - m.oppPitcherVel) * 0.0024) + manualBatHrAdd + formBonus * 0.16)
+                } else if (isPitchingHalf && p.role == "pitcher") {
+                    (0.085 - ((hrSup - m.oppTeamOvr) * 0.0016) + manualBatHrAdd - formBonus * 0.12)
+                } else {
+                    (0.090 + manualBatHrAdd - formBonus * 0.12)
+                }
+                val hrThreshold = (hrBase * delivery.hrMult).coerceIn(0.020, 0.34)
+                val isHrCandidate = isHitCandidate && hrRoll < hrThreshold
+
+                val defense = resolveDefenseOnBattedBall(
+                    profile = bbProfile,
+                    isHitCandidate = isHitCandidate,
+                    isHr = isHrCandidate,
+                    defHandling = defHand,
+                    defRange = defRng,
+                    defThrow = defThr,
+                    runnerSpeed = runSpd,
+                    bases = m.bases,
+                    outs = m.outs,
+                    random = random
+                )
+
+                if (isHitCandidate && defense.kind != DefenseEventKind.WEB_GEM) {
+                    val isHr = isHrCandidate
                     val nonHrBases = if (isHr) 4 else {
                         val effectivePow = if (!isPitchingHalf && p.role == "batter") pow else m.oppTeamOvr
                         val effectiveSpd = if (!isPitchingHalf && p.role == "batter") spd else m.myTeamOvr
                         val effectiveLaunch = if (!isPitchingHalf && p.role == "batter") launchAngle else effectivePow
-                        rollNonHrHitBases(
+                        val rawBases = rollNonHrHitBases(
                             pow = effectivePow,
                             spd = effectiveSpd,
                             launchAngle = effectiveLaunch,
@@ -769,6 +1026,7 @@ object MatchEngine {
                             tripleMult = delivery.tripleMult,
                             random = random
                         )
+                        if (defense.kind == DefenseEventKind.EXTRA_BASE && rawBases < 3) rawBases + 1 else rawBases
                     }
                     val stepCount = if (isHr) 4 else nonHrBases
                     val isDouble = stepCount == 2
@@ -790,6 +1048,7 @@ object MatchEngine {
                         isDouble -> "2루타"
                         else -> "안타"
                     }
+                    val extraNote = if (defense.kind == DefenseEventKind.EXTRA_BASE) " · ${defense.label}" else ""
 
                     if (isPitchingHalf) {
                         if (p.role == "pitcher") {
@@ -800,8 +1059,8 @@ object MatchEngine {
                             oppHits = m.oppHits + 1, oppScore = m.oppScore + sc,
                             awayInnings = addInningRuns(m.awayInnings, m.inning, sc)
                         )
-                        pitcherLog = if (isHr) "[$pitchInfoTag] 장타 피홈런 허용 (${sc}실점)" else "[$pitchInfoTag] $tag 허용"
-                        newLogs.add(MatchPlayLog("[$innTag] [$pitchInfoTag] 상대팀 ${if (isHr) "홈런포" else tag}${if (sc > 0) " (${sc}실점)" else ""}.", if (sc > 0) "score-event" else ""))
+                        pitcherLog = if (isHr) "[$pitchInfoTag] 피홈런 허용 · $ballSpecTag" else "[$pitchInfoTag] $tag 허용 · $ballSpecTag$extraNote"
+                        newLogs.add(MatchPlayLog("[$innTag] [$pitchInfoTag] 상대팀 ${if (isHr) "홈런포" else tag} · $ballSpecTag$extraNote${if (sc > 0) " (${sc}실점)" else ""}.", if (sc > 0) "score-event" else ""))
                     } else {
                         if (isHeroAtPlate) {
                             h = h.copy(
@@ -819,10 +1078,10 @@ object MatchEngine {
                             homeInnings = addInningRuns(m.homeInnings, m.inning, sc)
                         )
                         batterLog = when {
-                            isHr -> "💥 [$pitchInfoTag] $activeName, 초대형 ${sc}점 홈런!! 완벽한 배트 중심 타격!"
-                            isTriple -> "💨 [$pitchInfoTag] $activeName, 우중간 펜스를 때리는 벼락같은 3루타!${if (sc > 0) " (${sc}타점)" else ""}"
-                            isDouble -> "⚡ [$pitchInfoTag] $activeName, 좌중간을 가르는 통렬한 2루타!${if (sc > 0) " (${sc}타점)" else ""}"
-                            else -> "🔥 [$pitchInfoTag] $activeName, 깨끗한 중전 안타!${if (sc > 0) " (${sc}타점)" else ""}"
+                            isHr -> "💥 [$pitchInfoTag] $activeName, 초대형 ${sc}점 홈런! $ballSpecTag"
+                            isTriple -> "💨 [$pitchInfoTag] $activeName, 3루타! $ballSpecTag$extraNote${if (sc > 0) " (${sc}타점)" else ""}"
+                            isDouble -> "⚡ [$pitchInfoTag] $activeName, 2루타! $ballSpecTag$extraNote${if (sc > 0) " (${sc}타점)" else ""}"
+                            else -> "🔥 [$pitchInfoTag] $activeName, 안타! $ballSpecTag$extraNote${if (sc > 0) " (${sc}타점)" else ""}"
                         }
                         newLogs.add(MatchPlayLog("[$innTag] $batterLog", if (isHr || isTriple || sc > 0 || isHeroAtPlate) "hero-event" else ""))
                     }
@@ -837,21 +1096,64 @@ object MatchEngine {
                         m = m.copy(bases = steal.bases, outs = steal.outs, myTodayBadges = steal.badges)
                         steal.banner?.let { lastBanner = it }
                     }
-                } else {
+                } else if (!isHitCandidate && defense.kind == DefenseEventKind.ERROR) {
+                    val (nextBases, sc) = advanceBases(m.bases, 1, isWalk = true)
+                    animType = "hit"
+                    soundCue = MatchSoundCue.BAT_MISHIT
+                    if (isPitchingHalf) {
+                        m = m.copy(
+                            balls = 0, strikes = 0, bases = nextBases,
+                            myErrors = m.myErrors + 1,
+                            oppScore = m.oppScore + sc,
+                            awayInnings = addInningRuns(m.awayInnings, m.inning, sc)
+                        )
+                        pitcherLog = "[$pitchInfoTag] ${defense.label} · $ballSpecTag"
+                        newLogs.add(MatchPlayLog("[$innTag] ${defense.label} ($ballSpecTag)"))
+                    } else {
+                        if (isHeroAtPlate) h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = "실책 출루")
+                        m = m.copy(
+                            balls = 0, strikes = 0, bases = nextBases,
+                            oppErrors = m.oppErrors + 1,
+                            myScore = m.myScore + sc,
+                            homeInnings = addInningRuns(m.homeInnings, m.inning, sc)
+                        )
+                        batterLog = "[$pitchInfoTag] $activeName, ${defense.label} · $ballSpecTag"
+                        newLogs.add(MatchPlayLog("[$innTag] $activeName, ${defense.label} ($ballSpecTag)", if (isHeroAtPlate) "hero-event" else ""))
+                    }
+                    completePlateAppearance("실책", "bb")
+                } else if (!isHitCandidate && defense.kind == DefenseEventKind.DOUBLE_PLAY) {
+                    val nextBases = listOf(false, m.bases[1], m.bases[2])
+                    val outsAdded = min(2, 3 - m.outs)
                     animType = "out"
-                    soundCue = if (random.nextBoolean()) MatchSoundCue.BAT_MISHIT else MatchSoundCue.GLOVE_CATCH
+                    soundCue = MatchSoundCue.OUT_CALL
+                    if (isPitchingHalf) {
+                        if (p.role == "pitcher") h = h.copy(ipOuts = h.ipOuts + outsAdded)
+                        m = m.copy(balls = 0, strikes = 0, outs = m.outs + outsAdded, bases = nextBases, myStaffOuts = m.myStaffOuts + outsAdded)
+                        pitcherLog = "[$pitchInfoTag] ${defense.label} · $ballSpecTag"
+                        newLogs.add(MatchPlayLog("[$innTag] ${defense.label} ($ballSpecTag)", if (p.role == "pitcher") "hero-event" else ""))
+                    } else {
+                        if (isHeroAtPlate) h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = "병살타")
+                        m = m.copy(balls = 0, strikes = 0, outs = m.outs + outsAdded, bases = nextBases, oppPitcherOuts = m.oppPitcherOuts + outsAdded)
+                        batterLog = "[$pitchInfoTag] $activeName, 아쉬운 ${defense.label} · $ballSpecTag"
+                        newLogs.add(MatchPlayLog("[$innTag] $activeName, ${defense.label} ($ballSpecTag)"))
+                    }
+                    completePlateAppearance("병살", "out")
+                } else {
+                    val isWebGem = defense.kind == DefenseEventKind.WEB_GEM
+                    animType = "out"
+                    soundCue = if (isWebGem || random.nextBoolean()) MatchSoundCue.GLOVE_CATCH else MatchSoundCue.BAT_MISHIT
                     if (isPitchingHalf) {
                         if (p.role == "pitcher") h = h.copy(ipOuts = h.ipOuts + 1)
                         m = m.copy(balls = 0, strikes = 0, outs = m.outs + 1, myStaffOuts = m.myStaffOuts + 1)
-                        pitcherLog = "[$pitchInfoTag] 범타 유도! 내야 땅볼/외야 뜬공 아웃 처리."
-                        newLogs.add(MatchPlayLog("[$innTag] [$pitchInfoTag] 야수 정면 범타 아웃."))
+                        pitcherLog = if (isWebGem) "[$pitchInfoTag] ${defense.label} · $ballSpecTag" else "[$pitchInfoTag] 범타 유도 · $ballSpecTag"
+                        newLogs.add(MatchPlayLog("[$innTag] ${if (isWebGem) defense.label else "야수 정면 범타 아웃"} ($ballSpecTag)", if (isWebGem) "hero-event" else ""))
                     } else {
-                        if (isHeroAtPlate) h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = "범타")
+                        if (isHeroAtPlate) h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = if (isWebGem) "호수비 아웃" else "범타")
                         m = m.copy(balls = 0, strikes = 0, outs = m.outs + 1, oppPitcherOuts = m.oppPitcherOuts + 1)
-                        batterLog = "[$pitchInfoTag] $activeName, 타구가 수비수 정면으로 향합니다."
-                        newLogs.add(MatchPlayLog("[$innTag] [$pitchInfoTag] $activeName, 타구 범타 아웃."))
+                        batterLog = if (isWebGem) "[$pitchInfoTag] $activeName, ${defense.label}에 잡힙니다. ($ballSpecTag)" else "[$pitchInfoTag] $activeName, 범타 아웃. ($ballSpecTag)"
+                        newLogs.add(MatchPlayLog("[$innTag] $activeName, ${if (isWebGem) defense.label else "범타 아웃"} ($ballSpecTag)"))
                     }
-                    completePlateAppearance("아웃", "out")
+                    completePlateAppearance(if (isWebGem) "호수비" else "아웃", "out")
                 }
             }
         }
@@ -1005,38 +1307,115 @@ object MatchEngine {
                         recordBatterResult("홈런", "hr", false)
                     }
                     r < kProb + bbProb + hrProb + hitProb -> {
-                        val basesHit = rollNonHrHitBases(
-                            pow = m.oppTeamOvr,
-                            spd = m.oppTeamOvr,
+                        val bbProf = generateBattedBallProfile(
+                            power = m.oppTeamOvr,
                             launchAngle = m.oppTeamOvr,
-                            isMistake = lastDelivery.isMistake,
-                            isCornerPaint = lastDelivery.isCornerPaint,
-                            doubleMult = lastDelivery.doubleMult,
-                            tripleMult = lastDelivery.tripleMult,
+                            pitcherVel = eff["velocity"] ?: 50,
+                            pitcherMove = eff["movement"] ?: 50,
+                            delivery = lastDelivery,
                             random = random
                         )
-                        val (nextBases, scored) = advanceBases(m.bases, basesHit, isWalk = false)
-                        h = h.copy(ha = h.ha + 1, er = h.er + scored)
-                        m = m.copy(
-                            bases = nextBases, oppHits = m.oppHits + 1,
-                            oppScore = m.oppScore + scored,
-                            awayInnings = addInningRuns(m.awayInnings, m.inning, scored)
+                        val ballSpec = "${bbProf.direction} ${bbProf.ballType} (${bbProf.exitVelocityKmh}km/h · ${bbProf.distanceM}m)"
+                        val defRes = resolveDefenseOnBattedBall(
+                            profile = bbProf,
+                            isHitCandidate = true,
+                            isHr = false,
+                            defHandling = eff["handling"] ?: 50,
+                            defRange = eff["range"] ?: 50,
+                            defThrow = eff["throwAcc"] ?: 50,
+                            runnerSpeed = m.oppTeamOvr,
+                            bases = m.bases,
+                            outs = m.outs,
+                            random = random
                         )
-                        animActive = true; animType = if (basesHit == 3) "triple" else "hit"
-                        soundCue = if (scored > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.BAT_CRACK
-                        val tag = when (basesHit) { 3 -> "3루타"; 2 -> "2루타"; else -> "안타" }
-                        pitcherLog = "[$pitchTag] $tag 허용${if (scored > 0) " (${scored}실점)" else ""}"
-                        newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], $tag 허용${if (scored > 0) " (${scored}실점)" else ""}.", if (scored > 0) "score-event" else ""))
-                        recordBatterResult(tag, "hit", false)
+                        if (defRes.kind == DefenseEventKind.WEB_GEM) {
+                            h = h.copy(ipOuts = h.ipOuts + 1)
+                            m = m.copy(outs = m.outs + 1, myStaffOuts = m.myStaffOuts + 1)
+                            animActive = true; animType = "out"; soundCue = MatchSoundCue.GLOVE_CATCH
+                            pitcherLog = "[$pitchTag] ${defRes.label} · $ballSpec"
+                            newLogs.add(MatchPlayLog("[$innTag] ${defRes.label} ($ballSpec)", "hero-event"))
+                            recordBatterResult("호수비", "out", false)
+                        } else {
+                            val rawBases = rollNonHrHitBases(
+                                pow = m.oppTeamOvr,
+                                spd = m.oppTeamOvr,
+                                launchAngle = m.oppTeamOvr,
+                                isMistake = lastDelivery.isMistake,
+                                isCornerPaint = lastDelivery.isCornerPaint,
+                                doubleMult = lastDelivery.doubleMult,
+                                tripleMult = lastDelivery.tripleMult,
+                                random = random
+                            )
+                            val basesHit = if (defRes.kind == DefenseEventKind.EXTRA_BASE && rawBases < 3) rawBases + 1 else rawBases
+                            val (nextBases, scored) = advanceBases(m.bases, basesHit, isWalk = false)
+                            h = h.copy(ha = h.ha + 1, er = h.er + scored)
+                            m = m.copy(
+                                bases = nextBases, oppHits = m.oppHits + 1,
+                                oppScore = m.oppScore + scored,
+                                awayInnings = addInningRuns(m.awayInnings, m.inning, scored)
+                            )
+                            animActive = true; animType = if (basesHit == 3) "triple" else "hit"
+                            soundCue = if (scored > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.BAT_CRACK
+                            val tag = when (basesHit) { 3 -> "3루타"; 2 -> "2루타"; else -> "안타" }
+                            val extraNote = if (defRes.kind == DefenseEventKind.EXTRA_BASE) " · ${defRes.label}" else ""
+                            pitcherLog = "[$pitchTag] $tag 허용 · $ballSpec$extraNote"
+                            newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], $tag 허용 · $ballSpec$extraNote${if (scored > 0) " (${scored}실점)" else ""}.", if (scored > 0) "score-event" else ""))
+                            recordBatterResult(tag, "hit", false)
+                        }
                     }
                     else -> {
-                        h = h.copy(ipOuts = h.ipOuts + 1)
-                        m = m.copy(outs = m.outs + 1, myStaffOuts = m.myStaffOuts + 1)
-                        animActive = true; animType = "out"
-                        soundCue = if (random.nextBoolean()) MatchSoundCue.BAT_MISHIT else MatchSoundCue.GLOVE_CATCH
-                        pitcherLog = "[$pitchTag] 범타 유도 아웃 처리"
-                        newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], 내야 땅볼/외야 뜬공 범타 유도."))
-                        recordBatterResult("아웃", "out", false)
+                        val bbProf = generateBattedBallProfile(
+                            power = m.oppTeamOvr,
+                            launchAngle = m.oppTeamOvr,
+                            pitcherVel = eff["velocity"] ?: 50,
+                            pitcherMove = eff["movement"] ?: 50,
+                            delivery = lastDelivery,
+                            random = random
+                        )
+                        val defRes = resolveDefenseOnBattedBall(
+                            profile = bbProf,
+                            isHitCandidate = false,
+                            isHr = false,
+                            defHandling = eff["handling"] ?: 50,
+                            defRange = eff["range"] ?: 50,
+                            defThrow = eff["throwAcc"] ?: 50,
+                            runnerSpeed = m.oppTeamOvr,
+                            bases = m.bases,
+                            outs = m.outs,
+                            random = random
+                        )
+                        when (defRes.kind) {
+                            DefenseEventKind.ERROR -> {
+                                val (nextBases, scored) = advanceBases(m.bases, 1, isWalk = true)
+                                m = m.copy(
+                                    bases = nextBases, myErrors = m.myErrors + 1,
+                                    oppScore = m.oppScore + scored,
+                                    awayInnings = addInningRuns(m.awayInnings, m.inning, scored)
+                                )
+                                animActive = true; animType = "hit"; soundCue = MatchSoundCue.BAT_MISHIT
+                                pitcherLog = "[$pitchTag] ${defRes.label}"
+                                newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], ${defRes.label}"))
+                                recordBatterResult("실책", "bb", false)
+                            }
+                            DefenseEventKind.DOUBLE_PLAY -> {
+                                val outsAdded = min(2, 3 - m.outs)
+                                h = h.copy(ipOuts = h.ipOuts + outsAdded)
+                                m = m.copy(outs = m.outs + outsAdded, bases = listOf(false, m.bases[1], m.bases[2]), myStaffOuts = m.myStaffOuts + outsAdded)
+                                animActive = true; animType = "out"; soundCue = MatchSoundCue.OUT_CALL
+                                pitcherLog = "[$pitchTag] ${defRes.label}"
+                                newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], ${defRes.label}", "hero-event"))
+                                recordBatterResult("병살", "out", false)
+                            }
+                            else -> {
+                                h = h.copy(ipOuts = h.ipOuts + 1)
+                                m = m.copy(outs = m.outs + 1, myStaffOuts = m.myStaffOuts + 1)
+                                animActive = true; animType = "out"
+                                soundCue = if (random.nextBoolean()) MatchSoundCue.BAT_MISHIT else MatchSoundCue.GLOVE_CATCH
+                                pitcherLog = "[$pitchTag] 범타 유도 아웃 처리"
+                                newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], 내야 땅볼/외야 뜬공 범타 유도."))
+                                recordBatterResult("아웃", "out", false)
+                            }
+                        }
                     }
                 }
             } else {
@@ -1191,65 +1570,141 @@ object MatchEngine {
                         recordBatterResult("홈런", "hr", true)
                     }
                     r < bbProb + hrProb + hitProb -> {
-                        val basesHit = rollNonHrHitBases(
-                            pow = pow,
-                            spd = spd,
+                        val bbProf = generateBattedBallProfile(
+                            power = pow,
                             launchAngle = launch,
-                            isMistake = lastDelivery.isMistake,
-                            isCornerPaint = lastDelivery.isCornerPaint,
-                            doubleMult = lastDelivery.doubleMult,
-                            tripleMult = lastDelivery.tripleMult,
+                            pitcherVel = m.oppPitcherVel,
+                            pitcherMove = m.oppTeamOvr,
+                            delivery = lastDelivery,
                             random = random
                         )
-                        val (nextBases, sc) = advanceBases(m.bases, basesHit, isWalk = false)
-                        val tag = when (basesHit) { 3 -> "3루타"; 2 -> "2루타"; else -> "안타" }
-                        h = h.copy(
-                            pa = h.pa + 1, ab = h.ab + 1, hits = h.hits + 1,
-                            doubles = h.doubles + if (basesHit == 2) 1 else 0,
-                            triples = h.triples + if (basesHit == 3) 1 else 0,
-                            rbi = h.rbi + sc,
-                            lastResult = tag
+                        val ballSpec = "${bbProf.direction} ${bbProf.ballType} (${bbProf.exitVelocityKmh}km/h · ${bbProf.distanceM}m)"
+                        val defRes = resolveDefenseOnBattedBall(
+                            profile = bbProf,
+                            isHitCandidate = true,
+                            isHr = false,
+                            defHandling = m.oppTeamOvr,
+                            defRange = m.oppTeamOvr,
+                            defThrow = m.oppTeamOvr,
+                            runnerSpeed = spd,
+                            bases = m.bases,
+                            outs = m.outs,
+                            random = random
                         )
-                        m = m.copy(
-                            bases = nextBases, myHits = m.myHits + 1,
-                            myScore = m.myScore + sc,
-                            homeInnings = addInningRuns(m.homeInnings, m.inning, sc)
-                        )
-                        animActive = true; animType = if (basesHit == 3) "triple" else "hit"
-                        soundCue = if (sc > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.BAT_CRACK
-                        val hitDesc = when (basesHit) {
-                            3 -> "우중간 담장을 때리는 3루타"
-                            2 -> "좌중간 2루타"
-                            else -> "깨끗한 안타"
-                        }
-                        batterLog = "⚡ [$pitchTag] $hitDesc!${if (sc > 0) " (${sc}타점)" else ""}"
-                        newLogs.add(MatchPlayLog("[$innTag] ⚡ ${p.name} [$pitchTag], 날카로운 $hitDesc!${if (sc > 0) " (${sc}타점)" else ""}", "hero-event"))
-                        recordBatterResult(tag, "hit", true)
-                        if (basesHit == 1) {
-                            val steal = resolveHeroStealAttempt(
-                                heroName = p.name, spd = spd, reaction = reaction, oppTeamOvr = m.oppTeamOvr,
-                                bases = m.bases, outs = m.outs, h = h, innTag = innTag,
-                                myTodayBadges = m.myTodayBadges, newLogs = newLogs, random = random
+                        if (defRes.kind == DefenseEventKind.WEB_GEM) {
+                            h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = "호수비 아웃")
+                            m = m.copy(outs = m.outs + 1, oppPitcherOuts = m.oppPitcherOuts + 1)
+                            animActive = true; animType = "out"; soundCue = MatchSoundCue.GLOVE_CATCH
+                            batterLog = "[$pitchTag] ${defRes.label} ($ballSpec)"
+                            newLogs.add(MatchPlayLog("[$innTag] ${p.name}, ${defRes.label} ($ballSpec)"))
+                            recordBatterResult("호수비", "out", true)
+                        } else {
+                            val rawBases = rollNonHrHitBases(
+                                pow = pow,
+                                spd = spd,
+                                launchAngle = launch,
+                                isMistake = lastDelivery.isMistake,
+                                isCornerPaint = lastDelivery.isCornerPaint,
+                                doubleMult = lastDelivery.doubleMult,
+                                tripleMult = lastDelivery.tripleMult,
+                                random = random
                             )
-                            h = steal.hero
-                            m = m.copy(bases = steal.bases, outs = steal.outs, myTodayBadges = steal.badges)
-                            steal.banner?.let { lastBanner = it }
+                            val basesHit = if (defRes.kind == DefenseEventKind.EXTRA_BASE && rawBases < 3) rawBases + 1 else rawBases
+                            val (nextBases, sc) = advanceBases(m.bases, basesHit, isWalk = false)
+                            val tag = when (basesHit) { 3 -> "3루타"; 2 -> "2루타"; else -> "안타" }
+                            val extraNote = if (defRes.kind == DefenseEventKind.EXTRA_BASE) " · ${defRes.label}" else ""
+                            h = h.copy(
+                                pa = h.pa + 1, ab = h.ab + 1, hits = h.hits + 1,
+                                doubles = h.doubles + if (basesHit == 2) 1 else 0,
+                                triples = h.triples + if (basesHit == 3) 1 else 0,
+                                rbi = h.rbi + sc,
+                                lastResult = tag
+                            )
+                            m = m.copy(
+                                bases = nextBases, myHits = m.myHits + 1,
+                                myScore = m.myScore + sc,
+                                homeInnings = addInningRuns(m.homeInnings, m.inning, sc)
+                            )
+                            animActive = true; animType = if (basesHit == 3) "triple" else "hit"
+                            soundCue = if (sc > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.BAT_CRACK
+                            batterLog = "⚡ [$pitchTag] $tag! $ballSpec$extraNote${if (sc > 0) " (${sc}타점)" else ""}"
+                            newLogs.add(MatchPlayLog("[$innTag] ⚡ ${p.name} [$pitchTag], $tag! $ballSpec$extraNote${if (sc > 0) " (${sc}타점)" else ""}", "hero-event"))
+                            recordBatterResult(tag, "hit", true)
+                            if (basesHit == 1) {
+                                val steal = resolveHeroStealAttempt(
+                                    heroName = p.name, spd = spd, reaction = reaction, oppTeamOvr = m.oppTeamOvr,
+                                    bases = m.bases, outs = m.outs, h = h, innTag = innTag,
+                                    myTodayBadges = m.myTodayBadges, newLogs = newLogs, random = random
+                                )
+                                h = steal.hero
+                                m = m.copy(bases = steal.bases, outs = steal.outs, myTodayBadges = steal.badges)
+                                steal.banner?.let { lastBanner = it }
+                            }
                         }
                     }
                     else -> {
                         val isK = r < bbProb + hrProb + hitProb + kProb
-                        val resTxt = if (isK) "삼진" else "범타"
-                        h = h.copy(pa = h.pa + 1, ab = h.ab + 1, soBat = h.soBat + if (isK) 1 else 0, lastResult = resTxt)
-                        m = m.copy(
-                            outs = m.outs + 1,
-                            oppPitcherOuts = m.oppPitcherOuts + 1,
-                            oppPitcherSo = m.oppPitcherSo + if (isK) 1 else 0
-                        )
-                        animActive = true; animType = if (isK) "strike" else "out"
-                        soundCue = if (isK) MatchSoundCue.OUT_CALL else MatchSoundCue.BAT_MISHIT
-                        batterLog = "[$pitchTag] 아쉽게 ${resTxt}로 물러납니다."
-                        newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], ${resTxt} 아웃."))
-                        recordBatterResult(resTxt, "out", true)
+                        if (isK) {
+                            h = h.copy(pa = h.pa + 1, ab = h.ab + 1, soBat = h.soBat + 1, lastResult = "삼진")
+                            m = m.copy(outs = m.outs + 1, oppPitcherOuts = m.oppPitcherOuts + 1, oppPitcherSo = m.oppPitcherSo + 1)
+                            animActive = true; animType = "strike"; soundCue = MatchSoundCue.OUT_CALL
+                            batterLog = "[$pitchTag] 아쉽게 삼진으로 물러납니다."
+                            newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], 삼진 아웃."))
+                            recordBatterResult("삼진", "out", true)
+                        } else {
+                            val bbProf = generateBattedBallProfile(
+                                power = pow,
+                                launchAngle = launch,
+                                pitcherVel = m.oppPitcherVel,
+                                pitcherMove = m.oppTeamOvr,
+                                delivery = lastDelivery,
+                                random = random
+                            )
+                            val defRes = resolveDefenseOnBattedBall(
+                                profile = bbProf,
+                                isHitCandidate = false,
+                                isHr = false,
+                                defHandling = m.oppTeamOvr,
+                                defRange = m.oppTeamOvr,
+                                defThrow = m.oppTeamOvr,
+                                runnerSpeed = spd,
+                                bases = m.bases,
+                                outs = m.outs,
+                                random = random
+                            )
+                            when (defRes.kind) {
+                                DefenseEventKind.ERROR -> {
+                                    val (nextBases, sc) = advanceBases(m.bases, 1, isWalk = true)
+                                    h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = "실책 출루")
+                                    m = m.copy(
+                                        bases = nextBases, oppErrors = m.oppErrors + 1,
+                                        myScore = m.myScore + sc,
+                                        homeInnings = addInningRuns(m.homeInnings, m.inning, sc)
+                                    )
+                                    animActive = true; animType = "hit"; soundCue = MatchSoundCue.BAT_MISHIT
+                                    batterLog = "[$pitchTag] ${defRes.label}"
+                                    newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], ${defRes.label}", "hero-event"))
+                                    recordBatterResult("실책", "bb", true)
+                                }
+                                DefenseEventKind.DOUBLE_PLAY -> {
+                                    val outsAdded = min(2, 3 - m.outs)
+                                    h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = "병살타")
+                                    m = m.copy(outs = m.outs + outsAdded, bases = listOf(false, m.bases[1], m.bases[2]), oppPitcherOuts = m.oppPitcherOuts + outsAdded)
+                                    animActive = true; animType = "out"; soundCue = MatchSoundCue.OUT_CALL
+                                    batterLog = "[$pitchTag] 아쉬운 ${defRes.label}"
+                                    newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], ${defRes.label}"))
+                                    recordBatterResult("병살", "out", true)
+                                }
+                                else -> {
+                                    h = h.copy(pa = h.pa + 1, ab = h.ab + 1, lastResult = "범타")
+                                    m = m.copy(outs = m.outs + 1, oppPitcherOuts = m.oppPitcherOuts + 1)
+                                    animActive = true; animType = "out"; soundCue = MatchSoundCue.BAT_MISHIT
+                                    batterLog = "[$pitchTag] 아쉽게 범타로 물러납니다."
+                                    newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], 범타 아웃."))
+                                    recordBatterResult("범타", "out", true)
+                                }
+                            }
+                        }
                     }
                 }
             } else {
@@ -1933,7 +2388,9 @@ object MatchEngine {
         val oppPitScore: Double,
         val delta: Double,
         val doubleProb: Double = 0.0,
-        val tripleProb: Double = 0.0
+        val tripleProb: Double = 0.0,
+        val outProb: Double = 0.0,
+        val matchupMultiplier: Double = 1.0
     )
 
     data class PitcherMatchupProbs(
@@ -1945,7 +2402,9 @@ object MatchEngine {
         val oppBatScore: Double,
         val delta: Double,
         val doubleProb: Double = 0.0,
-        val tripleProb: Double = 0.0
+        val tripleProb: Double = 0.0,
+        val outProb: Double = 0.0,
+        val matchupMultiplier: Double = 1.0
     )
 
     fun computeFormBonus(state: GameState): Double =
@@ -1975,12 +2434,16 @@ object MatchEngine {
         val myBatScore = con * 0.33 + pow * 0.24 + eye * 0.16 + patience * 0.06 + reaction * 0.06 + vsRhp * 0.06 + clutch * 0.09 + rispBonus
         val oppPitScore = oppPitcherVel * 0.50 + oppPitcherCtrl * 0.50
         val delta = myBatScore - oppPitScore
-        val norm = (delta / 28.0).coerceIn(-1.25, 1.35)
-        val eyeEdge = ((((eye * 0.72 + patience * 0.28) - oppPitcherCtrl)) / 30.0).coerceIn(-1.0, 1.2)
-        val powEdge = ((((pow * 0.75 + launch * 0.25) - oppPitcherVel)) / 30.0).coerceIn(-1.0, 1.2)
-        val powRatio = ((pow - 20) / 79.0).coerceIn(0.0, 1.0)
-        val spdRatio = ((spd - 20) / 79.0).coerceIn(0.0, 1.0)
-        val launchRatio = ((launch - 20) / 79.0).coerceIn(0.0, 1.0)
+
+        // 내 능력치(A) vs 상대 능력치(B) 1.0 기준 보정 배율 (0.65 ~ 1.45배 상한선 적용)
+        val overallMult = computeMatchupMultiplier(myBatScore, oppPitScore, scale = 60.0)
+        val eyeMult = computeMatchupMultiplier(eye * 0.72 + patience * 0.28, oppPitcherCtrl.toDouble(), scale = 60.0)
+        val powMult = computeMatchupMultiplier(pow * 0.75 + launch * 0.25, oppPitcherVel.toDouble(), scale = 60.0)
+        val conMult = computeMatchupMultiplier(con * 0.72 + reaction * 0.28, oppPitcherVel.toDouble(), scale = 60.0)
+
+        val powRatio = ((pow - 20) / 80.0).coerceIn(0.0, 1.35)
+        val spdRatio = ((spd - 20) / 80.0).coerceIn(0.0, 1.35)
+        val launchRatio = ((launch - 20) / 80.0).coerceIn(0.0, 1.35)
 
         val dBallTilt = delivery?.ballTilt ?: 0.0
         val dHrMult = delivery?.hrMult ?: 1.0
@@ -1990,23 +2453,30 @@ object MatchEngine {
         val dDoubleMult = delivery?.doubleMult ?: 1.0
         val dTripleMult = delivery?.tripleMult ?: 1.0
 
-        val bbProb = (0.084 + eyeEdge * 0.038 + norm * 0.014 + dBallTilt * 0.06 + formBonus * 0.20).coerceIn(0.028, 0.21)
-        val hrProb = ((0.024 + powEdge * 0.022 + norm * 0.011 + formBonus * 0.12) * dHrMult).coerceIn(0.003, 0.16)
-        val hitProb = (0.218 + norm * 0.068 + dHitQual * 0.42 - dGb * 0.12 + formBonus * 0.38).coerceIn(0.085, 0.43)
-        val kProb = (0.204 - norm * 0.070 - eyeEdge * 0.018 + dWhiff * 0.50 - formBonus * 0.28).coerceIn(0.055, 0.42)
+        val formMult = (1.0 + formBonus * 0.85).coerceIn(0.85, 1.18)
+        val bbRaw = (0.084 + dBallTilt * 0.06) * eyeMult * formMult
+        val hrRaw = 0.025 * powMult * dHrMult * formMult
+        val hitRaw = (0.222 + dHitQual * 0.35 - dGb * 0.10) * overallMult * formMult
+        val kRaw = (0.204 + dWhiff * 0.45) / (conMult * 0.65 + eyeMult * 0.35) / formMult
+        val outRaw = (1.0 - 0.084 - 0.025 - 0.222 - 0.204) / (0.85 + overallMult * 0.15)
 
-        val tripleShare = ((0.014 + spdRatio * 0.028) * dTripleMult).coerceIn(0.007, 0.060)
-        val doubleShare = ((0.188 + powRatio * 0.105 + launchRatio * 0.045) * dDoubleMult).coerceIn(0.12, 0.36)
+        // 안전장치: 전체 확률 합이 정확히 1.0이 되도록 정규화
+        val norm = normalizeOutcomeProbs(bbRaw, kRaw, hrRaw, hitRaw, outRaw)
+
+        val tripleShare = ((0.014 + spdRatio * 0.024) * dTripleMult).coerceIn(0.007, 0.060)
+        val doubleShare = ((0.188 + powRatio * 0.095 + launchRatio * 0.04) * dDoubleMult).coerceIn(0.12, 0.36)
         return BatterMatchupProbs(
-            bbProb = bbProb,
-            hrProb = hrProb,
-            hitProb = hitProb,
-            kProb = kProb,
+            bbProb = norm.bb,
+            hrProb = norm.hr,
+            hitProb = norm.hit,
+            kProb = norm.k,
             myBatScore = myBatScore,
             oppPitScore = oppPitScore,
             delta = delta,
-            doubleProb = hitProb * doubleShare,
-            tripleProb = hitProb * tripleShare
+            doubleProb = norm.hit * doubleShare,
+            tripleProb = norm.hit * tripleShare,
+            outProb = norm.out,
+            matchupMultiplier = overallMult
         )
     }
 
@@ -2029,10 +2499,12 @@ object MatchEngine {
         val myPitScore = vel * 0.28 + ctrl * 0.24 + kStat * 0.17 + mov * 0.13 + breaking * 0.08 + pitchCtrl * 0.05 + gbStat * 0.05
         val oppBatScore = oppTeamOvr.toDouble()
         val delta = myPitScore - oppBatScore
-        val norm = (delta / 28.0).coerceIn(-1.25, 1.35)
-        val stuffEdge = (((vel * 0.44 + kStat * 0.36 + breaking * 0.20) - oppTeamOvr) / 28.0).coerceIn(-1.2, 1.3)
-        val ctrlEdge = (((ctrl * 0.65 + pitchCtrl * 0.35) - oppTeamOvr) / 28.0).coerceIn(-1.2, 1.3)
-        val hrSupEdge = (((hrSup * 0.50 + mov * 0.28 + gbStat * 0.12 + hitSup * 0.10) - oppTeamOvr) / 28.0).coerceIn(-1.2, 1.3)
+
+        // 내 능력치(A) vs 상대 능력치(B) 1.0 기준 보정 배율 (0.65 ~ 1.45배 상한선 적용)
+        val overallMult = computeMatchupMultiplier(myPitScore, oppBatScore, scale = 60.0)
+        val stuffMult = computeMatchupMultiplier(vel * 0.44 + kStat * 0.36 + breaking * 0.20, oppBatScore, scale = 60.0)
+        val ctrlMult = computeMatchupMultiplier(ctrl * 0.65 + pitchCtrl * 0.35, oppBatScore, scale = 60.0)
+        val hrSupMult = computeMatchupMultiplier(hrSup * 0.50 + mov * 0.28 + gbStat * 0.12 + hitSup * 0.10, oppBatScore, scale = 60.0)
 
         val dBallTilt = delivery?.ballTilt ?: 0.0
         val dHrMult = delivery?.hrMult ?: 1.0
@@ -2042,24 +2514,31 @@ object MatchEngine {
         val dDoubleMult = delivery?.doubleMult ?: 1.0
         val dTripleMult = delivery?.tripleMult ?: 1.0
 
-        val kProb = (0.202 + stuffEdge * 0.082 + norm * 0.024 + dWhiff * 0.55 + formBonus * 0.35 - tiredPenalty * 0.4).coerceIn(0.06, 0.44)
-        val bbProb = (0.082 - ctrlEdge * 0.038 + dBallTilt * 0.07 + tiredPenalty * 0.55 - formBonus * 0.18).coerceIn(0.025, 0.20)
-        val hrProb = ((0.023 - hrSupEdge * 0.014 + tiredPenalty * 0.30 - formBonus * 0.08) * dHrMult).coerceIn(0.004, 0.095)
-        val hitProb = (0.218 - norm * 0.065 + dHitQual * 0.42 - dGb * 0.12 + tiredPenalty * 0.85 - formBonus * 0.35).coerceIn(0.08, 0.40)
+        val formMult = (1.0 + formBonus * 0.85 - tiredPenalty * 1.1).coerceIn(0.75, 1.18)
+        val kRaw = (0.202 + dWhiff * 0.48) * stuffMult * formMult
+        val bbRaw = (0.082 + dBallTilt * 0.06) / ctrlMult / formMult
+        val hrRaw = (0.024 * dHrMult) / hrSupMult / formMult
+        val hitRaw = (0.220 + dHitQual * 0.36 - dGb * 0.10) / overallMult / formMult
+        val outRaw = (1.0 - 0.202 - 0.082 - 0.024 - 0.220) * (0.85 + overallMult * 0.15)
 
-        val oppRatio = ((oppTeamOvr - 20) / 79.0).coerceIn(0.0, 1.0)
+        // 안전장치: 전체 확률 합이 정확히 1.0이 되도록 정규화
+        val norm = normalizeOutcomeProbs(bbRaw, kRaw, hrRaw, hitRaw, outRaw)
+
+        val oppRatio = ((oppTeamOvr - 20) / 80.0).coerceIn(0.0, 1.0)
         val tripleShare = ((0.014 + oppRatio * 0.014) * dTripleMult).coerceIn(0.009, 0.036)
         val doubleShare = ((0.192 + oppRatio * 0.075) * dDoubleMult).coerceIn(0.14, 0.32)
         return PitcherMatchupProbs(
-            kProb = kProb,
-            bbProb = bbProb,
-            hrProb = hrProb,
-            hitProb = hitProb,
+            kProb = norm.k,
+            bbProb = norm.bb,
+            hrProb = norm.hr,
+            hitProb = norm.hit,
             myPitScore = myPitScore,
             oppBatScore = oppBatScore,
             delta = delta,
-            doubleProb = hitProb * doubleShare,
-            tripleProb = hitProb * tripleShare
+            doubleProb = norm.hit * doubleShare,
+            tripleProb = norm.hit * tripleShare,
+            outProb = norm.out,
+            matchupMultiplier = overallMult
         )
     }
 

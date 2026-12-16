@@ -393,7 +393,7 @@ class SaveRepository(private val context: Context) {
                 clubTrust = state.clubTrust.coerceIn(0, 100),
                 lastMediaHeadline = state.lastMediaHeadline.ifBlank { "개막 미디어데이 인터뷰 완료" },
                 mediaInterviewCount = state.mediaInterviewCount.coerceAtLeast(0),
-                rivalTeam = GameCatalog.normalizeLegacyTeamName(state.rivalTeam.ifBlank { "두산 베어즈" }),
+                rivalTeam = GameCatalog.normalizeLegacyTeamName(state.rivalTeam.ifBlank { "두산 베어킹스" }),
                 derbyWins = state.derbyWins.coerceAtLeast(0),
                 derbyStreak = state.derbyStreak.coerceAtLeast(0),
                 lastDerbyBonus = state.lastDerbyBonus.ifBlank { "라이벌전 준비 완료" },

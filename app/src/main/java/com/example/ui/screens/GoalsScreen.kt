@@ -111,19 +111,19 @@ fun GoalsScreen(
             !it.unlocked && BaseballEngine.isTrophyUnlockable(state, it.id, playerOvr, handlingStat)
         }
         val qCnt = allQuests.count { q -> q.id !in claimedSet && (questValMap[q.statKey] ?: 0L) >= q.target }
-        val oCnt = GameCatalog.ONE_TIME_MISSIONS_DB.count { def ->
-            def.id !in state.oneTimeMissionsClaimed && BaseballEngine.getOneTimeMissionProgress(state, def) >= def.reqVal
-        }
         val hCnt = GameCatalog.HARDCORE_ACHIEVEMENTS_DB.count { ach ->
-            ach.id !in state.unlockedAchievementIds && BaseballEngine.isHardcoreAchievementReady(state, ach)
+            (ach.role == "all" || ach.role == role) &&
+                ach.id !in state.unlockedAchievementIds &&
+                BaseballEngine.isHardcoreAchievementReady(state, ach)
         }
-        mCnt + tCnt + qCnt + oCnt + hCnt
+        mCnt + tCnt + qCnt + hCnt
     }
     val goalBadges = remember(goalStatus) {
         buildSet {
             if (goalStatus.mission) add(GoalSubTab.MISSION)
             if (goalStatus.trophy) add(GoalSubTab.TROPHY)
             if (goalStatus.quest) add(GoalSubTab.QUEST)
+            if (goalStatus.oneTimeOrHardcore) add(GoalSubTab.MILESTONE)
         }
     }
 
@@ -143,7 +143,8 @@ fun GoalsScreen(
             tabs = listOf(
                 GoalSubTab.MISSION to "미션",
                 GoalSubTab.TROPHY to "트로피",
-                GoalSubTab.QUEST to "퀘스트 ($remainingAllQuestsCount)"
+                GoalSubTab.QUEST to "퀘스트 ($remainingAllQuestsCount)",
+                GoalSubTab.MILESTONE to "마일스톤"
             ),
             selected = subTab,
             badgeKeys = goalBadges,
@@ -180,11 +181,10 @@ fun GoalsScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val fandomTier = remember(state.fans) { BaseballEngine.getFandomTierInfo(state.fans) }
                     Text(
-                        text = "💖 ${fandomTier.tierName} · 다음 목표 ${GameCatalog.formatNumber(fandomTier.nextTarget)}명 (스폰서 +${GameCatalog.formatNumber(fandomTier.sponsorBonus)}원)",
+                        text = "달성한 미션·업적 보상을 한 번에 수령하세요",
                         fontSize = 9.5.sp,
-                        color = Color(0xFFF9A8D4),
+                        color = TextSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -247,420 +247,7 @@ fun GoalsScreen(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            // v15 동적 무한 성장 팬 확보 마일스톤 (STAGE N)
-            item {
-                val lv = state.fanGoalLevel.coerceAtLeast(1)
-                val target = BaseballEngine.getFanGoalTarget(lv)
-                val prevTarget = if (lv <= 1) 0 else BaseballEngine.getFanGoalTarget(lv - 1)
-                val pct = if (target > prevTarget) {
-                    (((state.fans - prevTarget).toFloat() / (target - prevTarget).toFloat()) * 100f).toInt().coerceIn(0, 100)
-                } else 100
-                val rewardMoney = kotlin.math.max(100_000L, target * 150L)
-
-                Surface3D(
-                    cornerRadius = 11.dp,
-                    topColor = Color(0xFF162234),
-                    bottomColor = Color(0xFF0B111C),
-                    borderColor = AccentCyan.copy(alpha = 0.65f),
-                    lipColor = Color(0xFF05080E),
-                    lipDepth = 3.dp,
-                    elevation = 5.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp)
-                        .testTag("goals_fan_milestone_card")
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "📣 팬 확보 마일스톤 (STAGE $lv)",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentCyan
-                            )
-                            Text(
-                                text = "${GameCatalog.formatNumber(state.fans)} / ${GameCatalog.formatNumber(target)}명 ($pct%)",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentLime,
-                                fontFamily = JetBrainsMonoFamily
-                            )
-                        }
-                        Spacer(Modifier.height(5.dp))
-                        ProgressBar3D(
-                            progress = (pct / 100f).coerceIn(0.03f, 1f),
-                            fillColors = listOf(Color(0xFF0284C7), AccentCyan),
-                            height = 8.dp,
-                            cornerRadius = 4.dp,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "보상: +${GameCatalog.formatNumber(rewardMoney)}원 · 동기부여 +10%",
-                                fontSize = 9.5.sp,
-                                color = AccentGold,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "달성 시 다음 단계 자동 갱신",
-                                fontSize = 9.5.sp,
-                                color = TextSecondary
-                            )
-                        }
-                    }
-                }
-            }
-
-            // v12 커리어 마일스톤 & 특전 (실시간 달성 현황)
-            item {
-                val milestones = remember(
-                    state.careerStats.hits,
-                    state.careerStats.hr,
-                    state.goldMedals,
-                    state.titles,
-                    playerOvr
-                ) {
-                    listOf(
-                        Triple("통산 100안타 돌파", state.careerStats.hits >= 100, "${state.careerStats.hits} / 100안타"),
-                        Triple("통산 30홈런 돌파", state.careerStats.hr >= 30, "${state.careerStats.hr} / 30홈런"),
-                        Triple("국제대회 국가대표 메달리스트", state.goldMedals >= 1, "메달 ${state.goldMedals}개"),
-                        Triple("리그 챔피언십 우승 달성", state.titles.isNotEmpty(), if (state.titles.isNotEmpty()) "${state.titles.size}회 우승" else "도전 중"),
-                        Triple("월드클래스 슈퍼스타 (OVR 85+)", playerOvr >= 85, "현재 OVR $playerOvr")
-                    )
-                }
-                val doneCount = milestones.count { it.second }
-                Surface3D(
-                    cornerRadius = 11.dp,
-                    topColor = Color(0xFF132538),
-                    bottomColor = Color(0xFF0A141F),
-                    borderColor = AccentSky.copy(alpha = 0.65f),
-                    lipColor = Color(0xFF04090F),
-                    lipDepth = 3.dp,
-                    elevation = 5.dp,
-                    glowColor = AccentSky,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp)
-                        .testTag("goals_milestones_card")
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "🏅 커리어 마일스톤 & 특전",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentSky
-                            )
-                            Text(
-                                text = "$doneCount / ${milestones.size} 달성",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (doneCount == milestones.size) AccentLime else AccentGold,
-                                fontFamily = JetBrainsMonoFamily
-                            )
-                        }
-                        Spacer(Modifier.height(5.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            milestones.forEach { (label, done, progress) ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${if (done) "✅" else "⬜"} $label",
-                                        fontSize = 10.sp,
-                                        fontWeight = if (done) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (done) AccentLime else Color(0xFFE5E7EB),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = if (done) "달성!" else progress,
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (done) AccentLime else TextSecondary,
-                                        fontFamily = JetBrainsMonoFamily
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 통산 마일스톤 카운트다운 (홈화면에서 목표탭으로 이동)
-            item {
-                val c = state.careerStats
-                val countdownItems = remember(c.hits, c.hr, c.wins) {
-                    listOf(
-                        Triple("통산 3,000안타 카운트다운", c.hits to 3000, "안타"),
-                        Triple("통산 500홈런 카운트다운", c.hr to 500, "홈런"),
-                        Triple("통산 300승 카운트다운", c.wins to 300, "승")
-                    )
-                }
-                Surface3D(
-                    cornerRadius = 11.dp,
-                    topColor = Color(0xFF282012),
-                    bottomColor = Color(0xFF151008),
-                    borderColor = AccentGold.copy(alpha = 0.65f),
-                    lipColor = Color(0xFF0A0703),
-                    lipDepth = 3.dp,
-                    elevation = 5.dp,
-                    glowColor = AccentGold,
-                    metallicStitch = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp)
-                        .testTag("goals_career_countdown_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "🎯 통산 마일스톤 카운트다운",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentGold
-                            )
-                            Text(
-                                text = "레전드 대기록 도전",
-                                fontSize = 9.5.sp,
-                                color = AccentCyan,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        countdownItems.forEach { (label, pair, unit) ->
-                            val (cur, target) = pair
-                            val rem = (target - cur).coerceAtLeast(0)
-                            val pct = ((cur.toFloat() / target.coerceAtLeast(1)) * 100f).coerceIn(0f, 100f)
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "$label (${String.format(java.util.Locale.US, "%.1f", pct)}%)",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
-                                    Text(
-                                        text = "${GameCatalog.formatNumber(cur)}/${GameCatalog.formatNumber(target)}$unit · 잔여 ${GameCatalog.formatNumber(rem)}$unit",
-                                        fontSize = 9.sp,
-                                        fontFamily = JetBrainsMonoFamily,
-                                        color = if (rem == 0) AccentLime else TextSecondary
-                                    )
-                                }
-                                ProgressBar3D(
-                                    progress = (pct / 100f).coerceIn(0.02f, 1f),
-                                    fillColors = if (rem == 0) listOf(Color(0xFFD6FF47), AccentLime) else listOf(Color(0xFFD97706), AccentGold),
-                                    height = 5.dp,
-                                    cornerRadius = 3.dp,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 1회 한정 미션 (4종) & 하드코어 배지 업적 (6종) (홈화면에서 목표탭으로 이동)
-            item {
-                Surface3D(
-                    cornerRadius = 11.dp,
-                    topColor = Color(0xFF1F1C30),
-                    bottomColor = Color(0xFF100E1B),
-                    borderColor = AccentIndigo.copy(alpha = 0.6f),
-                    lipColor = Color(0xFF06050C),
-                    lipDepth = 3.dp,
-                    elevation = 5.dp,
-                    glowColor = AccentIndigo,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp)
-                        .testTag("goals_one_time_missions_achievements_card")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text("📌 1회 한정 미션 (4종)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
-                        GameCatalog.ONE_TIME_MISSIONS_DB.forEach { def ->
-                            val claimed = def.id in state.oneTimeMissionsClaimed
-                            val prog = BaseballEngine.getOneTimeMissionProgress(state, def)
-                            val ready = !claimed && prog >= def.reqVal
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                                    Text(
-                                        text = "${def.title} (${GameCatalog.formatNumber(prog)}/${GameCatalog.formatNumber(def.reqVal)})",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (claimed) TextMuted else if (ready) AccentLime else Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Surface3D(
-                                    cornerRadius = 7.dp,
-                                    topColor = if (ready) Color(0xFFD6FF47) else Color(0xFF252B3B),
-                                    bottomColor = if (ready) Color(0xFF8CC910) else Color(0xFF131722),
-                                    borderColor = if (ready) AccentLime else BorderColor,
-                                    lipColor = if (ready) Color(0xFF4F7007) else Color(0xFF06080D),
-                                    lipDepth = 2.dp,
-                                    elevation = if (ready) 4.dp else 2.dp,
-                                    modifier = Modifier.testTag("one_time_mission_${def.id}"),
-                                    onClick = { onClaimOneTimeMission(def.id) }
-                                ) {
-                                    Text(
-                                        text = if (claimed) "완료" else if (ready) "수령" else "진행",
-                                        fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = if (ready) BgMain else TextSecondary,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = BorderColor.copy(alpha = 0.5f))
-                        Text("🏅 하드코어 배지 업적 (6종)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                        GameCatalog.HARDCORE_ACHIEVEMENTS_DB.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                pair.forEach { ach ->
-                                    val unlocked = ach.id in state.unlockedAchievementIds
-                                    val ready = !unlocked && BaseballEngine.isHardcoreAchievementReady(state, ach)
-                                    Surface3D(
-                                        cornerRadius = 8.dp,
-                                        topColor = when {
-                                            unlocked -> Color(0xFF173624)
-                                            ready -> Color(0xFF382C11)
-                                            else -> Color(0xFF1C2232)
-                                        },
-                                        bottomColor = when {
-                                            unlocked -> Color(0xFF0B1C12)
-                                            ready -> Color(0xFF1D1708)
-                                            else -> Color(0xFF0E111A)
-                                        },
-                                        borderColor = if (unlocked) AccentEmerald else if (ready) AccentGold else AccentIndigo.copy(alpha = 0.4f),
-                                        lipColor = Color(0xFF05070B),
-                                        lipDepth = 2.dp,
-                                        elevation = 3.dp,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("hardcore_ach_${ach.id}"),
-                                        onClick = { onUnlockHardcoreAchievement(ach.id) }
-                                    ) {
-                                        Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)) {
-                                            Text(
-                                                text = "${if (unlocked) "✅" else if (ready) "🎁" else "🔒"} ${ach.title}",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = if (unlocked) AccentEmerald else if (ready) AccentGold else Color.White,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = ach.desc,
-                                                fontSize = 8.sp,
-                                                color = TextSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Fan Milestones compact card (visible on Mission & Quest tabs)
-            if (subTab != GoalSubTab.TROPHY) {
-                item {
-                    Surface3D(
-                        cornerRadius = 10.dp,
-                        topColor = Color(0xFF2B142C),
-                        bottomColor = Color(0xFF160917),
-                        borderColor = AccentPink.copy(alpha = 0.65f),
-                        lipColor = Color(0xFF09040A),
-                        lipDepth = 2.dp,
-                        elevation = 4.dp,
-                        glowColor = AccentPink,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            listOf(10_000, 50_000, 100_000).forEach { goal ->
-                                val reached = state.fans >= goal
-                                val pct = min(100, (state.fans * 100) / goal)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "팬 ${goal / 10000}만",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (reached) AccentLime else Color(0xFFFBCFE8)
-                                        )
-                                        Text(
-                                            text = if (reached) "달성" else "$pct%",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (reached) AccentLime else TextSecondary
-                                        )
-                                    }
-                                    Spacer(Modifier.height(3.dp))
-                                    ProgressBar3D(
-                                        progress = (pct / 100f).coerceIn(0.02f, 1f),
-                                        fillColors = if (reached) listOf(Color(0xFFD6FF47), AccentLime) else listOf(Color(0xFFDB2777), AccentPink),
-                                        height = 5.dp,
-                                        cornerRadius = 3.dp,
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
+            // 이달의 미션 & 시즌 목표 (및 현재 서브탭 메인 목록) 최상단 배치
             when (subTab) {
                 GoalSubTab.MISSION -> {
                     item {
@@ -782,6 +369,305 @@ fun GoalsScreen(
                             onAction = { onClaimQuest(q) }
                         )
                     }
+                }
+
+                GoalSubTab.MILESTONE -> {
+                    // 커리어 마일스톤 & 특전 (투수/타자 캐릭터 맞춤 필터)
+            item {
+                val c = state.careerStats
+                val milestones = remember(
+                    role,
+                    c.hits,
+                    c.hr,
+                    c.wins,
+                    c.soPit,
+                    c.saves,
+                    state.goldMedals,
+                    state.titles,
+                    playerOvr
+                ) {
+                    val roleItems = if (role == "batter") {
+                        listOf(
+                            Triple("통산 100안타 돌파", c.hits >= 100, "${c.hits} / 100안타"),
+                            Triple("통산 30홈런 돌파", c.hr >= 30, "${c.hr} / 30홈런")
+                        )
+                    } else {
+                        listOf(
+                            Triple("통산 30승 돌파", c.wins >= 30, "${c.wins} / 30승"),
+                            Triple("통산 300탈삼진 돌파", c.soPit >= 300, "${c.soPit} / 300K")
+                        )
+                    }
+                    roleItems + listOf(
+                        Triple("국제대회 국가대표 메달리스트", state.goldMedals >= 1, "메달 ${state.goldMedals}개"),
+                        Triple("리그 챔피언십 우승 달성", state.titles.isNotEmpty(), if (state.titles.isNotEmpty()) "${state.titles.size}회 우승" else "도전 중"),
+                        Triple("월드클래스 슈퍼스타 (OVR 85+)", playerOvr >= 85, "현재 OVR $playerOvr")
+                    )
+                }
+                val doneCount = milestones.count { it.second }
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF132538),
+                    bottomColor = Color(0xFF0A141F),
+                    borderColor = AccentSky.copy(alpha = 0.65f),
+                    lipColor = Color(0xFF04090F),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    glowColor = AccentSky,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 4.dp)
+                        .testTag("goals_milestones_card")
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🏅 커리어 마일스톤 & 특전",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentSky
+                            )
+                            Text(
+                                text = "$doneCount / ${milestones.size} 달성",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (doneCount == milestones.size) AccentLime else AccentGold,
+                                fontFamily = JetBrainsMonoFamily
+                            )
+                        }
+                        Spacer(Modifier.height(5.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            milestones.forEach { (label, done, progress) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${if (done) "✅" else "⬜"} $label",
+                                        fontSize = 10.sp,
+                                        fontWeight = if (done) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (done) AccentLime else Color(0xFFE5E7EB),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = if (done) "달성!" else progress,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (done) AccentLime else TextSecondary,
+                                        fontFamily = JetBrainsMonoFamily
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 통산 대기록 마일스톤 (투수/타자 캐릭터 맞춤 항목만 표시, '카운트다운' 문구 삭제)
+            item {
+                val c = state.careerStats
+                val ipWhole = c.ipOuts / 3
+                val milestoneItems = remember(
+                    role,
+                    c.hits,
+                    c.hr,
+                    c.rbi,
+                    c.sb,
+                    c.games,
+                    c.wins,
+                    c.soPit,
+                    ipWhole,
+                    c.saves,
+                    c.holds
+                ) {
+                    if (role == "batter") {
+                        listOf(
+                            Triple("통산 3,000안타", c.hits to 3000, "안타"),
+                            Triple("통산 500홈런", c.hr to 500, "홈런"),
+                            Triple("통산 1,500타점", c.rbi to 1500, "타점"),
+                            Triple("통산 500도루", c.sb to 500, "도루"),
+                            Triple("통산 2,000경기", c.games to 2000, "경기")
+                        )
+                    } else {
+                        listOf(
+                            Triple("통산 300승", c.wins to 300, "승"),
+                            Triple("통산 3,000탈삼진", c.soPit to 3000, "K"),
+                            Triple("통산 2,500이닝", ipWhole to 2500, "이닝"),
+                            Triple("통산 400세이브", c.saves to 400, "세이브"),
+                            Triple("통산 300홀드", c.holds to 300, "홀드")
+                        )
+                    }
+                }
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF282012),
+                    bottomColor = Color(0xFF151008),
+                    borderColor = AccentGold.copy(alpha = 0.65f),
+                    lipColor = Color(0xFF0A0703),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    glowColor = AccentGold,
+                    metallicStitch = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                        .testTag("goals_career_countdown_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🎯 통산 대기록 마일스톤",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentGold
+                            )
+                            Text(
+                                text = if (role == "batter") "타자 대기록" else "투수 대기록",
+                                fontSize = 9.5.sp,
+                                color = AccentCyan,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        milestoneItems.forEach { (label, pair, unit) ->
+                            val (cur, target) = pair
+                            val rem = (target - cur).coerceAtLeast(0)
+                            val pct = ((cur.toFloat() / target.coerceAtLeast(1)) * 100f).coerceIn(0f, 100f)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "$label (${String.format(java.util.Locale.US, "%.1f", pct)}%)",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "${GameCatalog.formatNumber(cur)}/${GameCatalog.formatNumber(target)}$unit · 잔여 ${GameCatalog.formatNumber(rem)}$unit",
+                                        fontSize = 9.sp,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        color = if (rem == 0) AccentLime else TextSecondary
+                                    )
+                                }
+                                ProgressBar3D(
+                                    progress = (pct / 100f).coerceIn(0.02f, 1f),
+                                    fillColors = if (rem == 0) listOf(Color(0xFFD6FF47), AccentLime) else listOf(Color(0xFFD97706), AccentGold),
+                                    height = 5.dp,
+                                    cornerRadius = 3.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 하드코어 배지 업적 (캐릭터 투수/타자 관련 항목만 표시, 1회 한정 미션 및 '(6종)' 삭제)
+            item {
+                val roleAchievements = remember(role) {
+                    GameCatalog.HARDCORE_ACHIEVEMENTS_DB.filter { it.role == "all" || it.role == role }
+                }
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF1F1C30),
+                    bottomColor = Color(0xFF100E1B),
+                    borderColor = AccentIndigo.copy(alpha = 0.6f),
+                    lipColor = Color(0xFF06050C),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    glowColor = AccentIndigo,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                        .testTag("goals_one_time_missions_achievements_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("🏅 하드코어 배지 업적", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                            Text(
+                                text = if (role == "batter") "타자 전용" else "투수 전용",
+                                fontSize = 9.5.sp,
+                                color = AccentGold,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        roleAchievements.chunked(2).forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                pair.forEach { ach ->
+                                    val unlocked = ach.id in state.unlockedAchievementIds
+                                    val ready = !unlocked && BaseballEngine.isHardcoreAchievementReady(state, ach)
+                                    Surface3D(
+                                        cornerRadius = 8.dp,
+                                        topColor = when {
+                                            unlocked -> Color(0xFF173624)
+                                            ready -> Color(0xFF382C11)
+                                            else -> Color(0xFF1C2232)
+                                        },
+                                        bottomColor = when {
+                                            unlocked -> Color(0xFF0B1C12)
+                                            ready -> Color(0xFF1D1708)
+                                            else -> Color(0xFF0E111A)
+                                        },
+                                        borderColor = if (unlocked) AccentEmerald else if (ready) AccentGold else AccentIndigo.copy(alpha = 0.4f),
+                                        lipColor = Color(0xFF05070B),
+                                        lipDepth = 2.dp,
+                                        elevation = 3.dp,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("hardcore_ach_${ach.id}"),
+                                        onClick = { onUnlockHardcoreAchievement(ach.id) }
+                                    ) {
+                                        Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)) {
+                                            Text(
+                                                text = "${if (unlocked) "✅" else if (ready) "🎁" else "🔒"} ${ach.title}",
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (unlocked) AccentEmerald else if (ready) AccentGold else Color.White,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = ach.desc,
+                                                fontSize = 8.sp,
+                                                color = TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
                 }
             }
         }

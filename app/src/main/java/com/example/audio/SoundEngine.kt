@@ -123,7 +123,9 @@ class SoundEngine(
         }
         if (isHomeRun) {
             scope.launch {
-                delay(150L)
+                delay(120L)
+                playHomeRunHorn()
+                delay(100L)
                 playCrowdCheer(1.05f)
             }
         }
@@ -202,18 +204,25 @@ class SoundEngine(
 
     fun playPitchWhoosh() {
         if (!enabled) return
-        playAsync(115) {
-            val n = (sampleRate * 0.115).toInt()
+        playAsync(145) {
+            val n = (sampleRate * 0.145).toInt()
             val out = ShortArray(n)
             val rng = Random(System.nanoTime())
             var bp = 0.0
+            var phase = 0.0
             for (i in 0 until n) {
                 val t = i.toDouble() / sampleRate
+                val prog = (t / 0.145).coerceIn(0.0, 1.0)
                 val white = rng.nextDouble() * 2.0 - 1.0
-                val alpha = 0.22 + (t / 0.115) * 0.42
+                val alpha = 0.18 + sin(prog * PI) * 0.58
                 bp = bp * (1.0 - alpha) + white * alpha
-                val env = sin(PI * (t / 0.115).coerceIn(0.0, 1.0)) * 0.22
-                out[i] = (bp * env * Short.MAX_VALUE).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                // Subtle Doppler whistle layer for fastball zip
+                val whistleFreq = 980.0 - prog * 540.0
+                phase += whistleFreq / sampleRate
+                val whistle = sin(2.0 * PI * phase) * 0.07 * sin(prog * PI)
+                val env = sin(PI * prog) * 0.28
+                val sample = (bp * env + whistle).coerceIn(-1.0, 1.0)
+                out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
             }
             out
         }
@@ -221,21 +230,22 @@ class SoundEngine(
 
     fun playGloveCatch() {
         if (!enabled) return
-        playAsync(110) {
-            val n = (sampleRate * 0.11).toInt()
+        playAsync(130) {
+            val n = (sampleRate * 0.13).toInt()
             val out = ShortArray(n)
             val rng = Random(System.nanoTime())
             var phase = 0.0
             var lp = 0.0
             for (i in 0 until n) {
                 val t = i.toDouble() / sampleRate
-                val freq = 135.0 * Math.pow(52.0 / 135.0, (t / 0.09).coerceAtMost(1.0))
+                val freq = 148.0 * Math.pow(46.0 / 148.0, (t / 0.10).coerceAtMost(1.0))
                 phase += 2.0 * PI * freq / sampleRate
-                val leather = sin(phase) * 0.38 * exp(-t * 32.0)
+                val leather = sin(phase) * 0.44 * exp(-t * 30.0)
                 val white = rng.nextDouble() * 2.0 - 1.0
-                lp = lp * 0.55 + white * 0.45
-                val pop = if (t < 0.045) lp * 0.28 * exp(-t * 60.0) else 0.0
-                val sample = (leather + pop).coerceIn(-1.0, 1.0)
+                lp = lp * 0.48 + white * 0.52
+                val smack = if (t < 0.032) lp * 0.36 * exp(-t * 78.0) else 0.0
+                val webSnap = if (t in 0.018..0.07) lp * 0.16 * exp(-(t - 0.018) * 55.0) else 0.0
+                val sample = (leather + smack + webSnap).coerceIn(-1.0, 1.0)
                 out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
             }
             out
@@ -244,23 +254,27 @@ class SoundEngine(
 
     fun playBatMishit(isHighSchool: Boolean = true) {
         if (!enabled) return
-        playAsync(120) {
-            val n = (sampleRate * 0.12).toInt()
+        playAsync(150) {
+            val n = (sampleRate * 0.15).toInt()
             val out = ShortArray(n)
             val rng = Random(System.nanoTime())
             var phase = 0.0
+            var rattlePhase = 0.0
             var prev = 0.0
-            val baseFreq = if (isHighSchool) 420.0 else 210.0
+            val baseFreq = if (isHighSchool) 380.0 else 195.0
             for (i in 0 until n) {
                 val t = i.toDouble() / sampleRate
                 val white = rng.nextDouble() * 2.0 - 1.0
                 val hp = white - prev
-                prev = white * 0.4
-                val dullSnap = if (t < 0.05) hp * 0.26 * exp(-t * 68.0) else 0.0
-                val freq = baseFreq * Math.pow(110.0 / baseFreq, (t / 0.11).coerceAtMost(1.0))
+                prev = white * 0.42
+                val dullSnap = if (t < 0.045) hp * 0.24 * exp(-t * 62.0) else 0.0
+                val freq = baseFreq * Math.pow(95.0 / baseFreq, (t / 0.13).coerceAtMost(1.0))
                 phase += freq / sampleRate
-                val body = sin(2.0 * PI * phase) * 0.22 * exp(-t * 30.0)
-                val sample = (dullSnap + body).coerceIn(-1.0, 1.0)
+                // Choked handle vibration buzz
+                rattlePhase += 128.0 / sampleRate
+                val rattle = sin(2.0 * PI * rattlePhase) * 0.12 * exp(-t * 22.0)
+                val body = sin(2.0 * PI * phase) * 0.26 * exp(-t * 26.0)
+                val sample = (dullSnap + body + rattle).coerceIn(-1.0, 1.0)
                 out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
             }
             out
@@ -269,21 +283,50 @@ class SoundEngine(
 
     fun playFoulCall(isHighSchool: Boolean = true) {
         if (!enabled) return
-        playAsync(170) {
-            val n = (sampleRate * 0.17).toInt()
+        playAsync(230) {
+            val n = (sampleRate * 0.23).toInt()
             val out = ShortArray(n)
             var p1 = 0.0
             var p2 = 0.0
-            val pingFreq = if (isHighSchool) 960.0 else 560.0
+            var p3 = 0.0
+            val pingFreq = if (isHighSchool) 1040.0 else 610.0
             for (i in 0 until n) {
                 val t = i.toDouble() / sampleRate
                 p1 += pingFreq / sampleRate
-                val tap = if (t < 0.09) sin(2.0 * PI * p1) * 0.19 * exp(-t * 32.0) else 0.0
-                val chime = if (t >= 0.055) {
-                    p2 += 740.0 / sampleRate
-                    sin(2.0 * PI * p2) * 0.14 * exp(-(t - 0.055) * 24.0)
+                val tap = if (t < 0.075) sin(2.0 * PI * p1) * 0.20 * exp(-t * 36.0) else 0.0
+                val chime1 = if (t >= 0.065) {
+                    p2 += 880.0 / sampleRate
+                    sin(2.0 * PI * p2) * 0.14 * exp(-(t - 0.065) * 24.0)
                 } else 0.0
-                val sample = (tap + chime).coerceIn(-1.0, 1.0)
+                val chime2 = if (t >= 0.12) {
+                    p3 += 659.25 / sampleRate
+                    sin(2.0 * PI * p3) * 0.14 * exp(-(t - 0.12) * 22.0)
+                } else 0.0
+                val sample = (tap + chime1 + chime2).coerceIn(-1.0, 1.0)
+                out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
+            }
+            out
+        }
+    }
+
+    fun playHomeRunHorn() {
+        if (!enabled) return
+        playAsync(520) {
+            val n = (sampleRate * 0.52).toInt()
+            val out = ShortArray(n)
+            val freqs = doubleArrayOf(220.0, 277.18, 329.63)
+            for (i in 0 until n) {
+                val t = i.toDouble() / sampleRate
+                val env = when {
+                    t < 0.04 -> t / 0.04
+                    t < 0.34 -> 1.0
+                    else -> exp(-(t - 0.34) * 14.0)
+                } * 0.14
+                var chord = 0.0
+                freqs.forEach { f ->
+                    chord += sin(2.0 * PI * f * t) + 0.35 * sin(4.0 * PI * f * t)
+                }
+                val sample = (chord * env / freqs.size * 1.4).coerceIn(-1.0, 1.0)
                 out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
             }
             out
@@ -292,12 +335,12 @@ class SoundEngine(
 
     fun playOutCall() {
         if (!enabled) return
-        playAsync(210) {
-            val n = (sampleRate * 0.21).toInt()
+        playAsync(240) {
+            val n = (sampleRate * 0.24).toInt()
             val out = ShortArray(n)
-            val tones = doubleArrayOf(392.0, 293.66)
+            val tones = doubleArrayOf(415.30, 311.13, 233.08)
             tones.forEachIndexed { idx, freq ->
-                val start = (idx * 0.08 * sampleRate).toInt()
+                val start = (idx * 0.065 * sampleRate).toInt()
                 val len = (0.11 * sampleRate).toInt()
                 var phase = 0.0
                 for (j in 0 until len) {
@@ -306,7 +349,7 @@ class SoundEngine(
                     val lt = j.toDouble() / sampleRate
                     phase += freq / sampleRate
                     val tri = 4.0 * kotlin.math.abs((phase % 1.0) - 0.5) - 1.0
-                    val env = 0.16 * exp(-lt * 18.0)
+                    val env = 0.16 * exp(-lt * 19.0)
                     val mixed = out[pos] + (tri * env * Short.MAX_VALUE).roundToInt()
                     out[pos] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 }
@@ -317,13 +360,13 @@ class SoundEngine(
 
     fun playRunScored() {
         if (!enabled) return
-        playAsync(300) {
-            val n = (sampleRate * 0.30).toInt()
+        playAsync(360) {
+            val n = (sampleRate * 0.36).toInt()
             val out = ShortArray(n)
-            val notes = doubleArrayOf(587.33, 783.99, 987.77)
+            val notes = doubleArrayOf(587.33, 739.99, 880.00, 1174.66)
             notes.forEachIndexed { idx, freq ->
-                val start = (idx * 0.065 * sampleRate).toInt()
-                val len = (0.16 * sampleRate).toInt()
+                val start = (idx * 0.06 * sampleRate).toInt()
+                val len = (0.17 * sampleRate).toInt()
                 var phase = 0.0
                 for (j in 0 until len) {
                     val pos = start + j
@@ -331,7 +374,7 @@ class SoundEngine(
                     val lt = j.toDouble() / sampleRate
                     phase += freq / sampleRate
                     val tri = 4.0 * kotlin.math.abs((phase % 1.0) - 0.5) - 1.0
-                    val env = 0.16 * exp(-lt * 15.0)
+                    val env = 0.16 * exp(-lt * 14.0)
                     val mixed = out[pos] + (tri * env * Short.MAX_VALUE).roundToInt()
                     out[pos] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 }
@@ -342,22 +385,22 @@ class SoundEngine(
 
     fun playInningChange() {
         if (!enabled) return
-        playAsync(280) {
-            val n = (sampleRate * 0.28).toInt()
+        playAsync(380) {
+            val n = (sampleRate * 0.38).toInt()
             val out = ShortArray(n)
-            val notes = doubleArrayOf(440.0, 554.37)
+            val notes = doubleArrayOf(392.00, 493.88, 587.33)
             notes.forEachIndexed { idx, freq ->
-                val start = (idx * 0.095 * sampleRate).toInt()
-                val len = (0.17 * sampleRate).toInt()
+                val start = (idx * 0.09 * sampleRate).toInt()
+                val len = (0.20 * sampleRate).toInt()
                 var phase = 0.0
                 for (j in 0 until len) {
                     val pos = start + j
                     if (pos >= n) break
                     val lt = j.toDouble() / sampleRate
                     phase += freq / sampleRate
-                    val wave = sin(2.0 * PI * phase)
-                    val env = 0.16 * exp(-lt * 14.0)
-                    val mixed = out[pos] + (wave * env * Short.MAX_VALUE).roundToInt()
+                    val organ = sin(2.0 * PI * phase) + 0.25 * sin(4.0 * PI * phase)
+                    val env = 0.14 * exp(-lt * 11.0)
+                    val mixed = out[pos] + (organ * env * Short.MAX_VALUE).roundToInt()
                     out[pos] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 }
             }

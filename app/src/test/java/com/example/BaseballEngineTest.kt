@@ -19,7 +19,7 @@ class BaseballEngineTest {
     @Test
     fun catalogsHaveExpectedCountsAndV2IconsAndPositions() {
         assertEquals(500, GameCatalog.SKILL_CARDS_DB.size)
-        assertEquals(10, GameCatalog.FACILITIES_DB.size)
+        assertEquals(20, GameCatalog.FACILITIES_DB.size)
         assertEquals(1000, GameCatalog.QUESTS_DB.size)
         assertEquals(8, GameCatalog.INITIAL_BONDS.size)
 
@@ -2515,6 +2515,133 @@ class BaseballEngineTest {
         assertEquals(5, s.date.month)
         assertTrue("Months left after reroll must be >= 1", s.activeBuffMonthsLeft >= 1)
         assertTrue("Active buff id must remain valid", !s.activeBuffId.isNullOrBlank())
+    }
+
+    @Test
+    fun statExpCurveStartsAtOneAndMultipliesBy112WithOver100EffectiveStats() {
+        assertEquals(1, BaseballEngine.getRequiredStatExp(1))
+        assertEquals(kotlin.math.round(Math.pow(1.12, 1.0)).toInt(), BaseballEngine.getRequiredStatExp(2))
+        assertEquals(kotlin.math.round(Math.pow(1.12, 19.0)).toInt(), BaseballEngine.getRequiredStatExp(20))
+        assertEquals(kotlin.math.round(Math.pow(1.12, 49.0)).toInt(), BaseballEngine.getRequiredStatExp(50))
+        assertEquals(kotlin.math.round(Math.pow(1.12, 99.0)).toInt(), BaseballEngine.getRequiredStatExp(100))
+
+        // Base stat caps at 100 even with huge EXP gain
+        val baseMap = mutableMapOf("contact" to 99)
+        val expMap = mutableMapOf("contact" to 0)
+        BaseballEngine.applyStatExp(baseMap, expMap, "contact", 500_000)
+        assertEquals(100, baseMap["contact"])
+
+        // Equipped items + skill card push effective stat above 100 without clamping
+        val batItem = GameCatalog.EQUIPMENT_DB.first { it.slot == "배트" && (it.bonus["contact"] ?: 0) > 0 }
+        val baseState = BaseballEngine.createDefaultState(role = "batter", random = Random(99))
+        val boosted = baseState.copy(
+            stats = baseState.stats.mapValues { 100 },
+            equippedItems = mapOf("배트" to batItem.id),
+            skills = listOf(
+                com.example.data.OwnedSkill(
+                    uid = "sk_test_1",
+                    id = "sk_test_1",
+                    name = "초집중 타격",
+                    grade = "SS",
+                    stat = "contact",
+                    value = 20,
+                    type = "action",
+                    condition = "상시",
+                    equipped = true
+                )
+            )
+        )
+        val effContact = BaseballEngine.getEffectiveStat(boosted, "contact")
+        val effMapContact = BaseballEngine.computeEffectiveStatsMap(boosted)["contact"] ?: 0
+        assertEquals(effContact, effMapContact)
+        assertTrue("Expected effective contact > 100 with equipment & skill, got $effContact", effContact > 100)
+        assertTrue("Expected OVR >= 100 with maxed base + bonus, got ${BaseballEngine.calculateOVR(boosted)}", BaseballEngine.calculateOVR(boosted) >= 100)
+    }
+
+    @Test
+    fun allStarFanVoteRankingsSupportEveryPosition() {
+        val state = BaseballEngine.createDefaultState(role = "batter", random = Random(77)).copy(
+            player = BaseballEngine.createDefaultState(role = "batter", random = Random(77)).player.copy(
+                leagueIdx = 4,
+                pos = "SS"
+            ),
+            allStarFanVotes = 120_000
+        )
+        val allPositions = listOf("SP", "RP", "CP", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH")
+        allPositions.forEach { pos ->
+            val list = BaseballEngine.buildAllStarFanVoteRankings(state, positionFilter = pos)
+            assertTrue("Expected non-empty fan vote ranking for $pos", list.isNotEmpty())
+            assertTrue("All entries should match $pos", list.all { it.pos == pos })
+            assertEquals((1..list.size).toList(), list.map { it.rank })
+        }
+        val ssList = BaseballEngine.buildAllStarFanVoteRankings(state, positionFilter = "SS")
+        assertTrue("Hero should appear in SS fan vote list", ssList.any { it.isMe })
+    }
+
+    @Test
+    fun matchupMultiplierNormalizationAnd120GameBalance() {
+        // Multiplier bounds: 0.65 .. 1.45, equal stats -> 1.0
+        assertEquals(1.0, MatchEngine.computeMatchupMultiplier(70.0, 70.0), 1e-9)
+        assertEquals(0.65, MatchEngine.computeMatchupMultiplier(10.0, 120.0), 1e-9)
+        assertEquals(1.45, MatchEngine.computeMatchupMultiplier(150.0, 20.0), 1e-9)
+
+        // Normalization guarantees sum == 1.0
+        val np = MatchEngine.normalizeOutcomeProbs(0.2, 0.3, 0.1, 0.5, 0.6)
+        assertEquals(1.0, np.sum, 1e-9)
+        val pp = MatchEngine.normalizePitchOutcomeProbs(0.4, 0.8, 0.3)
+        assertEquals(1.0, pp.sum, 1e-9)
+        val ss = MatchEngine.normalizeStrikeSplit(0.5, 0.4, 0.2)
+        assertEquals(1.0, ss.sum, 1e-9)
+
+        val batChecks = listOf(30, 60, 85, 115)
+        batChecks.forEach { statVal ->
+            val eff = GameCatalog.ALL_STAT_DEFINITIONS.associate { it.key to statVal }
+            val bp = MatchEngine.computeBatterMatchupProbs(eff, oppPitcherVel = 65, oppPitcherCtrl = 65)
+            assertEquals(1.0, bp.bbProb + bp.kProb + bp.hrProb + bp.hitProb + bp.outProb, 1e-9)
+            assertTrue(bp.matchupMultiplier in 0.65..1.45)
+            val pr = MatchEngine.computePitcherMatchupProbs(eff, oppTeamOvr = 65)
+            assertEquals(1.0, pr.bbProb + pr.kProb + pr.hrProb + pr.hitProb + pr.outProb, 1e-9)
+            assertTrue(pr.matchupMultiplier in 0.65..1.45)
+        }
+
+        // Run 120-game simulations for average, elite (100+), and pitcher profiles
+        fun runBatterSeason(statVal: Int, leagueIdx: Int, seed: Int): Triple<Double, Int, Int> {
+            val rng = Random(seed)
+            var state = BaseballEngine.createDefaultState(role = "batter", random = rng)
+            state = state.copy(
+                player = state.player.copy(leagueIdx = leagueIdx),
+                stats = state.stats.mapValues { statVal },
+                resources = state.resources.copy(hp = 100, condition = 65, motivation = 65)
+            )
+            var ab = 0
+            var hits = 0
+            var hr = 0
+            repeat(120) {
+                var sim = MatchEngine.createInitialMatchSim(state, rng)
+                var guard = 0
+                while (!sim.finished && guard++ < 400) {
+                    sim = MatchEngine.stepMatchSimulation(state, sim, rng)
+                }
+                ab += sim.hero.ab
+                hits += sim.hero.hits
+                hr += sim.hero.hr
+            }
+            val avg = if (ab > 0) hits.toDouble() / ab else 0.0
+            return Triple(avg, hr, ab)
+        }
+
+        val (avgAvg, avgHr, avgAb) = runBatterSeason(statVal = 68, leagueIdx = 4, seed = 1001)
+        val (eliteAvg, eliteHr, _) = runBatterSeason(statVal = 100, leagueIdx = 4, seed = 2002)
+        val (weakAvg, weakHr, _) = runBatterSeason(statVal = 45, leagueIdx = 4, seed = 3003)
+
+        assertTrue("Expected avg batter AB > 300, got $avgAb", avgAb > 300)
+        assertTrue("Average batter AVG out of realistic range: $avgAvg", avgAvg in 0.14..0.48)
+        assertTrue("Average batter HR should be > 0, got $avgHr", avgHr > 0)
+        assertTrue("Elite batter AVG must be < 0.600, got $eliteAvg", eliteAvg in 0.22..0.59)
+        assertTrue("Elite batter HR should be > 0, got $eliteHr", eliteHr > 0)
+        assertTrue("Weak batter AVG out of realistic range: $weakAvg", weakAvg in 0.08..0.42)
+        assertTrue("Weak batter HR should still be > 0 over 120 games, got $weakHr", weakHr > 0)
+        assertTrue("Elite batter AVG ($eliteAvg) should exceed weak batter AVG ($weakAvg)", eliteAvg > weakAvg)
     }
 }
 

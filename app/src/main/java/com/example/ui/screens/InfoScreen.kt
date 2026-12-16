@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -21,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,7 +75,8 @@ fun InfoScreen(
     onNegotiateClause: (String) -> Unit = {},
     onRestRotation: () -> Unit = {},
     onCyclePitchingRole: () -> Unit = {},
-    onToggleTwoWay: () -> Unit = {}
+    onToggleTwoWay: () -> Unit = {},
+    onOpenNatRankPopup: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -98,7 +102,8 @@ fun InfoScreen(
                 onNegotiateClause = onNegotiateClause,
                 onRestRotation = onRestRotation,
                 onCyclePitchingRole = onCyclePitchingRole,
-                onToggleTwoWay = onToggleTwoWay
+                onToggleTwoWay = onToggleTwoWay,
+                onOpenNatRankPopup = onOpenNatRankPopup
             )
             InfoSubTab.SKILLS -> SkillsSubContent(
                 state = state,
@@ -137,7 +142,8 @@ private fun StatsSubContent(
     onNegotiateClause: (String) -> Unit,
     onRestRotation: () -> Unit,
     onCyclePitchingRole: () -> Unit,
-    onToggleTwoWay: () -> Unit
+    onToggleTwoWay: () -> Unit,
+    onOpenNatRankPopup: () -> Unit
 ) {
     val p = state.player
     val effStatsMap = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
@@ -153,11 +159,18 @@ private fun StatsSubContent(
         GameCatalog.resolveWorldLeagueTrack(state)
     }
     val gradeLabel = remember(p.leagueIdx, p.worldLeagueId, p.gradeYear, p.age) { BaseballEngine.getGradeOrCareerLabel(state) }
-    val natRanking = remember(ovr, state.seasonStats, p.leagueIdx, p.worldLeagueId, p.role, p.name, p.team) {
-        BaseballEngine.computeNationalTeamRanking(state, ovr)
+    val myNatPos = remember(p.role, p.pos, state.pitchingRole) {
+        BaseballEngine.resolvePlayerNationalPosition(state)
     }
-    val myNatRank = natRanking.firstOrNull { it.isMe }?.rank ?: natRanking.size
-    val natStatus = if (myNatRank <= 3) "대표팀 선발" else "후보 ${myNatRank}위"
+    val allNatRanking = remember(ovr, state.seasonStats, p.leagueIdx, p.worldLeagueId, p.role, p.name, p.team) {
+        BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = "ALL")
+    }
+    val posNatRanking = remember(ovr, state.seasonStats, p.leagueIdx, p.worldLeagueId, p.role, p.name, p.team, myNatPos) {
+        BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = myNatPos)
+    }
+    val myAllNatRank = allNatRanking.firstOrNull { it.isMe }?.rank ?: allNatRanking.size
+    val myPosNatRank = posNatRanking.firstOrNull { it.isMe }?.rank ?: posNatRanking.size
+    val natStatus = "${myAllNatRank}위 / ${myNatPos} ${myPosNatRank}위"
     val opsValue = remember(state.seasonStats, ovr, p.role) { BaseballEngine.calculatePlayerOPS(state) }
     val warValue = remember(state.seasonStats, ovr, p.role) { BaseballEngine.calculatePlayerWAR(state, ovr) }
     val fandomTier = remember(state.fans) { BaseballEngine.getFandomTierInfo(state.fans) }
@@ -240,30 +253,27 @@ private fun StatsSubContent(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Surface3D(
-                                    cornerRadius = 5.dp,
-                                    topColor = ovrBadge.bgColor,
-                                    bottomColor = Color(0xFF0C0F18),
-                                    borderColor = ovrBadge.color.copy(alpha = 0.85f),
-                                    lipDepth = 1.dp,
-                                    elevation = 2.dp,
-                                    modifier = Modifier.size(width = 32.dp, height = 20.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 34.dp, height = 24.dp)
+                                        .background(ovrBadge.bgColor, RoundedCornerShape(6.dp))
+                                        .border(1.5.dp, ovrBadge.color, RoundedCornerShape(6.dp)),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier.fillMaxSize(),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = ovrBadge.grade,
-                                            fontSize = 9.5.sp,
+                                    Text(
+                                        text = ovrBadge.grade,
+                                        style = TextStyle(
+                                            fontSize = 11.sp,
+                                            lineHeight = 11.sp,
                                             fontWeight = FontWeight.Black,
                                             fontFamily = JetBrainsMonoFamily,
                                             color = ovrBadge.color,
                                             textAlign = TextAlign.Center,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
+                                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                                 Text(
                                     text = "$ovr",
@@ -281,13 +291,13 @@ private fun StatsSubContent(
                     val metaRows = listOf(
                         listOf(
                             "포지션" to if (p.role == "batter") "${p.pos} (${state.battingOrder}번)" else "${p.pos} 투수",
-                            "투타 유형" to if (p.role == "batter") "우투좌타" else "${p.pos} 투수",
+                            "투타 유형" to p.battingThrowing,
                             "소속 구분" to gradeLabel
                         ),
                         listOf(
                             "국적" to "🇰🇷 대한민국",
                             "리그 경기수" to "${track.gamesPerSeason}경기제",
-                            "대표팀 상태" to natStatus
+                            "전체 / 포지션 랭킹" to natStatus
                         )
                     )
                     metaRows.forEachIndexed { rIdx, rowItems ->
@@ -299,22 +309,36 @@ private fun StatsSubContent(
                                 val isHighlight = rIdx == 1 && cIdx == 2
                                 Surface3D(
                                     cornerRadius = 8.dp,
-                                    topColor = Color(0xFF1A1F2B),
-                                    bottomColor = Color(0xFF0E1118),
-                                    borderColor = BorderColor,
+                                    topColor = if (isHighlight) Color(0xFF132C3D) else Color(0xFF1A1F2B),
+                                    bottomColor = if (isHighlight) Color(0xFF091722) else Color(0xFF0E1118),
+                                    borderColor = if (isHighlight) AccentCyan.copy(alpha = 0.7f) else BorderColor,
                                     lipColor = Color(0xFF05070B),
                                     lipDepth = 2.dp,
                                     elevation = 3.dp,
-                                    modifier = Modifier.weight(1f)
+                                    onClick = if (isHighlight) onOpenNatRankPopup else null,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .then(
+                                            if (isHighlight) Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .testTag("info_nat_rank_cell")
+                                            else Modifier
+                                        )
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                        Text(label, fontSize = 9.5.sp, color = TextMuted)
+                                        Text(
+                                            text = label,
+                                            fontSize = 9.sp,
+                                            color = if (isHighlight) AccentCyan else TextMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            text = value,
-                                            fontSize = 11.sp,
+                                            text = if (isHighlight) "$value ▸" else value,
+                                            fontSize = 10.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = if (isHighlight) AccentCyan else Color.White,
+                                            color = if (isHighlight) AccentLime else Color.White,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -342,7 +366,7 @@ private fun StatsSubContent(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "${p.height}cm · ${p.weight}kg · 팬 ${GameCatalog.formatNumber(state.fans)}명 (${fandomTier.tierName.substringBefore(" ")})",
+                                text = "${p.height}cm · ${p.weight}kg (${p.bodyType}) · 팬 ${GameCatalog.formatNumber(state.fans)}명 (${fandomTier.tierName.substringBefore(" ")})",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFFBCFE8),
@@ -357,6 +381,79 @@ private fun StatsSubContent(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = JetBrainsMonoFamily,
                                 color = AccentLime
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    // 선수 생성 프로필 통합 표시 (특성 · 출신 학교 보너스 · 육성 스타일)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF101520), RoundedCornerShape(9.dp))
+                            .border(1.dp, BorderColor, RoundedCornerShape(9.dp))
+                            .padding(horizontal = 9.dp, vertical = 7.dp)
+                            .testTag("info_player_profile_details"),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "⭐ 특성: ${p.traitName} (${p.traitGrade})",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = GradeSS
+                            )
+                            Text(
+                                text = p.traitEffect,
+                                fontSize = 9.sp,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 6.dp)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🏫 ${state.almaMater.ifBlank { p.school }}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentCyan
+                            )
+                            Text(
+                                text = p.schoolBonusLabel,
+                                fontSize = 9.sp,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 6.dp)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "💪 ${p.growthStyle}",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentLime
+                            )
+                            Text(
+                                text = "${p.bodyType} · ${p.growthStyleBonus}",
+                                fontSize = 9.sp,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 6.dp)
                             )
                         }
                     }
@@ -566,336 +663,6 @@ private fun StatsSubContent(
             }
         }
 
-        // 4. v17 시즌 및 통산 누적 성적 8칸 그리드 + WAR 태그
-        item {
-            val s = state.seasonStats
-            val c = state.careerStats
-            val cells = if (p.role == "batter") {
-                val avgStr = if (s.ab > 0) String.format(Locale.US, "%.3f", s.hits.toDouble() / s.ab) else "0.000"
-                listOf(
-                    "시즌 타율" to avgStr,
-                    "시즌 홈런" to "${s.hr}개",
-                    "시즌 타점" to "${s.rbi}점",
-                    "시즌 OPS" to String.format(Locale.US, "%.3f", opsValue),
-                    "통산 경기" to "${c.games}G",
-                    "통산 안타" to "${c.hits}안타",
-                    "통산 홈런" to "${c.hr}홈런",
-                    "통산 타점" to "${c.rbi}타점"
-                )
-            } else {
-                val eraStr = if (s.ipOuts > 0) String.format(Locale.US, "%.2f", (s.er * 27.0) / s.ipOuts) else "0.00"
-                val sInnings = "${s.ipOuts / 3}.${s.ipOuts % 3}"
-                val cInnings = "${c.ipOuts / 3}.${c.ipOuts % 3}"
-                listOf(
-                    "시즌 ERA" to eraStr,
-                    "시즌 승리" to "${s.wins}승",
-                    "시즌 삼진" to "${s.soPit}K",
-                    "시즌 이닝" to "${sInnings}이닝",
-                    "통산 경기" to "${c.games}G",
-                    "통산 승리" to "${c.wins}승",
-                    "통산 이닝" to "${cInnings}이닝",
-                    "통산 삼진" to "${c.soPit}K"
-                )
-            }
-            SectionBox(borderColor = AccentCyan.copy(alpha = 0.45f)) {
-                Column(modifier = Modifier.fillMaxWidth().testTag("info_season_career_grid")) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("시즌 및 통산 누적 성적", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        Surface3D(
-                            cornerRadius = 7.dp,
-                            topColor = Color(0xFF143547),
-                            bottomColor = Color(0xFF091B26),
-                            borderColor = AccentCyan.copy(alpha = 0.8f),
-                            lipColor = Color(0xFF040D14),
-                            lipDepth = 2.dp,
-                            elevation = 3.dp,
-                            glowColor = AccentCyan
-                        ) {
-                            Text(
-                                text = "WAR ${String.format(Locale.US, "%.1f", warValue)}",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = JetBrainsMonoFamily,
-                                color = AccentCyan,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(9.dp))
-                    cells.chunked(4).forEachIndexed { rowIdx, chunk ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = if (rowIdx == 0) 6.dp else 0.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            chunk.forEachIndexed { colIdx, (label, value) ->
-                                val tileAccent = when {
-                                    rowIdx == 0 && colIdx == 0 -> AccentLime
-                                    rowIdx == 0 && colIdx == 1 -> AccentGold
-                                    rowIdx == 0 && colIdx == 2 -> AccentSky
-                                    rowIdx == 0 -> AccentEmerald
-                                    else -> AccentIndigo
-                                }
-                                Surface3D(
-                                    cornerRadius = 9.dp,
-                                    topColor = Color(0xFF1D2333),
-                                    bottomColor = Color(0xFF0E121A),
-                                    borderColor = tileAccent.copy(alpha = if (rowIdx == 0) 0.55f else 0.35f),
-                                    lipColor = Color(0xFF05070B),
-                                    lipDepth = 2.dp,
-                                    elevation = 4.dp,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            fontSize = 9.5.sp,
-                                            color = TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = value,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontFamily = JetBrainsMonoFamily,
-                                            color = if (rowIdx == 0) tileAccent else Color.White,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 5. v27 코칭스태프 & 베테랑 멘토링
-        item {
-            SectionBox(borderColor = AccentEmerald.copy(alpha = 0.55f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("🎓 코칭스태프 & 베테랑 멘토링", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentEmerald)
-                        Text(
-                            text = "누적 ${state.mentoringSessions}회 · 슬럼프 해제, HP+15, 컨디션·동기 100% 및 핵심 능력 +1",
-                            fontSize = 10.sp,
-                            color = TextSecondary
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Surface3D(
-                        cornerRadius = 9.dp,
-                        topColor = Color(0xFF34D399),
-                        bottomColor = Color(0xFF059669),
-                        borderColor = Color(0xFFA7F3D0),
-                        lipColor = Color(0xFF064E3B),
-                        lipDepth = 3.dp,
-                        elevation = 5.dp,
-                        glowColor = AccentEmerald,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("mentoring_session_button"),
-                        onClick = onRunMentoring
-                    ) {
-                        Box(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "1:1 멘토링",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                color = BgMain
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 6. v26 2군 퓨처스 콜업 전환 · 구단 전력 보강 & 팀 케미스트리
-        item {
-            SectionBox(borderColor = AccentGold.copy(alpha = 0.55f)) {
-                Text("🤝 로스터 콜업 · 구단 전력 보강 & 팀 케미스트리", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
-                Spacer(Modifier.height(4.dp))
-                val boostPct = ((state.teamChemistry - 70).coerceAtLeast(0) * 0.7).roundToInt().coerceAtMost(25)
-                Text(
-                    text = "팀 케미스트리 ${state.teamChemistry}점 (단기전 전력 +$boostPct%) · 보강: ${if (state.rosterReinforcements.isEmpty()) "없음" else state.rosterReinforcements.joinToString(", ")}",
-                    fontSize = 10.sp,
-                    color = TextSecondary
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (!BaseballEngine.isAmateurLeague(state)) {
-                        Surface3D(
-                            cornerRadius = 9.dp,
-                            topColor = Color(0xFF2E1E59),
-                            bottomColor = Color(0xFF191033),
-                            borderColor = AccentPurple,
-                            lipColor = Color(0xFF0C061C),
-                            lipDepth = 3.dp,
-                            elevation = 4.dp,
-                            glowColor = AccentPurple,
-                            modifier = Modifier
-                                .weight(1f)
-                                .minimumInteractiveComponentSize()
-                                .testTag("toggle_futures_button"),
-                            onClick = onToggleFuturesCallup
-                        ) {
-                            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (state.isFuturesLeague) "🚀 1군 콜업 승격" else "📉 2군(퓨처스) 조정",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFFE9D5FF),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                    Surface3D(
-                        cornerRadius = 9.dp,
-                        topColor = Color(0xFF3A2B12),
-                        bottomColor = Color(0xFF1F1607),
-                        borderColor = AccentGold,
-                        lipColor = Color(0xFF0F0A03),
-                        lipDepth = 3.dp,
-                        elevation = 4.dp,
-                        glowColor = AccentGold,
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("reinforce_roster_button"),
-                        onClick = onReinforceRoster
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = "💎 구단 전력 보강",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentGold,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 7. v25~v27 에이전트 옵션 협상 & 투수 로테이션/이도류 관리
-        item {
-            SectionBox(borderColor = AccentCyan.copy(alpha = 0.55f)) {
-                Text("💼 에이전트 옵션 & 투수 로테이션/이도류 관리", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "계약 조항: ${state.agentClauseType} | 보직: ${state.pitchingRole} · 피로도 ${state.pitcherFatigue}% (휴식 ${state.pitcherRestDays}일) · 이도류 ${if (state.twoWayEnabled) "ON" else "OFF"}",
-                    fontSize = 10.sp,
-                    color = TextSecondary
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface3D(
-                        cornerRadius = 9.dp,
-                        topColor = Color(0xFF1C3515),
-                        bottomColor = Color(0xFF0E1D0B),
-                        borderColor = AccentLime.copy(alpha = 0.8f),
-                        lipColor = Color(0xFF060E04),
-                        lipDepth = 3.dp,
-                        elevation = 4.dp,
-                        glowColor = AccentLime,
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_incentive_button"),
-                        onClick = { onNegotiateClause("INCENTIVE") }
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("💰 인센티브 (+3천만)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime, maxLines = 1)
-                        }
-                    }
-                    Surface3D(
-                        cornerRadius = 9.dp,
-                        topColor = Color(0xFF132D44),
-                        bottomColor = Color(0xFF091826),
-                        borderColor = AccentCyan.copy(alpha = 0.8f),
-                        lipColor = Color(0xFF040C14),
-                        lipDepth = 3.dp,
-                        elevation = 4.dp,
-                        glowColor = AccentCyan,
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_optout_button"),
-                        onClick = { onNegotiateClause("OPTOUT") }
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("🌏 옵트아웃 (+400팬)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan, maxLines = 1)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface3D(
-                        cornerRadius = 9.dp,
-                        topColor = Color(0xFF192B3D),
-                        bottomColor = Color(0xFF0D1723),
-                        borderColor = AccentTeal.copy(alpha = 0.7f),
-                        lipColor = Color(0xFF050A10),
-                        lipDepth = 2.dp,
-                        elevation = 3.dp,
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("rest_rotation_button"),
-                        onClick = onRestRotation
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("🩺 로테이션 휴식", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AccentTeal, maxLines = 1)
-                        }
-                    }
-                    Surface3D(
-                        cornerRadius = 9.dp,
-                        topColor = Color(0xFF2D2514),
-                        bottomColor = Color(0xFF181409),
-                        borderColor = AccentOrange.copy(alpha = 0.75f),
-                        lipColor = Color(0xFF0A0804),
-                        lipDepth = 2.dp,
-                        elevation = 3.dp,
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("cycle_pitch_role_button"),
-                        onClick = onCyclePitchingRole
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("보직: ${state.pitchingRole}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AccentOrange, maxLines = 1)
-                        }
-                    }
-                    Surface3D(
-                        cornerRadius = 9.dp,
-                        topColor = if (state.twoWayEnabled) Color(0xFF223613) else Color(0xFF212636),
-                        bottomColor = if (state.twoWayEnabled) Color(0xFF111C08) else Color(0xFF11141E),
-                        borderColor = if (state.twoWayEnabled) AccentLime else AccentIndigo.copy(alpha = 0.6f),
-                        lipColor = Color(0xFF05070B),
-                        lipDepth = 2.dp,
-                        elevation = 3.dp,
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("toggle_twoway_button"),
-                        onClick = onToggleTwoWay
-                    ) {
-                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text("⚡ 이도류 ${if (state.twoWayEnabled) "ON" else "OFF"}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = if (state.twoWayEnabled) AccentLime else AccentIndigo, maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -987,30 +754,27 @@ private fun StatGroupBox(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Surface3D(
-                            cornerRadius = 5.dp,
-                            topColor = gradeBadge.bgColor,
-                            bottomColor = Color(0xFF0C0F18),
-                            borderColor = gradeBadge.color.copy(alpha = 0.85f),
-                            lipDepth = 1.dp,
-                            elevation = 2.dp,
-                            modifier = Modifier.size(width = 32.dp, height = 20.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(width = 34.dp, height = 22.dp)
+                                .background(gradeBadge.bgColor, RoundedCornerShape(5.dp))
+                                .border(1.5.dp, gradeBadge.color, RoundedCornerShape(5.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize(),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = gradeBadge.grade,
-                                    fontSize = 9.5.sp,
+                            Text(
+                                text = gradeBadge.grade,
+                                style = TextStyle(
+                                    fontSize = 10.5.sp,
+                                    lineHeight = 10.5.sp,
                                     fontWeight = FontWeight.Black,
                                     fontFamily = JetBrainsMonoFamily,
                                     color = gradeBadge.color,
                                     textAlign = TextAlign.Center,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
+                                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                                ),
+                                maxLines = 1,
+                                softWrap = false
+                            )
                         }
                         Text(
                             text = def.name,
@@ -1037,15 +801,15 @@ private fun StatGroupBox(
                             modifier = Modifier.weight(0.76f)
                         )
                         Row(
-                            modifier = Modifier.weight(0.26f).widthIn(min = 58.dp),
+                            modifier = Modifier.weight(0.30f).widthIn(min = 66.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.End
                         ) {
                             Text(
                                 text = "$eff",
-                                fontSize = 12.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = gradeBadge.color,
+                                color = if (eff > 100) Color(0xFFFDE047) else gradeBadge.color,
                                 fontFamily = JetBrainsMonoFamily,
                                 maxLines = 1,
                                 softWrap = false
@@ -1053,7 +817,7 @@ private fun StatGroupBox(
                             Spacer(Modifier.width(3.dp))
                             Text(
                                 text = gainText,
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = gainColor,
                                 fontFamily = JetBrainsMonoFamily,
@@ -1063,11 +827,13 @@ private fun StatGroupBox(
                         }
                     }
                     Text(
-                        text = "$expPct%",
-                        modifier = Modifier.width(28.dp),
+                        text = if (baseVal >= 100) "MAX" else "$expPct%",
+                        modifier = Modifier.width(30.dp),
                         fontSize = 8.5.sp,
-                        color = AccentSky.copy(alpha = 0.85f),
+                        color = if (baseVal >= 100) AccentGold else AccentSky.copy(alpha = 0.85f),
                         fontFamily = JetBrainsMonoFamily,
+                        fontWeight = if (baseVal >= 100) FontWeight.Black else FontWeight.Normal,
+                        textAlign = TextAlign.End,
                         maxLines = 1,
                         softWrap = false
                     )

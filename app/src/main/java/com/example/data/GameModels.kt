@@ -102,7 +102,7 @@ data class GameState(
     val clubTrust: Int = 78,
     val lastMediaHeadline: String = "개막 미디어데이 인터뷰 완료",
     val mediaInterviewCount: Int = 0,
-    val rivalTeam: String = "두산 베어즈",
+    val rivalTeam: String = "두산 베어킹스",
     val derbyWins: Int = 1,
     val derbyStreak: Int = 1,
     val lastDerbyBonus: String = "더비 승리 팬 +220",
@@ -185,7 +185,42 @@ data class PlayerProfile(
     val salary: Long = 0L,
     val contractOptions: List<String> = emptyList(),
     val jerseyNumber: Int = 7,
-    val worldLeagueId: String = "kr_hs"
+    val worldLeagueId: String = "kr_hs",
+    val traitId: String = "balanced",
+    val traitName: String = "밸런스 루키",
+    val traitGrade: String = "A",
+    val traitEffect: String = "전 능력치 균형 +1",
+    val schoolBonusLabel: String = "기본 균형 훈련",
+    val schoolTrainingBonusPct: Int = 0,
+    val bodyType: String = "균형 체형",
+    val growthStyle: String = "5툴 밸런스형",
+    val growthStyleBonus: String = "전 능력치 균형 성장",
+    val battingThrowing: String = "우투우타"
+)
+
+data class RoleTraitDefinition(
+    val id: String,
+    val role: String, // "batter" | "pitcher"
+    val name: String,
+    val grade: String, // "SS" | "S" | "A"
+    val effect: String,
+    val statBonuses: Map<String, Int>
+)
+
+data class SchoolBonusDefinition(
+    val school: String,
+    val archetype: String,
+    val effectLabel: String,
+    val statBonuses: Map<String, Int>,
+    val trainingBonusPct: Int
+)
+
+data class BodyGrowthProfile(
+    val bmi: Double,
+    val bodyType: String,
+    val growthStyle: String,
+    val bonusLabel: String,
+    val statBonuses: Map<String, Int>
 )
 
 @JsonClass(generateAdapter = true)
@@ -352,7 +387,8 @@ data class KoreanPoolPlayer(
     val team: String,
     val ovr: Int,
     val ops: Double,
-    val war: Double
+    val war: Double,
+    val pos: String = ""
 )
 
 data class NationalRankingEntry(
@@ -364,7 +400,13 @@ data class NationalRankingEntry(
     val ops: Double,
     val war: Double,
     val score: Double,
-    val isMe: Boolean
+    val isMe: Boolean,
+    val pos: String = "",
+    val statSummary: String = "",
+    val isPitcher: Boolean = false,
+    val statCol1: String = "",
+    val statCol2: String = "",
+    val statCol3: String = ""
 )
 
 data class WorldLeagueTrackItem(
@@ -545,7 +587,12 @@ data class DraftProspectEntry(
     val roundLabel: String,
     val score: Double,
     val isMe: Boolean = false,
-    val projectedGrade: String = "B"
+    val projectedGrade: String = "B",
+    val statSummary: String = "",
+    val isPitcher: Boolean = false,
+    val statCol1: String = "",
+    val statCol2: String = "",
+    val statCol3: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -652,7 +699,10 @@ data class TeamBrand(
     val icon: String,
     val accentHex: Long,
     val secondaryHex: Long = 0xFF0F172AL,
-    val code: String = "PRO"
+    val code: String = "PRO",
+    val style: String = "defense", // "power" | "speed" | "defense"
+    val motif: String = "shield",
+    val bannerText: String = ""
 )
 
 data class TournamentStageInfo(

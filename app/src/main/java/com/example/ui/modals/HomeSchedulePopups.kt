@@ -347,29 +347,6 @@ fun MatchStartPopupDialog(
     val track = remember(p.leagueIdx, p.worldLeagueId, p.gradeYear) {
         GameCatalog.resolveWorldLeagueTrack(state)
     }
-    val myOvr = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId, p.role) {
-        BaseballEngine.calculateOVR(state)
-    }
-    val oppEstOvr = remember(p.leagueIdx, p.worldLeagueId, state.activeIntlEvent, state.activePostseasonStage, state.isFuturesLeague) {
-        val base = when {
-            p.leagueIdx == 0 -> 37
-            p.leagueIdx == 1 -> 42
-            p.leagueIdx == 2 -> 48
-            track.id.endsWith("_hs") -> 48
-            track.id.endsWith("_col") -> 55
-            (state.isFuturesLeague && !BaseballEngine.isAmateurLeague(state)) || p.leagueIdx == 3 -> 60
-            p.leagueIdx == 4 -> 69
-            p.leagueIdx == 5 -> 74
-            p.leagueIdx == 6 -> 73
-            else -> 80
-        }
-        val stageMod = when {
-            state.activeIntlEvent != null -> 6
-            state.activePostseasonStage != null -> 4
-            else -> 0
-        }
-        (base + stageMod).coerceIn(32, 95)
-    }
     val myTeam = if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team
     val oppTeam = state.date.nextOpponent
     val stageTitle = when {
@@ -475,31 +452,24 @@ fun MatchStartPopupDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    ClubLogoBadge(teamName = myTeam, size = 36.dp)
+                                    ClubLogoBadge(teamName = myTeam, size = 72.dp, showBanner = true)
                                     Text(
                                         text = myTeam,
-                                        fontSize = 12.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = "내 OVR $myOvr",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Black,
-                                        fontFamily = JetBrainsMonoFamily,
-                                        color = AccentLime
                                     )
                                 }
 
@@ -524,24 +494,17 @@ fun MatchStartPopupDialog(
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    ClubLogoBadge(teamName = oppTeam, size = 36.dp)
+                                    ClubLogoBadge(teamName = oppTeam, size = 72.dp, showBanner = true)
                                     Text(
                                         text = oppTeam,
-                                        fontSize = 12.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color.White,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = "상대 OVR ~$oppEstOvr",
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Black,
-                                        fontFamily = JetBrainsMonoFamily,
-                                        color = AccentCyan
                                     )
                                 }
                             }
