@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -30,7 +31,11 @@ import com.example.data.GameState
 import com.example.engine.BaseballEngine
 import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.HeroRoomCanvas
+import com.example.ui.components.MatchBadgeIcon3DCanvas
+import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.RadarChart
+import com.example.ui.components.Surface3D
+import com.example.ui.components.TrainingIcon3DCanvas
 import com.example.ui.theme.*
 import java.util.Locale
 
@@ -45,6 +50,7 @@ fun HomeScreen(
     onOpenInfo: () -> Unit,
     onOpenNews: () -> Unit,
     onOpenLeague: () -> Unit,
+    onOpenSchedule: () -> Unit = onOpenLeague,
     onToast: (String) -> Unit,
     onRehabInjury: () -> Unit = {},
     autoTrainingEnabled: Boolean = false,
@@ -74,6 +80,13 @@ fun HomeScreen(
     }
     val activeClubTeam = if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team
     val brand = remember(activeClubTeam) { GameCatalog.getTeamBrand(activeClubTeam) }
+    val isAmateur = BaseballEngine.isAmateurLeague(state)
+    val isInjured = state.injuryWeeks > 0
+    val scheduleTrackPrefix = when {
+        track.id.endsWith("_hs") -> "고교"
+        track.id.endsWith("_col") -> "대학"
+        else -> track.shortName.split(" ").first()
+    }
     val dDayLabel = if (isMatchToday) {
         when {
             state.activeIntlEvent != null -> "🇰🇷 국가대표 출전!"
@@ -84,7 +97,7 @@ fun HomeScreen(
         when {
             state.activeIntlEvent != null -> "🇰🇷 국가대표 D-${d.daysToNextMatch}"
             state.activePostseasonStage != null -> "🏆 ${state.activePostseasonStage} D-${d.daysToNextMatch}"
-            else -> "${league.name.split(" ").first()}까지 D-${d.daysToNextMatch}"
+            else -> "${scheduleTrackPrefix}까지 D-${d.daysToNextMatch}"
         }
     }
 
@@ -100,7 +113,8 @@ fun HomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(256.dp)
+                    .height(262.dp)
+                    .shadow(8.dp, spotColor = Color.Black)
             ) {
                 val powerStatVal = effStatsMap["power"] ?: 20
                 val weatherOpt = remember(state.weatherName) {
@@ -113,6 +127,7 @@ fun HomeScreen(
                     pos = p.pos,
                     condition = r.condition,
                     teamColor = Color(brand.accentHex),
+                    teamSecondaryColor = Color(brand.secondaryHex),
                     jerseyNumber = p.jerseyNumber,
                     teamCode = brand.code,
                     ovr = ovr,
@@ -121,7 +136,7 @@ fun HomeScreen(
                     weatherBottomColor = Color(weatherOpt.skyBottomHex)
                 )
 
-                // Top Overlay: Date + Sound Toggle + Currencies
+                // Top Overlay: Date + League Pill + Money Pill (sound & dia removed for clean viewport)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -129,7 +144,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = "${d.month}/${d.day} (${dowNames.getOrElse(d.dow) { "일" }}) ${d.timeSlot}",
                             fontSize = 16.sp,
@@ -140,20 +155,23 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Surface(
-                                color = Color(0xCC1E2633),
-                                shape = RoundedCornerShape(4.dp),
-                                modifier = Modifier
-                                    .testTag("home_league_pill")
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable(onClick = onOpenLeague)
+                            Surface3D(
+                                cornerRadius = 6.dp,
+                                topColor = Color(0xFF253247),
+                                bottomColor = Color(0xFF121926),
+                                borderColor = Color(0xFF3B82F6),
+                                lipColor = Color(0xFF06090F),
+                                lipDepth = 2.dp,
+                                elevation = 3.dp,
+                                modifier = Modifier.testTag("home_league_pill"),
+                                onClick = onOpenSchedule
                             ) {
                                 Text(
                                     text = "${track.countryFlag} ${track.shortName} (${track.gamesPerSeason}G)",
                                     fontSize = 8.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color(0xFF93C5FD),
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                             Text(
@@ -163,22 +181,32 @@ fun HomeScreen(
                                 color = Color(0xFFD1D5DB)
                             )
                             if (state.activeIntlEvent != null) {
-                                Surface(
-                                    color = Color(0xFFDC2626),
-                                    shape = RoundedCornerShape(4.dp)
+                                Surface3D(
+                                    cornerRadius = 5.dp,
+                                    topColor = Color(0xFFEF4444),
+                                    bottomColor = Color(0xFF991B1B),
+                                    borderColor = Color(0xFFFCA5A5),
+                                    lipColor = Color(0xFF450A0A),
+                                    lipDepth = 2.dp,
+                                    elevation = 3.dp
                                 ) {
                                     Text(
                                         text = "🇰🇷 국가대표",
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                     )
                                 }
-                            } else if (state.isFuturesLeague) {
-                                Surface(
-                                    color = Color(0xFF7C3AED),
-                                    shape = RoundedCornerShape(4.dp),
+                            } else if (state.isFuturesLeague && !isAmateur) {
+                                Surface3D(
+                                    cornerRadius = 5.dp,
+                                    topColor = Color(0xFF8B5CF6),
+                                    bottomColor = Color(0xFF5B21B6),
+                                    borderColor = Color(0xFFC4B5FD),
+                                    lipColor = Color(0xFF2E1065),
+                                    lipDepth = 2.dp,
+                                    elevation = 3.dp,
                                     modifier = Modifier.testTag("home_futures_badge")
                                 ) {
                                     Text(
@@ -186,96 +214,73 @@ fun HomeScreen(
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                     )
                                 }
                             } else if (state.activePostseasonStage != null) {
-                                Surface(
-                                    color = Color(0xFFB45309),
-                                    shape = RoundedCornerShape(4.dp)
+                                Surface3D(
+                                    cornerRadius = 5.dp,
+                                    topColor = Color(0xFFD97706),
+                                    bottomColor = Color(0xFF92400E),
+                                    borderColor = AccentGold,
+                                    lipColor = Color(0xFF451A03),
+                                    lipDepth = 2.dp,
+                                    elevation = 3.dp
                                 ) {
                                     Text(
                                         text = "🏆 ${state.activePostseasonStage}",
                                         fontSize = 8.5.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color.White,
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                     )
                                 }
                             }
                         }
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface3D(
+                        modifier = Modifier.testTag("home_money_pill"),
+                        cornerRadius = 20.dp,
+                        topColor = Color(0xFF1B202E),
+                        bottomColor = Color(0xFF0A0D14),
+                        borderColor = Color(0x33FFFFFF),
+                        lipColor = Color(0xFF040508),
+                        lipDepth = 2.dp,
+                        elevation = 5.dp
                     ) {
-                        Surface(
-                            modifier = Modifier
-                                .testTag("sound_toggle_button")
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable(onClick = onToggleSound),
-                            color = Color(0xB80A0B0E),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (state.soundEnabled) Color(0x66B4F51E) else BorderColor
-                            )
-                        ) {
-                            Text(
-                                text = if (state.soundEnabled) "🔊" else "🔇",
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-
-                        Surface(
-                            color = Color(0xB80A0B0E),
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, Color(0x1AFFFFFF))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "🪙 ${GameCatalog.formatNumber(r.money)}",
-                                    color = AccentGold,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = JetBrainsMonoFamily
-                                )
-                                Text(
-                                    text = "💎 ${r.dia}",
-                                    color = AccentCyan,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = JetBrainsMonoFamily
-                                )
-                            }
-                        }
+                        Text(
+                            text = "🪙 ${GameCatalog.formatNumber(r.money)}",
+                            color = AccentGold,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = JetBrainsMonoFamily,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                        )
                     }
                 }
 
-                // Compact Top-Left Status Badges (kept clear of center 3D player & right radar)
+                // Balanced Top-Left Status Badges (rival badge removed; clear center 3D character)
                 val natStatusLabel = remember(ovr, state.seasonStats, state.player.leagueIdx, state.player.worldLeagueId, state.player.role) {
                     BaseballEngine.getNationalTeamSelectionStatus(state, ovr)
                 }
                 Column(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(start = 12.dp, top = 48.dp)
-                        .widthIn(max = 172.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .padding(start = 12.dp, top = 54.dp)
+                        .widthIn(max = 152.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onToast("감독/코치 집중 케어: 훈련 경험치 +10% 적용 중") },
-                        color = Color(0xCC14161C),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color(0x59FFC107))
+                    Surface3D(
+                        cornerRadius = 7.dp,
+                        topColor = Color(0xD82F2510),
+                        bottomColor = Color(0xD8171106),
+                        borderColor = AccentGold.copy(alpha = 0.72f),
+                        lipColor = Color(0xFF0A0703),
+                        lipDepth = 2.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentGold,
+                        onClick = { onToast("감독/코치 집중 케어: 훈련 경험치 +10% 적용 중") }
                     ) {
                         Text(
                             text = "✦ 코치 1:1 ⓘ",
@@ -284,17 +289,20 @@ fun HomeScreen(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                         )
                     }
-                    Surface(
-                        modifier = Modifier
-                            .testTag("home_nat_badge")
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onOpenLeague),
-                        color = Color(0xCC0D1B2A),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color(0x6638BDF8))
+                    Surface3D(
+                        modifier = Modifier.testTag("home_nat_badge"),
+                        cornerRadius = 7.dp,
+                        topColor = Color(0xD8102A42),
+                        bottomColor = Color(0xD8081624),
+                        borderColor = AccentSky.copy(alpha = 0.72f),
+                        lipColor = Color(0xFF040A12),
+                        lipDepth = 2.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentSky,
+                        onClick = onOpenLeague
                     ) {
                         Text(
                             text = natStatusLabel,
@@ -303,42 +311,24 @@ fun HomeScreen(
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                        )
-                    }
-                    Surface(
-                        modifier = Modifier
-                            .testTag("home_rival_badge")
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable {
-                                onToast("라이벌 ${state.rivalName} (OVR ${state.rivalOvr}) · 매년 시즌 종료 시 함께 성장합니다!")
-                            },
-                        color = Color(0xCC221014),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color(0x66EF4444))
-                    ) {
-                        Text(
-                            text = "⚔️ ${state.rivalName} (OVR ${state.rivalOvr})",
-                            color = Color(0xFFFECACA),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                         )
                     }
                     val activeBuff = remember(state.activeBuffId) { BaseballEngine.getActiveBuff(state) }
                     if (activeBuff != null) {
-                        Surface(
-                            modifier = Modifier
-                                .testTag("home_buff_badge")
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    onToast("일일 컨디션 버프 적용 중: ${activeBuff.label} (매 타임슬롯 변경)")
-                                },
-                            color = Color(0xCC122618),
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, AccentLime.copy(alpha = 0.65f))
+                        Surface3D(
+                            modifier = Modifier.testTag("home_buff_badge"),
+                            cornerRadius = 7.dp,
+                            topColor = Color(0xD8153320),
+                            bottomColor = Color(0xD80A1A10),
+                            borderColor = AccentLime.copy(alpha = 0.78f),
+                            lipColor = Color(0xFF050E08),
+                            lipDepth = 2.dp,
+                            elevation = 4.dp,
+                            glowColor = AccentLime,
+                            onClick = {
+                                onToast("일일 컨디션 버프 적용 중: ${activeBuff.label} (매 타임슬롯 변경)")
+                            }
                         ) {
                             Text(
                                 text = "⚡ ${activeBuff.label}",
@@ -347,21 +337,25 @@ fun HomeScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
                             )
                         }
                     }
                 }
 
-                // 5-axis Radar Widget
-                Surface(
+                // 5-axis Radar Widget (3D floating pod balanced on top-right)
+                Surface3D(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(end = 10.dp, top = 44.dp)
-                        .clickable(onClick = onOpenInfo),
-                    color = Color(0xBF0C0E12),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0x14FFFFFF))
+                        .padding(end = 12.dp, top = 48.dp),
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xE0181E2B),
+                    bottomColor = Color(0xE00B0E15),
+                    borderColor = Color(0x33FFFFFF),
+                    lipColor = Color(0xFF04060A),
+                    lipDepth = 3.dp,
+                    elevation = 6.dp,
+                    onClick = onOpenInfo
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -386,14 +380,16 @@ fun HomeScreen(
                     verticalAlignment = Alignment.Bottom
                 ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                        Surface(
-                            modifier = Modifier
-                                .testTag("team_emblem_badge")
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = onOpenLeague),
-                            color = Color(0xB80A0B0E),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, Color(0x44FFFFFF))
+                        Surface3D(
+                            modifier = Modifier.testTag("team_emblem_badge"),
+                            cornerRadius = 9.dp,
+                            topColor = Color(0xCC1E2638),
+                            bottomColor = Color(0xCC0D111A),
+                            borderColor = Color(0x66FFFFFF),
+                            lipColor = Color(0xFF04060A),
+                            lipDepth = 2.dp,
+                            elevation = 4.dp,
+                            onClick = onOpenLeague
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
@@ -420,7 +416,16 @@ fun HomeScreen(
                                 fontWeight = FontWeight.Black,
                                 color = Color.White
                             )
-                            Surface(color = AccentLime, shape = RoundedCornerShape(4.dp)) {
+                            Surface3D(
+                                cornerRadius = 5.dp,
+                                topColor = Color(0xFFD6FF47),
+                                bottomColor = Color(0xFF8CC910),
+                                borderColor = Color(0xFFEFFF9E),
+                                lipColor = Color(0xFF4F7007),
+                                lipDepth = 2.dp,
+                                elevation = 3.dp,
+                                glowColor = AccentLime
+                            ) {
                                 Text(
                                     text = p.pos,
                                     color = BgMain,
@@ -432,10 +437,14 @@ fun HomeScreen(
                         }
                     }
 
-                    Surface(
-                        color = Color(0xC70A0B0E),
-                        shape = RoundedCornerShape(9.dp),
-                        border = BorderStroke(1.dp, Color(0x14FFFFFF))
+                    Surface3D(
+                        cornerRadius = 10.dp,
+                        topColor = Color(0xE0181D2A),
+                        bottomColor = Color(0xE00A0C12),
+                        borderColor = Color(0x2EFFFFFF),
+                        lipColor = Color(0xFF040508),
+                        lipDepth = 2.dp,
+                        elevation = 5.dp
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -461,25 +470,31 @@ fun HomeScreen(
             HorizontalDivider(color = BorderColor)
         }
 
-        // 2. v15 선수 컨디션 리포트 (스카우팅 바 디자인 체력 / 동기 / 컨디션 & 회복)
+        // 2. v15 선수 컨디션 리포트 (체력 / 동기부여 / 컨디션 & 경기력 보정 & 회복)
         item {
+            val formImpactPct = (((r.condition - 50) * 0.20 + (r.motivation - 50) * 0.18)).toInt()
+            val formSign = if (formImpactPct >= 0) "+$formImpactPct%" else "$formImpactPct%"
             val formLabel = when {
-                r.condition >= 80 && r.hp >= 60 -> "최상의 리듬"
-                r.hp < 35 -> "피로 누적 주의"
-                else -> "안정적 컨디션"
+                r.condition >= 80 && r.motivation >= 75 && r.hp >= 55 -> "절정의 폼 ($formSign)"
+                r.hp < 35 || r.condition < 40 || r.motivation < 35 -> "컨디션 난조 ($formSign)"
+                else -> "경기력 $formSign"
             }
             val formColor = when {
-                r.condition >= 80 && r.hp >= 60 -> Color(0xFF34D399)
-                r.hp < 35 -> Color(0xFFF87171)
+                r.condition >= 80 && r.motivation >= 75 && r.hp >= 55 -> Color(0xFF34D399)
+                r.hp < 35 || r.condition < 40 || r.motivation < 35 -> Color(0xFFF87171)
                 else -> AccentCyan
             }
-            Surface(
-                color = BgCard,
-                shape = RoundedCornerShape(11.dp),
-                border = BorderStroke(1.dp, BorderColor),
+            Surface3D(
+                cornerRadius = 12.dp,
+                topColor = Color(0xFF1E2332),
+                bottomColor = Color(0xFF10131C),
+                borderColor = BorderColor,
+                lipColor = Color(0xFF05070B),
+                lipDepth = 4.dp,
+                elevation = 6.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("home_status_strip")
             ) {
                 Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
@@ -498,10 +513,14 @@ fun HomeScreen(
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
-                            Surface(
-                                color = formColor.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(5.dp),
-                                border = BorderStroke(1.dp, formColor.copy(alpha = 0.55f))
+                            Surface3D(
+                                cornerRadius = 6.dp,
+                                topColor = formColor.copy(alpha = 0.25f),
+                                bottomColor = Color(0xFF0C1018),
+                                borderColor = formColor.copy(alpha = 0.7f),
+                                lipColor = Color(0xFF05070B),
+                                lipDepth = 1.5.dp,
+                                elevation = 2.dp
                             ) {
                                 Text(
                                     text = formLabel,
@@ -512,14 +531,16 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        Surface(
-                            modifier = Modifier
-                                .testTag("recover_button")
-                                .clip(RoundedCornerShape(7.dp))
-                                .clickable(onClick = onRecoverClick),
-                            color = if (isMatchToday) Color(0xFF151821) else Color(0xFF1A2412),
-                            shape = RoundedCornerShape(7.dp),
-                            border = BorderStroke(1.dp, if (isMatchToday) BorderColor else AccentLime)
+                        Surface3D(
+                            modifier = Modifier.testTag("recover_button"),
+                            cornerRadius = 8.dp,
+                            topColor = if (isMatchToday) Color(0xFF1B1F2B) else Color(0xFF283A14),
+                            bottomColor = if (isMatchToday) Color(0xFF10131B) else Color(0xFF162109),
+                            borderColor = if (isMatchToday) BorderColor else AccentLime,
+                            lipColor = if (isMatchToday) Color(0xFF07090E) else Color(0xFF476407),
+                            lipDepth = 2.dp,
+                            elevation = 3.dp,
+                            onClick = onRecoverClick
                         ) {
                             Text(
                                 text = if (isMatchToday) "잠금" else "회복",
@@ -539,7 +560,7 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         MiniStatusGauge("체력", r.hp, r.maxHp, if (r.hp < 35) Color(0xFFEF4444) else Color(0xFF10B981), Modifier.weight(1f))
-                        MiniStatusGauge("동기", r.motivation, 100, AccentGold, Modifier.weight(1f))
+                        MiniStatusGauge("동기부여", r.motivation, 100, AccentGold, Modifier.weight(1f))
                         MiniStatusGauge("컨디션", r.condition, 100, AccentCyan, Modifier.weight(1f))
                     }
                 }
@@ -548,14 +569,18 @@ fun HomeScreen(
 
         // 2.2. 경기일정 잠금 / 훈련 가능 상태 배너 + 자동훈련 모드 버튼
         item {
-            Surface(
+            Surface3D(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 7.dp)
+                    .padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
                     .testTag("matchday_status_banner"),
-                color = if (isMatchToday) Color(0x22EAB308) else Color(0x1822C55E),
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, if (isMatchToday) AccentGold else Color(0x5522C55E))
+                cornerRadius = 10.dp,
+                topColor = if (isMatchToday) Color(0xFF2C240E) else Color(0xFF11261A),
+                bottomColor = if (isMatchToday) Color(0xFF181408) else Color(0xFF0A160F),
+                borderColor = if (isMatchToday) AccentGold else Color(0x6622C55E),
+                lipColor = Color(0xFF05070B),
+                lipDepth = 3.dp,
+                elevation = 4.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -566,26 +591,33 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = when {
+                            isInjured -> "🚑 부상 재활 중 (${state.injuryWeeks}주) · 훈련 제한"
                             isMatchToday -> "🏟️ 공식 경기일 (D-0)"
                             isTransferOpen -> "🟢 협상 개방 · D-${d.daysToNextMatch}"
                             else -> "✅ 훈련 가능 · D-${d.daysToNextMatch}"
                         },
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (isMatchToday) Color(0xFFFDE047) else Color(0xFF86EFAC),
+                        color = when {
+                            isInjured -> Color(0xFFFCA5A5)
+                            isMatchToday -> Color(0xFFFDE047)
+                            else -> Color(0xFF86EFAC)
+                        },
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(Modifier.width(6.dp))
-                    Surface(
-                        color = if (autoTrainingEnabled) AccentLime else Color(0xFF1A2230),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, if (autoTrainingEnabled) AccentLime else AccentCyan.copy(alpha = 0.65f)),
-                        modifier = Modifier
-                            .testTag("auto_training_toggle_button")
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable(onClick = onToggleAutoTraining)
+                    Surface3D(
+                        cornerRadius = 7.dp,
+                        topColor = if (autoTrainingEnabled) Color(0xFFD6FF47) else Color(0xFF222D3F),
+                        bottomColor = if (autoTrainingEnabled) Color(0xFF8EC910) else Color(0xFF121824),
+                        borderColor = if (autoTrainingEnabled) AccentLime else AccentCyan.copy(alpha = 0.65f),
+                        lipColor = if (autoTrainingEnabled) Color(0xFF4C6E07) else Color(0xFF070A10),
+                        lipDepth = 2.dp,
+                        elevation = 3.dp,
+                        modifier = Modifier.testTag("auto_training_toggle_button"),
+                        onClick = onToggleAutoTraining
                     ) {
                         Text(
                             text = if (autoTrainingEnabled) "🤖 자동훈련 ON" else "▶ 자동훈련",
@@ -599,12 +631,15 @@ fun HomeScreen(
                     }
                     if (isMatchToday) {
                         Spacer(Modifier.width(6.dp))
-                        Surface(
-                            color = AccentGold,
-                            shape = RoundedCornerShape(5.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .clickable(onClick = onMatchClick)
+                        Surface3D(
+                            cornerRadius = 6.dp,
+                            topColor = Color(0xFFFFD54F),
+                            bottomColor = Color(0xFFD97706),
+                            borderColor = Color(0xFFFFF59D),
+                            lipColor = Color(0xFF78350F),
+                            lipDepth = 2.dp,
+                            elevation = 3.dp,
+                            onClick = onMatchClick
                         ) {
                             Text(
                                 text = "출전 ▶",
@@ -631,18 +666,24 @@ fun HomeScreen(
             ) {
                 val rosterLabel = when {
                     state.mode == "MANAGER" -> "👔 감독/구단주 (${state.managerProspectName} OVR ${state.managerProspectOvr})"
+                    isAmateur -> if (track.id.endsWith("_col")) "🎓 대학 주전 로스터" else "🏫 고교 주전 로스터"
                     state.isFuturesLeague -> "2군(퓨처스) 조정중"
                     else -> "1군 주전 로스터"
                 }
                 val rosterColor = when {
                     state.mode == "MANAGER" -> AccentGold
-                    state.isFuturesLeague -> AccentGold
-                    else -> AccentLime
+                    isAmateur -> AccentEmerald
+                    state.isFuturesLeague -> AccentOrange
+                    else -> AccentEmerald
                 }
-                Surface(
-                    color = Color(0xFF101826),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, rosterColor.copy(alpha = 0.55f))
+                Surface3D(
+                    cornerRadius = 7.dp,
+                    topColor = Color(0xFF142434),
+                    bottomColor = Color(0xFF0A131C),
+                    borderColor = rosterColor.copy(alpha = 0.72f),
+                    lipColor = Color(0xFF04080D),
+                    lipDepth = 2.dp,
+                    elevation = 3.dp
                 ) {
                     Text(
                         text = rosterLabel,
@@ -652,30 +693,38 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
-                Surface(
-                    color = if (state.injuryWeeks > 0) Color(0x28EF4444) else Color(0x2238BDF8),
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, if (state.injuryWeeks > 0) Color(0xFFEF4444) else Color(0x6638BDF8))
+                Surface3D(
+                    cornerRadius = 7.dp,
+                    topColor = if (state.injuryWeeks > 0) Color(0xFF3A161A) else Color(0xFF11263B),
+                    bottomColor = if (state.injuryWeeks > 0) Color(0xFF1E0A0C) else Color(0xFF081420),
+                    borderColor = if (state.injuryWeeks > 0) AccentRed else AccentSky.copy(alpha = 0.7f),
+                    lipColor = Color(0xFF04070C),
+                    lipDepth = 2.dp,
+                    elevation = 3.dp
                 ) {
                     Text(
                         text = if (state.injuryWeeks > 0) "🚑 부상 재활 (${state.injuryWeeks}주)" else "건강 양호",
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (state.injuryWeeks > 0) Color(0xFFFCA5A5) else AccentCyan,
+                        color = if (state.injuryWeeks > 0) Color(0xFFFCA5A5) else AccentSky,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                     )
                 }
                 if (state.mode == "PLAYER" && p.age >= 38) {
-                    Surface(
-                        color = Color(0x288B5CF6),
-                        shape = RoundedCornerShape(6.dp),
-                        border = BorderStroke(1.dp, Color(0x888B5CF6))
+                    Surface3D(
+                        cornerRadius = 7.dp,
+                        topColor = Color(0xFF281942),
+                        bottomColor = Color(0xFF140B24),
+                        borderColor = AccentPurple,
+                        lipColor = Color(0xFF090412),
+                        lipDepth = 2.dp,
+                        elevation = 3.dp
                     ) {
                         Text(
                             text = "⏳ 에이징 (${p.age}세)",
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFC4B5FD),
+                            color = Color(0xFFD8B4FE),
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -694,40 +743,33 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
+                Surface3D(
                     modifier = Modifier
                         .weight(1.7f)
                         .minimumInteractiveComponentSize()
-                        .testTag("next_match_card")
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onMatchClick),
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, if (isMatchToday) AccentLime else BorderColor)
+                        .testTag("next_match_card"),
+                    cornerRadius = 11.dp,
+                    topColor = if (isMatchToday) Color(0xFF2B3814) else Color(0xFF1E2332),
+                    bottomColor = if (isMatchToday) Color(0xFF151C09) else Color(0xFF10131C),
+                    borderColor = if (isMatchToday) AccentLime else BorderColor,
+                    lipColor = if (isMatchToday) Color(0xFF476407) else Color(0xFF05070B),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    onClick = onMatchClick
                 ) {
                     Row(
-                        modifier = Modifier
-                            .background(
-                                if (isMatchToday) Brush.linearGradient(listOf(Color(0x29B4F51E), BgCard))
-                                else Brush.linearGradient(listOf(BgCard, BgCard))
-                            )
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(AccentLime),
+                                .size(32.dp)
+                                .shadow(4.dp, RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = if (isMatchToday) "PLAY" else "📅",
-                                color = BgMain,
-                                fontSize = if (isMatchToday) 9.sp else 13.sp,
-                                fontWeight = FontWeight.Black
-                            )
+                            MatchBadgeIcon3DCanvas(isMatchToday = isMatchToday)
                         }
                         Column {
                             Text(
@@ -749,16 +791,19 @@ fun HomeScreen(
                     }
                 }
 
-                Surface(
+                Surface3D(
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
-                        .testTag("news_ticker_card")
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onOpenNews),
-                    color = BgCard,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, BorderColor)
+                        .testTag("news_ticker_card"),
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF1E2332),
+                    bottomColor = Color(0xFF10131C),
+                    borderColor = BorderColor,
+                    lipColor = Color(0xFF05070B),
+                    lipDepth = 3.dp,
+                    elevation = 4.dp,
+                    onClick = onOpenNews
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
@@ -776,19 +821,22 @@ fun HomeScreen(
                     }
                 }
 
-                Surface(
+                Surface3D(
                     modifier = Modifier
                         .width(44.dp)
                         .minimumInteractiveComponentSize()
-                        .testTag("reroll_button")
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable(onClick = onRerollClick),
-                    color = Color(0xFF1B1528),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFF3B2863))
+                        .testTag("reroll_button"),
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF2A2040),
+                    bottomColor = Color(0xFF151022),
+                    borderColor = Color(0xFF4C3380),
+                    lipColor = Color(0xFF090612),
+                    lipDepth = 3.dp,
+                    elevation = 4.dp,
+                    onClick = onRerollClick
                 ) {
                     Column(
-                        modifier = Modifier.padding(vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -799,37 +847,65 @@ fun HomeScreen(
             }
         }
 
-        // 4. 훈련 4종 카드 리스트 (세션 크기 20% 축소 + Lv.1~10 랜덤 경험치 바)
+        // 4. 훈련 4종 카드 리스트 (세로 높이 10% 확대 + Lv.1~10 랜덤 경험치 바 + 3D 벡터 아이콘)
         itemsIndexed(state.currentTrainings) { index, tr ->
             val isHeal = tr.hpDelta > 0
-            val iconEmoji = when {
-                tr.isEvent -> "🤝"
-                tr.money > 0L -> "💰"
-                isHeal -> "🎧"
-                else -> "⚾"
+            val iconKind = when {
+                tr.isEvent -> "event"
+                tr.money > 0L -> "money"
+                isHeal -> "heal"
+                else -> "train"
+            }
+            val iconAccent = when {
+                tr.isEvent -> AccentGold
+                tr.money > 0L -> AccentEmerald
+                isHeal -> AccentSky
+                index % 2 == 0 -> AccentIndigo
+                else -> AccentPurple
+            }
+            val cardTopCol = when {
+                tr.isEvent -> Color(0xFF332612)
+                tr.money > 0L -> Color(0xFF1A2A24)
+                isHeal -> Color(0xFF162738)
+                index % 2 == 0 -> Color(0xFF1D2335)
+                else -> Color(0xFF231E36)
+            }
+            val cardBotCol = when {
+                tr.isEvent -> Color(0xFF1A1207)
+                tr.money > 0L -> Color(0xFF0B1612)
+                isHeal -> Color(0xFF0A141F)
+                index % 2 == 0 -> Color(0xFF0F131E)
+                else -> Color(0xFF120F1F)
+            }
+            val cardBorderCol = when {
+                tr.isEvent -> AccentGold.copy(alpha = 0.75f)
+                tr.money > 0L -> AccentEmerald.copy(alpha = 0.62f)
+                isHeal -> AccentSky.copy(alpha = 0.62f)
+                index % 2 == 0 -> AccentIndigo.copy(alpha = 0.55f)
+                else -> AccentPurple.copy(alpha = 0.55f)
             }
             val isMaxLv = tr.lv >= 10
             val reqXp = tr.reqXp.coerceAtLeast(1)
             val xpRatio = if (isMaxLv) 1f else (tr.prog.toFloat() / reqXp).coerceIn(0.02f, 1f)
-            Surface(
+            Surface3D(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 1.5.dp)
-                    .heightIn(min = 48.dp)
-                    .testTag("train_card_$index")
-                    .clip(RoundedCornerShape(9.dp))
-                    .clickable { onTrainClick(index) },
-                color = Color.Transparent,
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(1.dp, if (tr.isEvent) Color(0x80FBBF24) else BorderColor)
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .heightIn(min = 54.dp)
+                    .testTag("train_card_$index"),
+                cornerRadius = 11.dp,
+                topColor = cardTopCol,
+                bottomColor = cardBotCol,
+                borderColor = cardBorderCol,
+                lipColor = Color(0xFF05070B),
+                lipDepth = 3.dp,
+                elevation = 5.dp,
+                onClick = { onTrainClick(index) }
             ) {
                 Row(
                     modifier = Modifier
-                        .background(
-                            if (tr.isEvent) Brush.horizontalGradient(listOf(Color(0x14FBBF24), BgCard))
-                            else Brush.horizontalGradient(listOf(BgCard, BgCard))
-                        )
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .fillMaxWidth()
+                        .padding(horizontal = 9.dp, vertical = 6.5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -840,12 +916,12 @@ fun HomeScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(22.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(Color(0x14FFFFFF)),
+                                .size(28.dp)
+                                .shadow(3.dp, RoundedCornerShape(7.dp), spotColor = iconAccent)
+                                .clip(RoundedCornerShape(7.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(text = iconEmoji, fontSize = 11.sp)
+                            TrainingIcon3DCanvas(kind = iconKind, accentColor = iconAccent)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
@@ -858,7 +934,7 @@ fun HomeScreen(
                                 Text(
                                     text = tr.title,
                                     fontSize = 10.5.sp,
-                                    lineHeight = 13.sp,
+                                    lineHeight = 13.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -866,9 +942,13 @@ fun HomeScreen(
                                 )
                                 if (tr.lv > 0) {
                                     val bonusPct = BaseballEngine.getTrainingLevelBonusPct(tr.lv)
-                                    Surface(
-                                        color = if (isMaxLv) Color(0x28FACC15) else if (tr.lv >= 5) Color(0x22B4F51E) else Color(0x16FFFFFF),
-                                        shape = RoundedCornerShape(4.dp)
+                                    Surface3D(
+                                        cornerRadius = 5.dp,
+                                        topColor = if (isMaxLv) Color(0xFF3E3112) else if (tr.lv >= 5) Color(0xFF283A14) else Color(0xFF202A3D),
+                                        bottomColor = Color(0xFF0D1119),
+                                        borderColor = if (isMaxLv) AccentGold else if (tr.lv >= 5) AccentLime else AccentCyan.copy(alpha = 0.5f),
+                                        lipDepth = 1.5.dp,
+                                        elevation = 2.dp
                                     ) {
                                         Text(
                                             text = if (isMaxLv) "Lv.10 MAX" else "Lv.${tr.lv}",
@@ -877,7 +957,7 @@ fun HomeScreen(
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFamily = NumericFontFamily,
                                             color = if (isMaxLv) AccentGold else if (tr.lv >= 5) AccentLime else AccentCyan,
-                                            modifier = Modifier.padding(horizontal = 3.dp, vertical = 0.5.dp)
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                         )
                                     }
                                     if (bonusPct > 0) {
@@ -892,36 +972,28 @@ fun HomeScreen(
                                     }
                                 }
                             }
-                            Spacer(Modifier.height(1.dp))
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = tr.desc,
                                 fontSize = 9.sp,
-                                lineHeight = 11.sp,
+                                lineHeight = 11.5.sp,
                                 color = TextSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             if (tr.lv > 0) {
-                                Spacer(Modifier.height(2.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(Color(0xFF1F2937))
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(xpRatio)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(if (isMaxLv) AccentGold else AccentLime)
-                                        )
-                                    }
+                                    ProgressBar3D(
+                                        progress = xpRatio,
+                                        fillColors = if (isMaxLv) listOf(Color(0xFFFDE68A), AccentGold) else listOf(AccentLime, Color(0xFF65A30D)),
+                                        height = 4.dp,
+                                        cornerRadius = 2.dp,
+                                        modifier = Modifier.weight(1f)
+                                    )
                                     Text(
                                         text = if (isMaxLv) "MAX" else "${tr.prog}/${reqXp} XP",
                                         fontSize = 8.sp,
@@ -936,6 +1008,7 @@ fun HomeScreen(
                     Spacer(Modifier.width(5.dp))
                     Text(
                         text = when {
+                            isInjured -> "재활잠금"
                             isMatchToday -> "경기우선"
                             isHeal -> "HP ▲"
                             else -> "HP ▼"
@@ -943,6 +1016,7 @@ fun HomeScreen(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = when {
+                            isInjured -> AccentRed
                             isMatchToday -> TextSecondary
                             isHeal -> AccentLime
                             else -> AccentRed
@@ -954,16 +1028,21 @@ fun HomeScreen(
 
         if (state.injuryWeeks > 0) {
             item {
-                Surface(
-                    onClick = onRehabInjury,
-                    color = Color(0xFF281214),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, AccentRed),
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF3E181B),
+                    bottomColor = Color(0xFF210B0D),
+                    borderColor = AccentRed,
+                    lipColor = Color(0xFF0E0405),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    glowColor = AccentRed,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp, vertical = 4.dp)
                         .minimumInteractiveComponentSize()
-                        .testTag("home_rehab_button")
+                        .testTag("home_rehab_button"),
+                    onClick = onRehabInjury
                 ) {
                     Row(
                         modifier = Modifier
@@ -972,8 +1051,8 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("🏥 부상 집중 재활", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFCA5A5))
-                        Text("잔여 ${state.injuryWeeks}주 단축", fontSize = 10.sp, fontFamily = NumericFontFamily, color = AccentGold)
+                        Text("🏥 부상 재활 자동 건너뛰기 · 다음 일정 이동", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFCA5A5))
+                        Text("잔여 ${state.injuryWeeks}주 스킵", fontSize = 10.sp, fontFamily = NumericFontFamily, color = AccentGold)
                     }
                 }
             }
@@ -1036,21 +1115,13 @@ private fun MiniStatusGauge(
                 fontFamily = JetBrainsMonoFamily
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(7.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFF0A0F1C))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(animRatio)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Brush.horizontalGradient(tierGradient))
-            )
-        }
+        ProgressBar3D(
+            progress = animRatio,
+            fillColors = tierGradient,
+            height = 7.dp,
+            cornerRadius = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 

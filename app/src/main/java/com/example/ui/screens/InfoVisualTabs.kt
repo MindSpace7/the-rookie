@@ -71,10 +71,14 @@ internal fun SkillsSubContent(
             }
         }
         item {
-            Surface(
-                color = Color(0xFF0E131D),
-                shape = RoundedCornerShape(9.dp),
-                border = BorderStroke(1.dp, BorderColor),
+            Surface3D(
+                cornerRadius = 10.dp,
+                topColor = Color(0xFF182030),
+                bottomColor = Color(0xFF0C1018),
+                borderColor = BorderColor,
+                lipColor = Color(0xFF05070B),
+                lipDepth = 3.dp,
+                elevation = 4.dp,
                 modifier = Modifier.fillMaxWidth().testTag("skill_codex_bar")
             ) {
                 Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
@@ -97,20 +101,13 @@ internal fun SkillsSubContent(
                         )
                     }
                     Spacer(Modifier.height(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(BgTrack)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth((discoveredCount.toFloat() / totalCatalogSize).coerceIn(0f, 1f))
-                                .background(AccentCyan)
-                        )
-                    }
+                    ProgressBar3D(
+                        progress = (discoveredCount.toFloat() / totalCatalogSize).coerceIn(0f, 1f),
+                        fillColors = listOf(Color(0xFF0284C7), AccentCyan),
+                        height = 6.dp,
+                        cornerRadius = 3.dp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -173,9 +170,16 @@ internal fun SkillsSubContent(
                             fontWeight = FontWeight.Bold
                         )
                         Spacer(Modifier.height(6.dp))
-                        Surface(color = Color(0xFF0E1015), shape = RoundedCornerShape(8.dp)) {
+                        Surface3D(
+                            cornerRadius = 10.dp,
+                            topColor = Color(0xFF1A2232),
+                            bottomColor = Color(0xFF0E131D),
+                            borderColor = AccentSky.copy(alpha = 0.35f),
+                            elevation = 4.dp,
+                            lipDepth = 2.dp
+                        ) {
                             Column(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("등급별 출현 확률 테이블", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("등급별 출현 확률 테이블", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = AccentSky)
                                 Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = "C급: 80.0% · B급: 10.0% · A급: 7.9% · S급: 1.0% · SS급: 0.1%\n(고수익 알바/명성 수익 향상 카드 포함)",
@@ -243,10 +247,13 @@ internal fun SkillsSubContent(
                             )
                         }
                         Spacer(Modifier.height(8.dp))
-                        Surface(
-                            color = Color(0xFF0E1015),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, BorderColor),
+                        Surface3D(
+                            cornerRadius = 10.dp,
+                            topColor = if (canCombine) Color(0xFF231F14) else Color(0xFF181D27),
+                            bottomColor = Color(0xFF0D1016),
+                            borderColor = if (canCombine) AccentGold.copy(alpha = 0.55f) else BorderColor,
+                            elevation = 4.dp,
+                            lipDepth = 2.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -311,18 +318,30 @@ private fun SkillVisualCard(
     modifier: Modifier = Modifier,
     onAction: () -> Unit
 ) {
-    Surface(
+    val gradeGlow = when (skill.grade) {
+        "SS" -> GradeSS
+        "S" -> GradeS
+        "A" -> GradeA
+        else -> null
+    }
+    Surface3D(
         modifier = modifier,
-        color = BgCard,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (equipped) AccentLime else BorderColor)
+        cornerRadius = 11.dp,
+        topColor = if (equipped) Color(0xFF233015) else Color(0xFF1D2230),
+        bottomColor = if (equipped) Color(0xFF131B0A) else Color(0xFF0F121A),
+        borderColor = if (equipped) AccentLime else (gradeGlow?.copy(alpha = 0.55f) ?: BorderColor),
+        lipColor = if (equipped) Color(0xFF476407) else Color(0xFF05070B),
+        lipDepth = 3.5.dp,
+        elevation = if (equipped || gradeGlow != null) 6.dp else 4.dp,
+        glowColor = gradeGlow,
+        perspectiveTiltX = if (equipped) -1.5f else 0f
     ) {
         Column(modifier = Modifier.padding(6.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
             ) {
                 SkillCardArtCanvas(grade = skill.grade, iconType = skill.icon)
                 Row(
@@ -335,7 +354,14 @@ private fun SkillVisualCard(
                 ) {
                     GradeBadge(skill.grade)
                     if (topRightTag.isNotEmpty()) {
-                        Surface(color = Color(0xCC0A0B0E), shape = RoundedCornerShape(4.dp)) {
+                        Surface3D(
+                            cornerRadius = 4.dp,
+                            topColor = Color(0xFF161C26),
+                            bottomColor = Color(0xFF0A0C12),
+                            borderColor = AccentLime.copy(alpha = 0.45f),
+                            lipDepth = 1.dp,
+                            elevation = 2.dp
+                        ) {
                             Text(
                                 text = topRightTag,
                                 fontSize = 8.5.sp,
@@ -346,10 +372,13 @@ private fun SkillVisualCard(
                         }
                     }
                 }
-                Surface(
-                    color = Color(0xD10A0B0E),
-                    shape = RoundedCornerShape(4.dp),
-                    border = BorderStroke(1.dp, Color(0x4DB4F51E)),
+                Surface3D(
+                    cornerRadius = 4.dp,
+                    topColor = Color(0xFF151C26),
+                    bottomColor = Color(0xFF090C11),
+                    borderColor = Color(0x66B4F51E),
+                    lipDepth = 1.dp,
+                    elevation = 2.dp,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(3.dp)
@@ -423,27 +452,35 @@ internal fun ItemsSubContent(
                         val owned = eq.id in state.ownedItems
                         val equipped = state.equippedItems[eq.slot] == eq.id
                         val bonusStr = eq.bonus.entries.joinToString(", ") { (k, v) -> "${GameCatalog.getStatKoreanName(k)} +$v" }
-                        Surface(
+                        Surface3D(
                             modifier = Modifier.weight(1f),
-                            color = BgCard,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, if (equipped) AccentLime else BorderColor)
+                            cornerRadius = 11.dp,
+                            topColor = if (equipped) Color(0xFF233015) else Color(0xFF1D2230),
+                            bottomColor = if (equipped) Color(0xFF131B0A) else Color(0xFF0F121A),
+                            borderColor = if (equipped) AccentLime else BorderColor,
+                            lipColor = if (equipped) Color(0xFF476407) else Color(0xFF05070B),
+                            lipDepth = 3.dp,
+                            elevation = if (equipped) 6.dp else 4.dp
                         ) {
                             Column(modifier = Modifier.padding(6.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(28.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .height(46.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(Color(0xFF0D0F14))
                                 ) {
                                     EquipArtCanvas(slot = eq.slot, grade = eq.grade)
                                     Box(modifier = Modifier.align(Alignment.TopStart).padding(3.dp)) {
                                         GradeBadge(eq.grade)
                                     }
-                                    Surface(
-                                        color = Color(0xBF0A0B0E),
-                                        shape = RoundedCornerShape(4.dp),
+                                    Surface3D(
+                                        cornerRadius = 4.dp,
+                                        topColor = Color(0xFF151A24),
+                                        bottomColor = Color(0xFF090B10),
+                                        borderColor = if (equipped) AccentLime.copy(alpha = 0.55f) else BorderColor,
+                                        lipDepth = 1.dp,
+                                        elevation = 2.dp,
                                         modifier = Modifier.align(Alignment.TopEnd).padding(3.dp)
                                     ) {
                                         Text(
@@ -500,10 +537,14 @@ internal fun ItemsSubContent(
                             val unlocked = lv > 0
                             val nextOvr = def.reqOvr + lv * def.stepOvr
                             val nextFans = def.reqFans + lv * def.stepFans
-                            Surface(
-                                color = if (unlocked) Color(0xFF0E1F29) else BgSub,
-                                shape = RoundedCornerShape(9.dp),
-                                border = BorderStroke(1.dp, if (isMax) AccentGold else if (unlocked) AccentCyan else BorderColor),
+                            Surface3D(
+                                cornerRadius = 10.dp,
+                                topColor = if (unlocked) Color(0xFF142A38) else Color(0xFF1B202E),
+                                bottomColor = if (unlocked) Color(0xFF0A141D) else Color(0xFF0D1018),
+                                borderColor = if (isMax) AccentGold else if (unlocked) AccentCyan else BorderColor,
+                                lipColor = Color(0xFF05070B),
+                                lipDepth = 2.5.dp,
+                                elevation = 4.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -524,9 +565,13 @@ internal fun ItemsSubContent(
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = if (unlocked) AccentCyan else Color.White
                                             )
-                                            Surface(
-                                                color = if (isMax) Color(0x33FACC15) else if (unlocked) Color(0x3338BDF8) else Color(0x18FFFFFF),
-                                                shape = RoundedCornerShape(4.dp)
+                                            Surface3D(
+                                                cornerRadius = 5.dp,
+                                                topColor = if (isMax) Color(0xFF3E3112) else if (unlocked) Color(0xFF173145) else Color(0xFF202534),
+                                                bottomColor = Color(0xFF0C1018),
+                                                borderColor = if (isMax) AccentGold else if (unlocked) AccentCyan else BorderColor,
+                                                lipDepth = 1.dp,
+                                                elevation = 2.dp
                                             ) {
                                                 Text(
                                                     text = if (unlocked) "Lv.$lv/${def.maxLevel}" else "미해금",
@@ -558,10 +603,13 @@ internal fun ItemsSubContent(
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    Surface(
-                                        color = if (isMax) Color(0x28FACC15) else if (unlocked) Color(0x3338BDF8) else Color(0x14FFFFFF),
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = BorderStroke(1.dp, if (isMax) AccentGold else if (unlocked) AccentCyan else BorderColor)
+                                    Surface3D(
+                                        cornerRadius = 8.dp,
+                                        topColor = if (isMax) Color(0xFF3E3112) else if (unlocked) Color(0xFF173145) else Color(0xFF1F2432),
+                                        bottomColor = Color(0xFF0B0E16),
+                                        borderColor = if (isMax) AccentGold else if (unlocked) AccentCyan else BorderColor,
+                                        lipDepth = 2.dp,
+                                        elevation = 3.dp
                                     ) {
                                         Text(
                                             text = when {
@@ -637,24 +685,32 @@ internal fun ItemsSubContent(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { (idx, fac) ->
                         val owned = fac.id in state.ownedFacilities
-                        Surface(
+                        Surface3D(
                             modifier = Modifier.weight(1f),
-                            color = BgCard,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, if (owned) Color(0x66B4F51E) else BorderColor)
+                            cornerRadius = 11.dp,
+                            topColor = if (owned) Color(0xFF1F2B14) else Color(0xFF1D2230),
+                            bottomColor = if (owned) Color(0xFF11190A) else Color(0xFF0F121A),
+                            borderColor = if (owned) Color(0x88B4F51E) else BorderColor,
+                            lipColor = Color(0xFF05070B),
+                            lipDepth = 3.dp,
+                            elevation = 4.dp
                         ) {
                             Column(modifier = Modifier.padding(6.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(28.dp)
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .height(46.dp)
+                                        .clip(RoundedCornerShape(8.dp))
                                         .background(Color(0xFF0D0F14))
                                 ) {
                                     FacilityArtCanvas(index = idx)
-                                    Surface(
-                                        color = Color(0xBF0A0B0E),
-                                        shape = RoundedCornerShape(4.dp),
+                                    Surface3D(
+                                        cornerRadius = 4.dp,
+                                        topColor = Color(0xFF171D28),
+                                        bottomColor = Color(0xFF090B10),
+                                        borderColor = BorderColor,
+                                        lipDepth = 1.dp,
+                                        elevation = 2.dp,
                                         modifier = Modifier.align(Alignment.TopStart).padding(3.dp)
                                     ) {
                                         Text(
@@ -665,9 +721,13 @@ internal fun ItemsSubContent(
                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                         )
                                     }
-                                    Surface(
-                                        color = Color(0xD10A0B0E),
-                                        shape = RoundedCornerShape(4.dp),
+                                    Surface3D(
+                                        cornerRadius = 4.dp,
+                                        topColor = Color(0xFF192216),
+                                        bottomColor = Color(0xFF0A0D09),
+                                        borderColor = AccentLime.copy(alpha = 0.45f),
+                                        lipDepth = 1.dp,
+                                        elevation = 2.dp,
                                         modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp)
                                     ) {
                                         Text(

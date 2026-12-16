@@ -33,6 +33,7 @@ import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SectionBox
+import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 import java.util.Locale
 
@@ -110,13 +111,16 @@ fun NewsArchiveModal(
             ) {
                 categories.forEach { cat ->
                     val active = selectedCategory == cat
-                    Surface(
-                        color = if (active) AccentLimeDim else BgCard,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, if (active) AccentLime else BorderColor),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { selectedCategory = cat }
+                    Surface3D(
+                        cornerRadius = 14.dp,
+                        topColor = if (active) Color(0xFF283814) else Color(0xFF1D2230),
+                        bottomColor = if (active) Color(0xFF141D0A) else Color(0xFF0E121A),
+                        borderColor = if (active) AccentLime else BorderColor,
+                        lipColor = if (active) Color(0xFF476407) else Color(0xFF05070B),
+                        lipDepth = 2.dp,
+                        elevation = if (active) 4.dp else 2.dp,
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                        onClick = { selectedCategory = cat }
                     ) {
                         Text(
                             text = cat,
@@ -140,7 +144,14 @@ fun NewsArchiveModal(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(color = Color(0x22B4F51E), shape = RoundedCornerShape(6.dp)) {
+                        Surface3D(
+                            cornerRadius = 6.dp,
+                            topColor = Color(0xFF263514),
+                            bottomColor = Color(0xFF121A09),
+                            borderColor = AccentLime.copy(alpha = 0.6f),
+                            lipDepth = 1.5.dp,
+                            elevation = 2.dp
+                        ) {
                             Text(
                                 text = selected.category,
                                 color = AccentLime,
@@ -168,14 +179,16 @@ fun NewsArchiveModal(
             ) {
                 itemsIndexed(filteredArticles) { idx, article ->
                     val isCurrent = idx == selectedIdx
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { selectedIdx = idx },
-                        color = if (isCurrent) Color(0xFF1A2212) else BgCard,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (isCurrent) AccentLime else BorderColor)
+                    Surface3D(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 11.dp,
+                        topColor = if (isCurrent) Color(0xFF243115) else Color(0xFF1C2130),
+                        bottomColor = if (isCurrent) Color(0xFF131A0A) else Color(0xFF0E121B),
+                        borderColor = if (isCurrent) AccentLime else BorderColor,
+                        lipColor = if (isCurrent) Color(0xFF476407) else Color(0xFF05070B),
+                        lipDepth = 2.5.dp,
+                        elevation = if (isCurrent) 5.dp else 3.dp,
+                        onClick = { selectedIdx = idx }
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Row(
@@ -290,14 +303,18 @@ fun LeagueSystemModal(
                     )
                     filters.forEach { (key, label) ->
                         val active = selectedFilter == key
-                        Surface(
-                            color = if (active) AccentLimeDim else BgCard,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, if (active) AccentLime else BorderColor),
+                        Surface3D(
+                            cornerRadius = 16.dp,
+                            topColor = if (active) Color(0xFF283814) else Color(0xFF1D2230),
+                            bottomColor = if (active) Color(0xFF141D0A) else Color(0xFF0E121A),
+                            borderColor = if (active) AccentLime else BorderColor,
+                            lipColor = if (active) Color(0xFF476407) else Color(0xFF05070B),
+                            lipDepth = 2.dp,
+                            elevation = if (active) 4.dp else 2.dp,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { selectedFilter = key }
-                                .testTag("league_filter_$key")
+                                .minimumInteractiveComponentSize()
+                                .testTag("league_filter_$key"),
+                            onClick = { selectedFilter = key }
                         ) {
                             Text(
                                 text = label,
@@ -336,9 +353,13 @@ fun LeagueSystemModal(
                                             color = AccentCyan,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Surface(
-                                            color = Color(0x28A3E635),
-                                            shape = RoundedCornerShape(5.dp)
+                                        Surface3D(
+                                            cornerRadius = 5.dp,
+                                            topColor = Color(0xFF263514),
+                                            bottomColor = Color(0xFF121A09),
+                                            borderColor = AccentLime.copy(alpha = 0.55f),
+                                            lipDepth = 1.dp,
+                                            elevation = 2.dp
                                         ) {
                                             Text(
                                                 text = "KBO·MLB·NPB·고교·대학",
@@ -357,10 +378,13 @@ fun LeagueSystemModal(
                                         lineHeight = 15.sp
                                     )
                                     Spacer(Modifier.height(6.dp))
-                                    Surface(
-                                        color = if (isNatSelected) Color(0xFF132413) else Color(0xFF101624),
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = BorderStroke(1.dp, if (isNatSelected) AccentLime else BorderColor),
+                                    Surface3D(
+                                        cornerRadius = 9.dp,
+                                        topColor = if (isNatSelected) Color(0xFF1A311A) else Color(0xFF161D2D),
+                                        bottomColor = if (isNatSelected) Color(0xFF0C180C) else Color(0xFF0B0F18),
+                                        borderColor = if (isNatSelected) AccentLime else BorderColor,
+                                        lipDepth = 2.dp,
+                                        elevation = 3.dp,
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Text(
@@ -378,13 +402,13 @@ fun LeagueSystemModal(
                                     Spacer(Modifier.height(8.dp))
                                     natRanking.forEach { entry ->
                                         val isTop3 = entry.rank <= 3
-                                        Surface(
-                                            color = if (entry.isMe) Color(0x22B4F51E) else Color(0xFF0C1018),
-                                            shape = RoundedCornerShape(7.dp),
-                                            border = BorderStroke(
-                                                1.dp,
-                                                if (entry.isMe) AccentLime else Color(0xFF1E2432)
-                                            ),
+                                        Surface3D(
+                                            cornerRadius = 8.dp,
+                                            topColor = if (entry.isMe) Color(0xFF233015) else Color(0xFF141926),
+                                            bottomColor = if (entry.isMe) Color(0xFF121A09) else Color(0xFF0A0D14),
+                                            borderColor = if (entry.isMe) AccentLime else Color(0xFF242D42),
+                                            lipDepth = 2.dp,
+                                            elevation = if (entry.isMe) 4.dp else 2.dp,
                                             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
                                         ) {
                                             Row(
@@ -407,9 +431,13 @@ fun LeagueSystemModal(
                                                         color = if (isTop3) AccentLime else TextMuted,
                                                         modifier = Modifier.width(16.dp)
                                                     )
-                                                    Surface(
-                                                        color = Color(0xFF1D2436),
-                                                        shape = RoundedCornerShape(4.dp)
+                                                    Surface3D(
+                                                        cornerRadius = 4.dp,
+                                                        topColor = Color(0xFF263047),
+                                                        bottomColor = Color(0xFF121826),
+                                                        borderColor = AccentCyan.copy(alpha = 0.4f),
+                                                        lipDepth = 1.dp,
+                                                        elevation = 1.dp
                                                     ) {
                                                         Text(
                                                             text = entry.league,
@@ -481,10 +509,13 @@ fun LeagueSystemModal(
                                                 "한국" -> "🇰🇷"
                                                 else -> "🇹🇼"
                                             }
-                                            Surface(
-                                                color = if (isKr) Color(0x22B4F51E) else Color(0xFF0C1018),
-                                                shape = RoundedCornerShape(8.dp),
-                                                border = BorderStroke(1.dp, if (isKr) AccentLime else Color(0xFF1E2432)),
+                                            Surface3D(
+                                                cornerRadius = 9.dp,
+                                                topColor = if (isKr) Color(0xFF233015) else Color(0xFF141926),
+                                                bottomColor = if (isKr) Color(0xFF121A09) else Color(0xFF090C14),
+                                                borderColor = if (isKr) AccentLime else Color(0xFF242D42),
+                                                lipDepth = 2.dp,
+                                                elevation = 3.dp,
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(
@@ -542,16 +573,19 @@ fun LeagueSystemModal(
                                     ) {
                                         countryTabs.forEach { (code, label) ->
                                             val active = selectedCountry == code
-                                            Surface(
-                                                color = if (active) Color(0xFF0E2936) else BgSub,
-                                                shape = RoundedCornerShape(8.dp),
-                                                border = BorderStroke(1.dp, if (active) AccentCyan else BorderColor),
+                                            Surface3D(
+                                                cornerRadius = 8.dp,
+                                                topColor = if (active) Color(0xFF153647) else Color(0xFF1A202D),
+                                                bottomColor = if (active) Color(0xFF0A1B26) else Color(0xFF0E121B),
+                                                borderColor = if (active) AccentCyan else BorderColor,
+                                                lipColor = Color(0xFF05070B),
+                                                lipDepth = 2.dp,
+                                                elevation = if (active) 4.dp else 2.dp,
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .minimumInteractiveComponentSize()
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { selectedCountry = code }
-                                                    .testTag("ctab_$code")
+                                                    .testTag("ctab_$code"),
+                                                onClick = { selectedCountry = code }
                                             ) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
@@ -630,14 +664,18 @@ fun LeagueSystemModal(
                                                     )
                                                 }
                                                 unlocked -> {
-                                                    Surface(
-                                                        color = AccentLime,
-                                                        shape = RoundedCornerShape(7.dp),
+                                                    Surface3D(
+                                                        cornerRadius = 7.dp,
+                                                        topColor = Color(0xFFD6FF47),
+                                                        bottomColor = Color(0xFF8CC910),
+                                                        borderColor = Color(0xFFEFFF9E),
+                                                        lipColor = Color(0xFF4F7007),
+                                                        lipDepth = 2.dp,
+                                                        elevation = 3.dp,
                                                         modifier = Modifier
                                                             .minimumInteractiveComponentSize()
-                                                            .clip(RoundedCornerShape(7.dp))
-                                                            .clickable { onMoveWorldLeague(track.id) }
-                                                            .testTag("move_league_${track.id}")
+                                                            .testTag("move_league_${track.id}"),
+                                                        onClick = { onMoveWorldLeague(track.id) }
                                                     ) {
                                                         Text(
                                                             text = "이동",
@@ -698,10 +736,13 @@ fun LeagueSystemModal(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.Top
                                         ) {
-                                            Surface(
-                                                color = if (isHeld) Color(0xFF14532D) else Color(0xFF1F2937),
-                                                shape = RoundedCornerShape(4.dp),
-                                                border = BorderStroke(1.dp, if (isHeld) AccentLime else BorderColor)
+                                            Surface3D(
+                                                cornerRadius = 5.dp,
+                                                topColor = if (isHeld) Color(0xFF1D6B3C) else Color(0xFF232C3C),
+                                                bottomColor = if (isHeld) Color(0xFF0E381F) else Color(0xFF111620),
+                                                borderColor = if (isHeld) AccentLime else BorderColor,
+                                                lipDepth = 1.5.dp,
+                                                elevation = 2.dp
                                             ) {
                                                 Text(
                                                     text = if (isHeld) "올해 개최!" else "비개최 연도",
@@ -733,9 +774,13 @@ fun LeagueSystemModal(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                             verticalAlignment = Alignment.Top
                                         ) {
-                                            Surface(
-                                                color = if (tr.stage == "HIGH") Color(0xFF1E3A8A) else Color(0xFF7C2D12),
-                                                shape = RoundedCornerShape(4.dp)
+                                            Surface3D(
+                                                cornerRadius = 5.dp,
+                                                topColor = if (tr.stage == "HIGH") Color(0xFF2563EB) else Color(0xFFB45309),
+                                                bottomColor = if (tr.stage == "HIGH") Color(0xFF1E3A8A) else Color(0xFF7C2D12),
+                                                borderColor = Color.White.copy(alpha = 0.25f),
+                                                lipDepth = 1.5.dp,
+                                                elevation = 2.dp
                                             ) {
                                                 Text(
                                                     text = if (tr.stage == "HIGH") "고교" else "프로",
@@ -767,9 +812,13 @@ fun LeagueSystemModal(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Surface(
-                                        color = if (isMyLeague) AccentLime else Color(0xFF232834),
-                                        shape = RoundedCornerShape(6.dp)
+                                    Surface3D(
+                                        cornerRadius = 6.dp,
+                                        topColor = if (isMyLeague) Color(0xFFD6FF47) else Color(0xFF2A3142),
+                                        bottomColor = if (isMyLeague) Color(0xFF8CC910) else Color(0xFF151923),
+                                        borderColor = if (isMyLeague) Color(0xFFEFFF9E) else BorderColor,
+                                        lipDepth = 1.5.dp,
+                                        elevation = 2.dp
                                     ) {
                                         Text(
                                             text = "Tier ${league.tier} · ${league.country}",
@@ -803,10 +852,14 @@ fun LeagueSystemModal(
                             ) {
                                 league.teams.forEach { team ->
                                     val isMe = isMyLeague && team == currentTeam
-                                    Surface(
-                                        color = if (isMe) Color(0xFF1F2B13) else Color(0xFF10131A),
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = BorderStroke(1.dp, if (isMe) AccentLime else BorderColor)
+                                    Surface3D(
+                                        cornerRadius = 9.dp,
+                                        topColor = if (isMe) Color(0xFF263517) else Color(0xFF181E2B),
+                                        bottomColor = if (isMe) Color(0xFF141D0B) else Color(0xFF0B0E15),
+                                        borderColor = if (isMe) AccentLime else BorderColor,
+                                        lipColor = if (isMe) Color(0xFF476407) else Color(0xFF04060A),
+                                        lipDepth = 2.dp,
+                                        elevation = if (isMe) 4.dp else 2.dp
                                     ) {
                                         Row(
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),

@@ -351,6 +351,7 @@ class SaveRepository(private val context: Context) {
                 investments = normalizedInvestments,
                 mode = normalizedMode,
                 almaMater = normalizedAlmaMater,
+                isFuturesLeague = if (safeLeagueIdx <= 2 || normalizedWorldLeagueId in setOf("kr_hs", "kr_col", "jp_hs", "jp_col", "us_hs", "us_col")) false else state.isFuturesLeague,
                 injuryWeeks = state.injuryWeeks.coerceAtLeast(0),
                 slumpScore = state.slumpScore.coerceAtLeast(0),
                 managerProspectName = normalizedProspectName,
@@ -377,7 +378,7 @@ class SaveRepository(private val context: Context) {
                 agentClauseType = state.agentClauseType.ifBlank { "기본 연봉 계약" },
                 careerLevel = state.careerLevel.coerceAtLeast(1),
                 careerExp = state.careerExp.coerceAtLeast(0),
-                careerNextExp = state.careerNextExp.coerceAtLeast(1200),
+                careerNextExp = state.careerNextExp.coerceAtLeast(3600),
                 publicOpinion = state.publicOpinion.coerceIn(0, 100),
                 clubTrust = state.clubTrust.coerceIn(0, 100),
                 lastMediaHeadline = state.lastMediaHeadline.ifBlank { "개막 미디어데이 인터뷰 완료" },
@@ -409,7 +410,9 @@ class SaveRepository(private val context: Context) {
                 legends20Index = if (GameCatalog.LEGENDS_20_DB.isNotEmpty()) {
                     ((state.legends20Index % GameCatalog.LEGENDS_20_DB.size) + GameCatalog.LEGENDS_20_DB.size) % GameCatalog.LEGENDS_20_DB.size
                 } else 0,
-                selectedUniverseOrigin = state.selectedUniverseOrigin.ifBlank { normalizedWorldLeagueId }
+                selectedUniverseOrigin = state.selectedUniverseOrigin.ifBlank { normalizedWorldLeagueId },
+                yearStartStats = state.yearStartStats.ifEmpty { state.stats.toMap() },
+                yearlyStatHistory = state.yearlyStatHistory
             )
             return BaseballEngine.syncAutoInvestments(migrated).first
         }

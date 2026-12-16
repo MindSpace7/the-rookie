@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
@@ -26,7 +27,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -37,12 +45,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.GameCatalog
 import com.example.engine.BaseballEngine
+import com.example.ui.components.MajorEventPopupDialog
 import com.example.ui.components.ToastBanner
 import com.example.ui.modals.CareerNegotiationModal
 import com.example.ui.modals.CreatePlayerModal
 import com.example.ui.modals.DeleteCharacterConfirmModal
 import com.example.ui.modals.HallOfFameModal
+import com.example.ui.modals.LeagueSchedulePopupDialog
 import com.example.ui.modals.LeagueSystemModal
+import com.example.ui.modals.MatchStartPopupDialog
 import com.example.ui.modals.RetirementModal
 import com.example.ui.modals.MatchSimulationModal
 import com.example.ui.modals.NewsArchiveModal
@@ -219,6 +230,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenInfo = { viewModel.switchMainTab(MainTab.INFO) },
                             onOpenNews = viewModel::openNewsModal,
                             onOpenLeague = viewModel::openLeagueModal,
+                            onOpenSchedule = viewModel::openLeagueSchedulePopup,
                             onToast = viewModel::showToast,
                             onRehabInjury = viewModel::rehabInjurySession,
                             autoTrainingEnabled = uiState.autoTrainingEnabled,
@@ -400,6 +412,34 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             onDismiss = viewModel::closeDeleteConfirmModal
         )
     }
+
+    if (uiState.showLeagueSchedulePopup) {
+        LeagueSchedulePopupDialog(
+            state = state,
+            onOpenFullLeagueSystem = {
+                viewModel.closeLeagueSchedulePopup()
+                viewModel.openLeagueModal()
+            },
+            onStartMatchIfReady = viewModel::openMatchStartPopup,
+            onDismiss = viewModel::closeLeagueSchedulePopup
+        )
+    }
+
+    if (uiState.showMatchStartPopup) {
+        MatchStartPopupDialog(
+            state = state,
+            onStartMatch = viewModel::confirmStartMatch,
+            onDismiss = viewModel::closeMatchStartPopup
+        )
+    }
+
+    uiState.majorEventQueue.firstOrNull()?.let { alert ->
+        MajorEventPopupDialog(
+            alert = alert,
+            remainingCount = (uiState.majorEventQueue.size - 1).coerceAtLeast(0),
+            onDismiss = viewModel::dismissMajorEventAlert
+        )
+    }
 }
 
 @Composable
@@ -416,10 +456,19 @@ private fun RookieBottomNav(
         Triple(MainTab.SETTINGS, Icons.Outlined.Settings, "설정")
     )
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Color(0xF50E1016),
-        border = BorderStroke(0.5.dp, BorderColor)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(12.dp, spotColor = Color.Black)
+            .background(Brush.verticalGradient(listOf(Color(0xFF171B26), Color(0xFF0A0C12))))
+            .drawBehind {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.14f),
+                    start = Offset(0f, 1f),
+                    end = Offset(size.width, 1f),
+                    strokeWidth = 1.5f
+                )
+            }
     ) {
         Box(
             modifier = Modifier
@@ -431,19 +480,72 @@ private fun RookieBottomNav(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 520.dp)
-                    .height(56.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
+                    .height(60.dp)
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 navItems.forEach { (tab, icon, label) ->
                     val selected = activeTab == tab
                     val tag = "nav_${tab.name.lowercase()}"
+                    val keyShape = RoundedCornerShape(11.dp)
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
                             .minimumInteractiveComponentSize()
                             .testTag(tag)
+                            .graphicsLayer {
+                                cameraDistance = 12f * density
+                                translationY = if (selected) -3.dp.toPx() else 0f
+                                rotationX = if (selected) 5f else 0f
+                            }
+                            .then(
+                                if (selected) {
+                                    Modifier
+                                        .shadow(8.dp, keyShape, spotColor = AccentLime.copy(alpha = 0.55f))
+                                        .drawBehind {
+                                            drawRoundRect(
+                                                color = Color(0xFF476407),
+                                                topLeft = Offset(0f, 3.dp.toPx()),
+                                                size = Size(size.width, size.height - 1.dp.toPx()),
+                                                cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx())
+                                            )
+                                        }
+                                        .padding(bottom = 3.dp)
+                                        .clip(keyShape)
+                                        .background(Brush.verticalGradient(listOf(Color(0xFF324618), Color(0xFF151C0A))))
+                                        .drawBehind {
+                                            drawLine(
+                                                color = AccentLime.copy(alpha = 0.65f),
+                                                start = Offset(6.dp.toPx(), 1.5f),
+                                                end = Offset(size.width - 6.dp.toPx(), 1.5f),
+                                                strokeWidth = 2f
+                                            )
+                                        }
+                                } else {
+                                    Modifier
+                                        .drawBehind {
+                                            drawRoundRect(
+                                                color = Color(0xFF05070B),
+                                                topLeft = Offset(0f, 2.dp.toPx()),
+                                                size = Size(size.width, size.height - 1.dp.toPx()),
+                                                cornerRadius = CornerRadius(11.dp.toPx(), 11.dp.toPx())
+                                            )
+                                        }
+                                        .padding(bottom = 2.dp)
+                                        .clip(keyShape)
+                                        .background(Brush.verticalGradient(listOf(Color(0xFF1A202D), Color(0xFF0D1017))))
+                                        .drawBehind {
+                                            drawLine(
+                                                color = Color.White.copy(alpha = 0.12f),
+                                                start = Offset(6.dp.toPx(), 1.2f),
+                                                end = Offset(size.width - 6.dp.toPx(), 1.2f),
+                                                strokeWidth = 1.2f
+                                            )
+                                        }
+                                }
+                            )
                             .clickable { onSelectTab(tab) },
                         contentAlignment = Alignment.Center
                     ) {
@@ -453,7 +555,7 @@ private fun RookieBottomNav(
                                     imageVector = icon,
                                     contentDescription = label,
                                     tint = if (selected) AccentLime else TextSecondary,
-                                    modifier = Modifier.size(21.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 if (tab == MainTab.GOALS && hasGoalBadge) {
                                     Box(
@@ -465,11 +567,11 @@ private fun RookieBottomNav(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(1.dp))
                             Text(
                                 text = label,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Black else FontWeight.SemiBold,
                                 color = if (selected) AccentLime else TextSecondary,
                                 maxLines = 1,
                                 softWrap = false

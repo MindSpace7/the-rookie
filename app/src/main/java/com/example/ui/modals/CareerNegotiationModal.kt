@@ -34,6 +34,7 @@ import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SectionBox
+import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -195,10 +196,13 @@ fun CareerNegotiationModal(
                     Text(sub, fontSize = 11.5.sp, color = TextSecondary)
                     if (transferReason.isNotBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Surface(
-                            color = if (isTransferOpen) Color(0x2222C55E) else Color(0x22EF4444),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, if (isTransferOpen) Color(0x6622C55E) else Color(0x66EF4444)),
+                        Surface3D(
+                            cornerRadius = 9.dp,
+                            topColor = if (isTransferOpen) Color(0xFF173824) else Color(0xFF3A161A),
+                            bottomColor = if (isTransferOpen) Color(0xFF0A1D12) else Color(0xFF1F090C),
+                            borderColor = if (isTransferOpen) Color(0xAA22C55E) else Color(0xAAEF4444),
+                            lipDepth = 2.dp,
+                            elevation = 3.dp,
                             modifier = Modifier.fillMaxWidth().testTag("transfer_window_banner")
                         ) {
                             Text(
@@ -222,10 +226,15 @@ fun CareerNegotiationModal(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // 0. v16 Live GM Acceptance Probability Bar & Quote
-                    Surface(
-                        color = Color(0xFF0C1422),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, probColor.copy(alpha = 0.65f)),
+                    Surface3D(
+                        cornerRadius = 12.dp,
+                        topColor = Color(0xFF142136),
+                        bottomColor = Color(0xFF0A101C),
+                        borderColor = probColor.copy(alpha = 0.7f),
+                        lipColor = Color(0xFF04060A),
+                        lipDepth = 3.dp,
+                        elevation = 5.dp,
+                        glowColor = probColor,
                         modifier = Modifier.fillMaxWidth().testTag("nego_prob_card")
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -249,21 +258,13 @@ fun CareerNegotiationModal(
                                     modifier = Modifier.testTag("nego_prob_text")
                                 )
                             }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(Color(0xFF060912))
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .fillMaxWidth(probWidth)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(probColor)
-                                )
-                            }
+                            com.example.ui.components.ProgressBar3D(
+                                progress = probWidth,
+                                fillColors = listOf(probColor, probColor.copy(alpha = 0.7f)),
+                                height = 8.dp,
+                                cornerRadius = 4.dp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                             Text(
                                 text = preview.gmQuote,
                                 fontSize = 11.sp,
@@ -277,17 +278,21 @@ fun CareerNegotiationModal(
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(offers, key = { it.id }) { off ->
                             val isSelected = off.id == selectedOffer.id
-                            Surface(
-                                modifier = Modifier
-                                    .width(196.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable {
-                                        selectedOfferId = off.id
-                                        onClearClauseProposal()
-                                    },
-                                color = if (isSelected) Color(0xFF1A2212) else BgCard,
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(if (isSelected) 2.dp else 1.dp, if (isSelected) AccentLime else BorderColor)
+                            Surface3D(
+                                cornerRadius = 13.dp,
+                                topColor = if (isSelected) Color(0xFF243315) else Color(0xFF1D2230),
+                                bottomColor = if (isSelected) Color(0xFF131C0B) else Color(0xFF0F121B),
+                                borderColor = if (isSelected) AccentLime else BorderColor,
+                                lipColor = if (isSelected) Color(0xFF476407) else Color(0xFF05070B),
+                                lipDepth = if (isSelected) 4.dp else 3.dp,
+                                elevation = if (isSelected) 7.dp else 4.dp,
+                                glowColor = if (isSelected) AccentLime else null,
+                                perspectiveTiltX = if (isSelected) -2f else 0f,
+                                modifier = Modifier.width(196.dp),
+                                onClick = {
+                                    selectedOfferId = off.id
+                                    onClearClauseProposal()
+                                }
                             ) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Row(
@@ -535,17 +540,22 @@ fun CareerNegotiationModal(
                     // 4. Club Counter-Offer Feedback Card
                     if (lastClauseProposal != null) {
                         val isAccepted = lastClauseProposal.fullyAccepted
-                        val boxColor = if (isAccepted) Color(0x1C10B981) else Color(0x1CF59E0B)
+                        val topCol = if (isAccepted) Color(0xFF133326) else Color(0xFF332610)
+                        val botCol = if (isAccepted) Color(0xFF081812) else Color(0xFF181207)
                         val borderCol = if (isAccepted) Color(0xFF10B981) else AccentGold
                         val titleText = if (isAccepted) {
                             "🎉 ${selectedOffer.team} 프런트 전면 수용! (수용률 ${lastClauseProposal.acceptProbPct}%)"
                         } else {
                             "⚠️ 구단 일부 거부 및 자동 조율 역제안 (수용률 ${lastClauseProposal.acceptProbPct}%)"
                         }
-                        Surface(
-                            color = boxColor,
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, borderCol),
+                        Surface3D(
+                            cornerRadius = 12.dp,
+                            topColor = topCol,
+                            bottomColor = botCol,
+                            borderColor = borderCol,
+                            lipDepth = 3.dp,
+                            elevation = 5.dp,
+                            glowColor = borderCol,
                             modifier = Modifier.fillMaxWidth().testTag("clause_proposal_result")
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
@@ -559,7 +569,14 @@ fun CareerNegotiationModal(
 
                 // Dedicated Sticky Footer (never obscured by bottom navigation or keyboard)
                 HorizontalDivider(color = BorderColor)
-                Surface(color = Color(0xFF0E131D)) {
+                Surface3D(
+                    cornerRadius = 0.dp,
+                    topColor = Color(0xFF131926),
+                    bottomColor = Color(0xFF090C13),
+                    borderColor = BorderColor,
+                    lipDepth = 0.dp,
+                    elevation = 8.dp
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -624,15 +641,17 @@ private fun DetailedClauseRow(
     color: Color = Color.White,
     onToggle: () -> Unit
 ) {
-    Surface(
-        color = Color(0xFF0D111A),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, if (checked) AccentLime.copy(alpha = 0.6f) else Color(0xFF1E2638)),
+    Surface3D(
+        cornerRadius = 9.dp,
+        topColor = if (checked) Color(0xFF1E2914) else Color(0xFF141A27),
+        bottomColor = if (checked) Color(0xFF0F150A) else Color(0xFF0A0D15),
+        borderColor = if (checked) AccentLime.copy(alpha = 0.7f) else Color(0xFF232C40),
+        lipDepth = 2.dp,
+        elevation = if (checked) 4.dp else 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onToggle)
+            .padding(vertical = 3.dp),
+        onClick = onToggle
     ) {
         Row(
             modifier = Modifier

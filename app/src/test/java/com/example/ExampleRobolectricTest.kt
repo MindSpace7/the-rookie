@@ -41,16 +41,20 @@ class ExampleRobolectricTest {
                 composeTestRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
             }
         } catch (t: Throwable) {
-            throw AssertionError("Timed out waiting for tag '$tag'. Semantics:\n${composeTestRule.onRoot().printToString()}", t)
+            val rootsDump = composeTestRule.onAllNodes(androidx.compose.ui.test.isRoot()).printToString()
+            throw AssertionError("Timed out waiting for tag '$tag'. Roots:\n$rootsDump", t)
         }
         composeTestRule.waitForIdle()
     }
 
     @Test
     fun navigateAcrossTabsAndTestV2Controls() {
-        waitForTag("sound_toggle_button")
-        composeTestRule.onNodeWithTag("sound_toggle_button").assertIsDisplayed().performClick()
-        composeTestRule.waitForIdle()
+        waitForTag("home_money_pill")
+        composeTestRule.onNodeWithTag("home_money_pill").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("sound_toggle_button").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag("home_rival_badge").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithText("💎", substring = true).fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithText("동기부여").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("recover_button"))
         composeTestRule.onNodeWithTag("recover_button").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
@@ -94,7 +98,10 @@ class ExampleRobolectricTest {
         assertEquals(0, composeTestRule.onAllNodesWithTag("home_media_humble_button").fetchSemanticsNodes().size)
         assertEquals(0, composeTestRule.onAllNodesWithTag("home_v30_franchise_hub_card").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("next_match_card"))
-        composeTestRule.onNodeWithTag("next_match_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("next_match_card").assertIsDisplayed().performClick()
+        waitForTag("league_schedule_popup_dialog")
+        composeTestRule.onNodeWithTag("league_schedule_popup_close").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("nav_records").performClick()
         composeTestRule.waitForIdle()
@@ -176,7 +183,8 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("hof_modal_close").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("settings_lazy_column").performScrollToNode(hasTestTag("sound_toggle_settings_button"))
-        composeTestRule.onNodeWithTag("sound_toggle_settings_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sound_toggle_settings_button").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("settings_lazy_column").performScrollToNode(hasTestTag("quick_next_match_button"))
         composeTestRule.onNodeWithTag("quick_next_match_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("settings_lazy_column").performScrollToNode(hasTestTag("settings_v30_franchise_hub_card"))
@@ -203,10 +211,14 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("next_match_card"))
         composeTestRule.onNodeWithTag("next_match_card").assertIsDisplayed().performClick()
+        waitForTag("match_start_popup_dialog")
+        composeTestRule.onNodeWithTag("match_start_confirm_button").assertIsDisplayed().performClick()
 
         waitForTag("skip_match_button")
         composeTestRule.onNodeWithTag("linescore_table").assertIsDisplayed()
         composeTestRule.onNodeWithTag("win_prob_hud").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pitch_telemetry_label").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("mini_strike_zone_grid").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithTag("speed_1_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speed_2_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("speed_5_button").assertIsDisplayed()

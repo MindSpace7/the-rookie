@@ -22,6 +22,7 @@ import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SectionBox
+import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 import java.util.Locale
 import kotlin.math.max
@@ -84,7 +85,16 @@ fun HallOfFameModal(
                                     Text("#${p.jerseyNumber} ${p.name} · ${p.team} (${p.pos})", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
                                     Text("현재 OVR $ovr · ${p.fameRank}", fontSize = 11.sp, color = TextSecondary)
                                 }
-                                Surface(color = Color(0x28EAB308), shape = RoundedCornerShape(8.dp)) {
+                                Surface3D(
+                                    cornerRadius = 9.dp,
+                                    topColor = Color(0xFF3E3112),
+                                    bottomColor = Color(0xFF1E1708),
+                                    borderColor = AccentGold.copy(alpha = 0.8f),
+                                    lipColor = Color(0xFF423007),
+                                    lipDepth = 2.5.dp,
+                                    elevation = 4.dp,
+                                    glowColor = AccentGold
+                                ) {
                                     Column(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
@@ -95,10 +105,13 @@ fun HallOfFameModal(
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Surface(
-                                color = Color(0xFF0E131D),
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, BorderColor),
+                            Surface3D(
+                                cornerRadius = 9.dp,
+                                topColor = Color(0xFF161D2B),
+                                bottomColor = Color(0xFF0A0E16),
+                                borderColor = BorderColor,
+                                lipDepth = 2.dp,
+                                elevation = 3.dp,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -126,10 +139,14 @@ fun HallOfFameModal(
                             }
                             if (state.activePostseasonStage != null) {
                                 Spacer(Modifier.height(6.dp))
-                                Surface(
-                                    color = Color(0x26EF4444),
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, AccentRed),
+                                Surface3D(
+                                    cornerRadius = 9.dp,
+                                    topColor = Color(0xFF3E161A),
+                                    bottomColor = Color(0xFF1F0A0C),
+                                    borderColor = AccentRed,
+                                    lipDepth = 2.dp,
+                                    elevation = 4.dp,
+                                    glowColor = AccentRed,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
@@ -171,10 +188,13 @@ fun HallOfFameModal(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     pair.forEach { (label, valText) ->
-                                        Surface(
-                                            color = BgSub,
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, BorderColor),
+                                        Surface3D(
+                                            cornerRadius = 9.dp,
+                                            topColor = Color(0xFF192030),
+                                            bottomColor = Color(0xFF0C1018),
+                                            borderColor = BorderColor,
+                                            lipDepth = 2.5.dp,
+                                            elevation = 4.dp,
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Column(modifier = Modifier.padding(10.dp)) {
@@ -216,10 +236,14 @@ fun HallOfFameModal(
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     state.titles.forEach { title ->
-                                        Surface(
-                                            color = Color(0x1EEAB308),
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, Color(0x55EAB308)),
+                                        Surface3D(
+                                            cornerRadius = 9.dp,
+                                            topColor = Color(0xFF332810),
+                                            bottomColor = Color(0xFF171206),
+                                            borderColor = AccentGold.copy(alpha = 0.65f),
+                                            lipDepth = 2.dp,
+                                            elevation = 4.dp,
+                                            glowColor = AccentGold,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(

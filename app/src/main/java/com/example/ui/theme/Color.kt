@@ -16,10 +16,35 @@ val AccentCyan = Color(0xFF00D2FF)
 val AccentGold = Color(0xFFFFC107)
 val AccentRed = Color(0xFFFF4D4F)
 val AccentPurple = Color(0xFFA855F7)
+val AccentEmerald = Color(0xFF10B981)
+val AccentSky = Color(0xFF38BDF8)
+val AccentIndigo = Color(0xFF818CF8)
+val AccentRose = Color(0xFFFB7185)
+val AccentOrange = Color(0xFFFB923C)
+val AccentTeal = Color(0xFF2DD4BF)
+val AccentPink = Color(0xFFF472B6)
+
+val YearlyGrowthPalette = listOf(
+    Color(0xFF10B981), // Emerald
+    Color(0xFF38BDF8), // Sky
+    Color(0xFFFBBF24), // Amber Gold
+    Color(0xFFC084FC), // Violet
+    Color(0xFFFB7185), // Coral Rose
+    Color(0xFF2DD4BF)  // Teal
+)
+val CurrentYearGrowthColor = Color(0xFFB4F51E)
 
 val TextPrimary = Color(0xFFF5F7FA)
 val TextSecondary = Color(0xFF8E95A5)
 val TextMuted = Color(0xFF525866)
+
+// 3D Depth & Bevel Tokens
+val Surface3DTop = Color(0xFF212738)
+val Surface3DBottom = Color(0xFF0E121B)
+val BevelHighlight = Color(0x42FFFFFF)
+val BevelShadow = Color(0xD9040508)
+val TrackGrooveDark = Color(0xFF07090E)
+val TrackGrooveLight = Color(0xFF1B202C)
 
 val GradeC = Color(0xFF9CA3AF)
 val GradeB = Color(0xFF34D399)

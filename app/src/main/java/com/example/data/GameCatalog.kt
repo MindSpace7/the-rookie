@@ -399,16 +399,16 @@ object GameCatalog {
     )
 
     val TROPHIES_DB: List<TrophyItem> = listOf(
-        TrophyItem("tr_hs_win", "전국고교야구대회 우승", "고교 리그 시즌 1위 달성", 500, false),
-        TrophyItem("tr_draft_1", "신인 드래프트 1라운드 지명", "고교 졸업 후 1라운드로 프로 입단", 800, false),
-        TrophyItem("tr_kbo_rookie", "KBO 신인왕", "KBO 1군 데뷔 시즌 신인왕 수상", 1200, false),
-        TrophyItem("tr_kbo_mvp", "KBO 정규시즌 MVP", "KBO 리그 최고 선수 등극", 2000, false),
-        TrophyItem("tr_gold_glove", "골든글러브 수상 (3회)", "포지션별 최고 수비·타격상 3회 달성", 2500, false),
-        TrophyItem("tr_npb_champ", "일본 시리즈(NPB) 제패", "NPB 리그 진출 후 우승 달성", 3000, false),
-        TrophyItem("tr_mlb_allstar", "MLB 올스타 선정", "메이저리그 올스타전 출전", 4000, false),
-        TrophyItem("tr_mlb_mvp", "MLB MVP / 사이영상", "세계 최고 무대 메이저리그 MVP 또는 사이영상 수상", 6000, false),
-        TrophyItem("tr_ws_ring", "월드시리즈 챔피언 반지", "MLB 월드시리즈 우승 달성", 8000, false),
-        TrophyItem("tr_hof", "세계 야구 명예의 전당", "통산 누적 기록 레전드 기준 돌파", 15000, false)
+        TrophyItem("tr_hs_win", "전국고교야구대회 우승", "고교 리그 시즌 1위 달성", 50, false),
+        TrophyItem("tr_draft_1", "신인 드래프트 1라운드 지명", "고교 졸업 후 1라운드로 프로 입단", 80, false),
+        TrophyItem("tr_kbo_rookie", "KBO 신인왕", "KBO 1군 데뷔 시즌 신인왕 수상", 120, false),
+        TrophyItem("tr_kbo_mvp", "KBO 정규시즌 MVP", "KBO 리그 최고 선수 등극", 180, false),
+        TrophyItem("tr_gold_glove", "골든글러브 수상 (3회)", "포지션별 최고 수비·타격상 3회 달성", 220, false),
+        TrophyItem("tr_npb_champ", "일본 시리즈(NPB) 제패", "NPB 리그 진출 후 우승 달성", 280, false),
+        TrophyItem("tr_mlb_allstar", "MLB 올스타 선정", "메이저리그 올스타전 출전", 360, false),
+        TrophyItem("tr_mlb_mvp", "MLB MVP / 사이영상", "세계 최고 무대 메이저리그 MVP 또는 사이영상 수상", 500, false),
+        TrophyItem("tr_ws_ring", "월드시리즈 챔피언 반지", "MLB 월드시리즈 우승 달성", 650, false),
+        TrophyItem("tr_hof", "세계 야구 명예의 전당", "통산 누적 기록 레전드 기준 돌파", 1200, false)
     )
 
     private data class QuestTemplate(val key: String, val label: String, val unit: String, val step: Int)
@@ -433,8 +433,7 @@ object GameCatalog {
                 if (list.size >= 1000) break
                 val tier = (list.size / templates.size) + 1
                 val target = t.step * tier
-                val expReward = 80 + tier * 25
-                val giveCard = (tier % 5 == 0)
+                val expReward = 10 + tier * 3
                 list.add(
                     QuestDefinition(
                         id = qId++,
@@ -442,7 +441,7 @@ object GameCatalog {
                         statKey = t.key,
                         target = target,
                         exp = expReward,
-                        cardReward = giveCard
+                        cardReward = false
                     )
                 )
             }
@@ -993,19 +992,19 @@ object GameCatalog {
         ALL_STAT_DEFINITIONS.find { it.key == key }?.name ?: key
 
     val ONE_TIME_MISSIONS_DB: List<OneTimeMissionDef> = listOf(
-        OneTimeMissionDef("M1", "시즌 첫 안타 기록", "h", 1, 3, 100),
-        OneTimeMissionDef("M2", "시즌 첫 홈런 달성", "hr", 1, 5, 250),
-        OneTimeMissionDef("M3", "누적 팬 15,000명 돌파", "fans", 15000, 4, 300),
-        OneTimeMissionDef("M4", "투수 탈삼진 45K 돌파", "so", 45, 4, 200)
+        OneTimeMissionDef("M1", "시즌 첫 안타 기록", "h", 1, 0, 15),
+        OneTimeMissionDef("M2", "시즌 첫 홈런 달성", "hr", 1, 0, 30),
+        OneTimeMissionDef("M3", "누적 팬 15,000명 돌파", "fans", 15000, 0, 40),
+        OneTimeMissionDef("M4", "투수 탈삼진 45K 돌파", "so", 45, 0, 25)
     )
 
     val HARDCORE_ACHIEVEMENTS_DB: List<HardcoreAchievementDef> = listOf(
-        HardcoreAchievementDef("A_CYCLE", "사이클링 히트 (1회 달성)", "단일 경기 단타·2루타·3루타·홈런 달성", "cycle", 1, "히트 포 더 사이클", 15, 1500),
-        HardcoreAchievementDef("A_3030", "30-30 클럽 가입", "시즌 30홈런 & 30도루 동시 달성", "hr_sb", 30, "30-30 호타준족", 20, 2500),
-        HardcoreAchievementDef("A_4040", "40-40 클럽 가입", "시즌 40홈런 & 40도루 동시 달성", "hr_sb", 40, "40-40 레전드", 30, 4500),
-        HardcoreAchievementDef("A_5050", "50-50 클럽 가입", "시즌 50홈런 & 50도루 최초 돌파", "hr_sb", 50, "50-50 전설의 개척자", 45, 8000),
-        HardcoreAchievementDef("A_6060", "60-60 클럽 가입", "시즌 60홈런 & 60도루 불멸의 대기록", "hr_sb", 60, "60-60 야구의 신", 65, 15000),
-        HardcoreAchievementDef("A_NOHIT", "노히트노런 달성", "투수 등판 9이닝 무피안타 무실점", "nohit", 1, "언터처블 에이스", 35, 5000)
+        HardcoreAchievementDef("A_CYCLE", "사이클링 히트 (1회 달성)", "단일 경기 단타·2루타·3루타·홈런 달성", "cycle", 1, "히트 포 더 사이클", 0, 120),
+        HardcoreAchievementDef("A_3030", "30-30 클럽 가입", "시즌 30홈런 & 30도루 동시 달성", "hr_sb", 30, "30-30 호타준족", 0, 200),
+        HardcoreAchievementDef("A_4040", "40-40 클럽 가입", "시즌 40홈런 & 40도루 동시 달성", "hr_sb", 40, "40-40 레전드", 0, 350),
+        HardcoreAchievementDef("A_5050", "50-50 클럽 가입", "시즌 50홈런 & 50도루 최초 돌파", "hr_sb", 50, "50-50 전설의 개척자", 0, 600),
+        HardcoreAchievementDef("A_6060", "60-60 클럽 가입", "시즌 60홈런 & 60도루 불멸의 대기록", "hr_sb", 60, "60-60 야구의 신", 0, 1000),
+        HardcoreAchievementDef("A_NOHIT", "노히트노런 달성", "투수 등판 9이닝 무피안타 무실점", "nohit", 1, "언터처블 에이스", 0, 400)
     )
 
     val LEGENDS_20_DB: List<Legend20Entry> = listOf(

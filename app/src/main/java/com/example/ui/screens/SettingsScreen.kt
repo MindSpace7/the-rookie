@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.HorizontalDivider
 import com.example.data.GameCatalog
 import com.example.data.GameState
+import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 
 @Composable
@@ -167,13 +168,17 @@ fun SettingsScreen(
         }
 
         item {
-            Surface(
+            Surface3D(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("settings_v30_franchise_hub_card"),
-                color = BgCard,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.45f))
+                cornerRadius = 12.dp,
+                topColor = Color(0xFF1C2332),
+                bottomColor = Color(0xFF10131C),
+                borderColor = AccentCyan.copy(alpha = 0.55f),
+                lipColor = Color(0xFF05070B),
+                lipDepth = 4.dp,
+                elevation = 6.dp
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -193,19 +198,26 @@ fun SettingsScreen(
                                 color = TextSecondary
                             )
                         }
-                        Surface(
-                            onClick = onPlayPostseasonGame,
-                            color = AccentGold,
-                            shape = RoundedCornerShape(7.dp),
-                            modifier = Modifier.minimumInteractiveComponentSize().testTag("postseason_play_button")
+                        Surface3D(
+                            cornerRadius = 8.dp,
+                            topColor = Color(0xFFFFD54F),
+                            bottomColor = Color(0xFFD97706),
+                            borderColor = Color(0xFFFFF59D),
+                            lipColor = Color(0xFF78350F),
+                            lipDepth = 2.5.dp,
+                            elevation = 4.dp,
+                            glowColor = AccentGold,
+                            modifier = Modifier.minimumInteractiveComponentSize().testTag("postseason_play_button"),
+                            onClick = onPlayPostseasonGame
                         ) {
-                            Text(
-                                text = "단기전 1G",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                color = BgMain,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                            )
+                            Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "단기전 1G",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = BgMain
+                                )
+                            }
                         }
                     }
 
@@ -320,15 +332,19 @@ private fun CompactSettingsHubButton(
     active: Boolean = false,
     onClick: () -> Unit
 ) {
-    Surface(
-        onClick = onClick,
-        color = if (active) Color(0x28B4F51E) else BgSub,
-        shape = RoundedCornerShape(7.dp),
-        border = BorderStroke(1.dp, if (active) AccentLime else BorderColor),
-        modifier = modifier.minimumInteractiveComponentSize()
+    Surface3D(
+        cornerRadius = 8.dp,
+        topColor = if (active) Color(0xFF2C3B14) else Color(0xFF202534),
+        bottomColor = if (active) Color(0xFF18220A) else Color(0xFF11141D),
+        borderColor = if (active) AccentLime else BorderColor,
+        lipColor = if (active) Color(0xFF476407) else Color(0xFF06070B),
+        lipDepth = 2.dp,
+        elevation = 3.dp,
+        modifier = modifier.minimumInteractiveComponentSize(),
+        onClick = onClick
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 7.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -347,14 +363,18 @@ private fun CompactSettingsHubButton(
 private fun CompactSettingsCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
-    Surface(
+    Surface3D(
         modifier = Modifier.fillMaxWidth(),
-        color = BgCard,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, BorderColor)
+        cornerRadius = 12.dp,
+        topColor = Color(0xFF1D2230),
+        bottomColor = Color(0xFF10131B),
+        borderColor = BorderColor,
+        lipColor = Color(0xFF05070B),
+        lipDepth = 4.dp,
+        elevation = 6.dp
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
             content = content
         )
     }
@@ -370,29 +390,43 @@ private fun CompactSettingsActionButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val bg = when {
-        isPrimary -> AccentLime
-        active -> Color(0xFF1A2512)
-        else -> Color(0xFF222634)
+    val topCol = when {
+        isPrimary -> Color(0xFFD6FF47)
+        active -> Color(0xFF283615)
+        else -> Color(0xFF2B3143)
+    }
+    val botCol = when {
+        isPrimary -> Color(0xFF8CC910)
+        active -> Color(0xFF151C0B)
+        else -> Color(0xFF181C27)
     }
     val stroke = borderColor ?: when {
-        isPrimary -> AccentLime
+        isPrimary -> Color(0xFFEFFF9E)
         active -> AccentLime
-        else -> Color(0xFF32384B)
+        else -> Color(0xFF394159)
+    }
+    val lip = when {
+        isPrimary -> Color(0xFF4F7007)
+        active -> Color(0xFF395006)
+        else -> Color(0xFF080A0F)
     }
     val fg = textColor ?: when {
         isPrimary -> BgMain
         active -> AccentLime
         else -> Color.White
     }
-    Surface(
-        onClick = onClick,
+    Surface3D(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 42.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = bg,
-        border = BorderStroke(1.dp, stroke)
+        cornerRadius = 9.dp,
+        topColor = topCol,
+        bottomColor = botCol,
+        borderColor = stroke,
+        lipColor = lip,
+        lipDepth = 3.dp,
+        elevation = 4.dp,
+        onClick = onClick
     ) {
         Box(
             modifier = Modifier
@@ -403,7 +437,7 @@ private fun CompactSettingsActionButton(
             Text(
                 text = text,
                 fontSize = 11.sp,
-                fontWeight = if (isPrimary) FontWeight.ExtraBold else FontWeight.Bold,
+                fontWeight = if (isPrimary) FontWeight.Black else FontWeight.Bold,
                 color = fg,
                 maxLines = 1,
                 softWrap = false,

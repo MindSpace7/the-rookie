@@ -67,10 +67,13 @@ fun MatchSimulationModal(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Surface(
-                    color = Color(0xFF151922),
-                    shape = RoundedCornerShape(5.dp),
-                    border = BorderStroke(1.dp, BorderColor)
+                Surface3D(
+                    cornerRadius = 7.dp,
+                    topColor = Color(0xFF1A2233),
+                    bottomColor = Color(0xFF0D1119),
+                    borderColor = AccentCyan.copy(alpha = 0.55f),
+                    lipDepth = 2.dp,
+                    elevation = 3.dp
                 ) {
                     Text(
                         text = "동기 ${state.resources.motivation}% · 컨디션 ${state.resources.condition}%",
@@ -78,7 +81,7 @@ fun MatchSimulationModal(
                         fontFamily = NumericFontFamily,
                         color = AccentCyan,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                         maxLines = 1,
                         softWrap = false
                     )
@@ -102,7 +105,7 @@ fun MatchSimulationModal(
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         InningLinescoreTable(sim)
-                        WinProbabilityAndBsoHud(sim)
+                        WinProbabilityAndBsoHud(sim = sim, state = state)
                         MatchLineupSplitPanel(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
@@ -120,7 +123,7 @@ fun MatchSimulationModal(
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         InningLinescoreTable(sim)
-                        WinProbabilityAndBsoHud(sim)
+                        WinProbabilityAndBsoHud(sim = sim, state = state)
                         MatchLineupSplitPanel(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
@@ -137,7 +140,16 @@ fun MatchSimulationModal(
 
             // Dedicated Sticky Footer (always pinned and visible above system navigation bar)
             HorizontalDivider(color = BorderColor, modifier = Modifier.padding(top = 4.dp))
-            Surface(color = Color(0xFF0A0D14)) {
+            Surface3D(
+                cornerRadius = 12.dp,
+                topColor = Color(0xFF131926),
+                bottomColor = Color(0xFF080B12),
+                borderColor = BorderColor,
+                lipColor = Color(0xFF04060A),
+                lipDepth = 2.dp,
+                elevation = 6.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,10 +161,14 @@ fun MatchSimulationModal(
                             sim.myScore == sim.oppScore -> "무승부"
                             else -> "패배"
                         }
-                        Surface(
-                            color = Color(0xFF161B24),
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, AccentLime),
+                        Surface3D(
+                            cornerRadius = 10.dp,
+                            topColor = Color(0xFF1F2736),
+                            bottomColor = Color(0xFF10141D),
+                            borderColor = AccentLime,
+                            lipColor = Color(0xFF476407),
+                            lipDepth = 3.dp,
+                            elevation = 6.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("match_result_settlement_card")
@@ -171,10 +187,13 @@ fun MatchSimulationModal(
                                 }
                                 sim.postMatchInterviewMsg?.let { interview ->
                                     Spacer(Modifier.height(4.dp))
-                                    Surface(
-                                        color = Color(0xFF0E1B2A),
-                                        shape = RoundedCornerShape(6.dp),
-                                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.6f)),
+                                    Surface3D(
+                                        cornerRadius = 7.dp,
+                                        topColor = Color(0xFF14273D),
+                                        bottomColor = Color(0xFF0A1420),
+                                        borderColor = AccentCyan.copy(alpha = 0.7f),
+                                        lipDepth = 2.dp,
+                                        elevation = 3.dp,
                                         modifier = Modifier.fillMaxWidth().testTag("match_post_interview_banner")
                                     ) {
                                         Text(
@@ -346,10 +365,15 @@ fun CreatePlayerModal(
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 characterSlots.forEach { slot ->
                                     val isCurrent = slot.slotId == activeSlotId
-                                    Surface(
-                                        color = if (isCurrent) Color(0xFF1A2412) else Color(0xFF0E131D),
-                                        shape = RoundedCornerShape(8.dp),
-                                        border = BorderStroke(1.dp, if (isCurrent) AccentLime else BorderColor)
+                                    Surface3D(
+                                        cornerRadius = 9.dp,
+                                        topColor = if (isCurrent) Color(0xFF233217) else Color(0xFF171E2C),
+                                        bottomColor = if (isCurrent) Color(0xFF121B0A) else Color(0xFF0B0F18),
+                                        borderColor = if (isCurrent) AccentLime else BorderColor,
+                                        lipColor = Color(0xFF05070B),
+                                        lipDepth = 2.5.dp,
+                                        elevation = if (isCurrent) 5.dp else 3.dp,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -503,10 +527,13 @@ fun CreatePlayerModal(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("🎲 초기 능력치 (1:1 실제 반영)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                            Surface(
-                                color = Color(0x22B4F51E),
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, AccentLime.copy(alpha = 0.6f))
+                            Surface3D(
+                                cornerRadius = 7.dp,
+                                topColor = Color(0xFF233215),
+                                bottomColor = Color(0xFF111A09),
+                                borderColor = AccentLime.copy(alpha = 0.7f),
+                                lipDepth = 2.dp,
+                                elevation = 3.dp
                             ) {
                                 Text(
                                     text = "예상 OVR $draftOvr",
@@ -514,7 +541,7 @@ fun CreatePlayerModal(
                                     fontWeight = FontWeight.Black,
                                     color = AccentLime,
                                     fontFamily = JetBrainsMonoFamily,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -558,14 +585,18 @@ fun CreatePlayerModal(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     rowItems.forEach { (label, valNum) ->
-                                        Surface(
-                                            color = Color(0xFF0D111A),
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, BorderColor),
+                                        Surface3D(
+                                            cornerRadius = 9.dp,
+                                            topColor = Color(0xFF1A202D),
+                                            bottomColor = Color(0xFF0D111A),
+                                            borderColor = BorderColor,
+                                            lipColor = Color(0xFF05070B),
+                                            lipDepth = 2.dp,
+                                            elevation = 3.dp,
                                             modifier = Modifier.weight(1f)
                                         ) {
                                             Column(
-                                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 8.dp),
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp, horizontal = 8.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
                                                 Text(label, fontSize = 9.5.sp, color = TextSecondary)
@@ -587,7 +618,14 @@ fun CreatePlayerModal(
 
                 // Dedicated Sticky Footer (always visible on mobile)
                 HorizontalDivider(color = BorderColor)
-                Surface(color = Color(0xFF0E131D)) {
+                Surface3D(
+                    cornerRadius = 0.dp,
+                    topColor = Color(0xFF131926),
+                    bottomColor = Color(0xFF090C13),
+                    borderColor = BorderColor,
+                    lipDepth = 0.dp,
+                    elevation = 8.dp
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -608,7 +646,7 @@ fun CreatePlayerModal(
                             }
                         )
                     }
-            }
+                }
         }
     }
 }
@@ -620,10 +658,14 @@ fun DeleteCharacterConfirmModal(
     onDismiss: () -> Unit
 ) {
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            color = Color(0xFF10141D),
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, AccentRed.copy(alpha = 0.6f))
+        Surface3D(
+            cornerRadius = 16.dp,
+            topColor = Color(0xFF1D2230),
+            bottomColor = Color(0xFF0E1119),
+            borderColor = AccentRed.copy(alpha = 0.7f),
+            lipColor = Color(0xFF3D0C0F),
+            lipDepth = 4.dp,
+            elevation = 8.dp
         ) {
             Column(
                 modifier = Modifier

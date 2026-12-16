@@ -96,7 +96,7 @@ data class GameState(
     // v28 features (Moshi default-safe)
     val careerLevel: Int = 1,
     val careerExp: Int = 0,
-    val careerNextExp: Int = 1200,
+    val careerNextExp: Int = 3600,
     val publicOpinion: Int = 74,
     val clubTrust: Int = 78,
     val lastMediaHeadline: String = "개막 미디어데이 인터뷰 완료",
@@ -137,7 +137,9 @@ data class GameState(
     val academyLevel: Int = 1,
     val academyDisciples: List<AcademyDisciple> = emptyList(),
     val legends20Index: Int = 0,
-    val selectedUniverseOrigin: String = "kr_hs"
+    val selectedUniverseOrigin: String = "kr_hs",
+    val yearStartStats: Map<String, Int> = emptyMap(),
+    val yearlyStatHistory: List<YearlyStatSnapshot> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)
@@ -467,6 +469,12 @@ data class SeasonArchiveEntry(
 )
 
 @JsonClass(generateAdapter = true)
+data class YearlyStatSnapshot(
+    val year: Int = 2026,
+    val gains: Map<String, Int> = emptyMap()
+)
+
+@JsonClass(generateAdapter = true)
 data class TrainingOption(
     val title: String,
     val desc: String,
@@ -670,6 +678,7 @@ data class HeroMatchState(
     val ab: Int = 0,
     val hits: Int = 0,
     val doubles: Int = 0,
+    val triples: Int = 0,
     val hr: Int = 0,
     val rbi: Int = 0,
     val walks: Int = 0,
@@ -744,8 +753,12 @@ data class MatchSimState(
     val oppPitcherSo: Int = 0,
     val batterLog: String = "타석 준비 완료: 노림수를 설정하고 투구를 기다립니다.",
     val pitcherLog: String = "투구 분석: 포심 패스트볼과 변화구 위주 배합",
+    val lastPitchType: String = "포심",
+    val lastPitchCourse: String = "한가운데",
+    val lastPitchZoneIdx: Int = 4,
+    val lastPitchSpeedKmh: Int = 144,
     val ballAnimActive: Boolean = false,
-    val ballAnimType: String = "hit", // "pitch" | "hit" | "hr" | "strike" | "out"
+    val ballAnimType: String = "hit", // "pitch" | "hit" | "triple" | "hr" | "strike" | "out"
     val lastSoundCue: MatchSoundCue? = null,
     val logs: List<MatchPlayLog> = emptyList(),
     val summaryStr: String = "",
@@ -755,3 +768,13 @@ data class MatchSimState(
     val manualBoost: String? = null, // "power" | "contact" | "fastball" | "slider"
     val postMatchInterviewMsg: String? = null
 )
+
+data class MajorEventAlert(
+    val id: String,
+    val category: String,
+    val title: String,
+    val message: String,
+    val emoji: String = "📢",
+    val accentHex: Long = 0xFFB4F51EL
+)
+

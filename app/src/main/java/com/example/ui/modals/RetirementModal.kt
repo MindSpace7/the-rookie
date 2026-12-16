@@ -26,6 +26,7 @@ import com.example.ui.components.FullScreenModalOverlay
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SectionBox
+import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 import java.util.Locale
 
@@ -162,10 +163,13 @@ fun RetirementModal(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = Color.White
                                 )
-                                Surface(
-                                    color = if (canNegotiate) Color(0x2822C55E) else Color(0x28EF4444),
-                                    shape = RoundedCornerShape(6.dp),
-                                    border = BorderStroke(1.dp, if (canNegotiate) AccentLime else Color(0xFFEF4444))
+                                Surface3D(
+                                    cornerRadius = 6.dp,
+                                    topColor = if (canNegotiate) Color(0xFF1D3B1A) else Color(0xFF3E161A),
+                                    bottomColor = if (canNegotiate) Color(0xFF0E1F0C) else Color(0xFF1E090B),
+                                    borderColor = if (canNegotiate) AccentLime else Color(0xFFEF4444),
+                                    lipDepth = 1.5.dp,
+                                    elevation = 2.dp
                                 ) {
                                     Text(
                                         text = if (canNegotiate) "연장 협상 가능" else "은퇴 권고",
@@ -201,15 +205,19 @@ fun RetirementModal(
                                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                     options.forEach { (key, title, probLabel) ->
                                         val selected = selectedOption == key
-                                        Surface(
-                                            color = if (selected) Color(0xFF12231B) else BgSub,
-                                            shape = RoundedCornerShape(9.dp),
-                                            border = BorderStroke(1.dp, if (selected) AccentLime else BorderColor),
+                                        Surface3D(
+                                            cornerRadius = 10.dp,
+                                            topColor = if (selected) Color(0xFF1D3526) else Color(0xFF191F2E),
+                                            bottomColor = if (selected) Color(0xFF0E1B13) else Color(0xFF0C1018),
+                                            borderColor = if (selected) AccentLime else BorderColor,
+                                            lipColor = if (selected) Color(0xFF3E5906) else Color(0xFF05070B),
+                                            lipDepth = 2.5.dp,
+                                            elevation = if (selected) 5.dp else 3.dp,
+                                            perspectiveTiltX = if (selected) -1.2f else 0f,
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(9.dp))
-                                                .clickable { selectedOption = key }
-                                                .testTag("extend_opt_$key")
+                                                .testTag("extend_opt_$key"),
+                                            onClick = { selectedOption = key }
                                         ) {
                                             Row(
                                                 modifier = Modifier
@@ -302,7 +310,14 @@ fun RetirementModal(
 
                 // Sticky Footer
                 HorizontalDivider(color = BorderColor)
-                Surface(color = Color(0xFF0E131D)) {
+                Surface3D(
+                    cornerRadius = 0.dp,
+                    topColor = Color(0xFF131926),
+                    bottomColor = Color(0xFF090C13),
+                    borderColor = BorderColor,
+                    lipDepth = 0.dp,
+                    elevation = 8.dp
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.GameCatalog
 import com.example.data.GameState
+import com.example.data.HeroMatchState
 import com.example.data.MatchSimState
 import com.example.data.QuestDefinition
 import com.example.data.SaveRepository
@@ -562,8 +563,16 @@ class BaseballEngineTest {
         val (unlockedState, _) = BaseballEngine.finalizeMatch(matchDayState, sim, rng)
         assertTrue(unlockedState.date.daysToNextMatch > 0)
 
-        val unlockedTrain = BaseballEngine.executeTraining(unlockedState, 0, rng)
-        assertTrue(unlockedTrain.newState.seasonStats.trains > unlockedState.seasonStats.trains)
+        val readyState = if (unlockedState.injuryWeeks > 0) {
+            val blocked = BaseballEngine.executeTraining(unlockedState, 0, rng)
+            assertEquals(unlockedState.seasonStats.trains, blocked.newState.seasonStats.trains)
+            BaseballEngine.skipInjuryRehabPeriod(unlockedState, rng).newState
+        } else {
+            unlockedState
+        }
+
+        val unlockedTrain = BaseballEngine.executeTraining(readyState, 0, rng)
+        assertTrue(unlockedTrain.newState.seasonStats.trains > readyState.seasonStats.trains)
     }
 
     @Test
@@ -847,15 +856,21 @@ class BaseballEngineTest {
         val highPay = BaseballEngine.getPartTimePay(openHigh, openHigh.partTimeJobs.first())
         assertTrue("Higher stat must increase part-time pay ($highPay vs $lowPay)", highPay > lowPay)
 
-        // Run 3 shifts (+35 XP each = 105 XP -> levels up to Lv.2)
+        // Run 3 shifts (+8 XP each = 24 XP, still Lv.1 under hellish 300 XP threshold)
         var s = openLow
         repeat(3) {
             val (next, _) = BaseballEngine.runPartTimeJob(s, "pt1")
             s = next
         }
         val pt1 = s.partTimeJobs.first { it.id == "pt1" }
-        assertEquals(2, pt1.level)
+        assertEquals(1, pt1.level)
+        assertEquals(24, pt1.exp)
         assertTrue(s.resources.money > openLow.resources.money)
+
+        // Reaching 300 XP levels up to Lv.2
+        val nearLv2 = s.copy(partTimeJobs = s.partTimeJobs.map { if (it.id == "pt1") it.copy(exp = 295) else it })
+        val (leveled, _) = BaseballEngine.runPartTimeJob(nearLv2, "pt1")
+        assertEquals(2, leveled.partTimeJobs.first { it.id == "pt1" }.level)
     }
 
     @Test
@@ -1264,25 +1279,46 @@ class BaseballEngineTest {
     }
 
     @Test
-    fun allLeagueRosterCallupAndDemotionWorkInHighSchool() {
+    fun highSchoolAndCollegeNeverDemoteToFuturesWhileProStillToggles() {
         val rng = Random(91)
         val hs = BaseballEngine.createDefaultState(role = "batter", random = rng).let {
             it.copy(
-                player = it.player.copy(leagueIdx = 0),
+                player = it.player.copy(leagueIdx = 0, worldLeagueId = "kr_hs"),
                 isFuturesLeague = false,
                 slumpScore = 3,
                 battingOrder = 4
             )
         }
-        val weakBase = BaseballEngine.createInitialMatchSim(hs, rng)
-        val weakSim = weakBase.copy(
+        val hsWeakBase = BaseballEngine.createInitialMatchSim(hs, rng)
+        val hsWeakSim = hsWeakBase.copy(
             myScore = 1,
             oppScore = 6,
-            hero = weakBase.hero.copy(pa = 4, ab = 4, hits = 0, hr = 0, rbi = 0),
+            hero = hsWeakBase.hero.copy(pa = 4, ab = 4, hits = 0, hr = 0, rbi = 0),
             finished = true
         )
-        val (demoted, _) = BaseballEngine.finalizeMatch(hs, weakSim, rng)
-        assertTrue("High school player should demote after 4th consecutive slump game", demoted.isFuturesLeague)
+        val (afterHsWeak, _) = BaseballEngine.finalizeMatch(hs, hsWeakSim, rng)
+        assertFalse("High school player must NEVER demote to 2군/Futures", afterHsWeak.isFuturesLeague)
+
+        val college = hs.copy(
+            player = hs.player.copy(leagueIdx = 3, worldLeagueId = "kr_col", team = "연세대"),
+            slumpScore = 3
+        )
+        val (afterColWeak, _) = BaseballEngine.finalizeMatch(college, hsWeakSim, rng)
+        assertFalse("College player must NEVER demote to 2군/Futures", afterColWeak.isFuturesLeague)
+
+        val pro = hs.copy(
+            player = hs.player.copy(leagueIdx = 4, worldLeagueId = "kr_pro", team = "KIA 타이거즈"),
+            slumpScore = 3
+        )
+        val proWeakBase = BaseballEngine.createInitialMatchSim(pro, rng)
+        val proWeakSim = proWeakBase.copy(
+            myScore = 1,
+            oppScore = 6,
+            hero = proWeakBase.hero.copy(pa = 4, ab = 4, hits = 0, hr = 0, rbi = 0),
+            finished = true
+        )
+        val (demoted, _) = BaseballEngine.finalizeMatch(pro, proWeakSim, rng)
+        assertTrue("Pro player should demote after 4th consecutive slump game", demoted.isFuturesLeague)
 
         val strongBase = BaseballEngine.createInitialMatchSim(demoted, rng)
         val strongSim = strongBase.copy(
@@ -1292,7 +1328,7 @@ class BaseballEngineTest {
             finished = true
         )
         val (calledUp, _) = BaseballEngine.finalizeMatch(demoted, strongSim, rng)
-        assertFalse("High school player should be called back up after strong game", calledUp.isFuturesLeague)
+        assertFalse("Pro player should be called back up after strong game", calledUp.isFuturesLeague)
     }
 
     @Test
@@ -1677,7 +1713,11 @@ class BaseballEngineTest {
         assertEquals(100, mentored.resources.motivation)
         assertEquals(1, mentored.mentoringSessions)
 
-        val (futuresState, _) = BaseballEngine.toggleFuturesCallup(mentored)
+        val (hsFuturesDenied, _) = BaseballEngine.toggleFuturesCallup(mentored)
+        assertFalse(hsFuturesDenied.isFuturesLeague)
+
+        val proMentored = mentored.copy(player = mentored.player.copy(leagueIdx = 4, worldLeagueId = "kr_pro"))
+        val (futuresState, _) = BaseballEngine.toggleFuturesCallup(proMentored)
         assertTrue(futuresState.isFuturesLeague)
 
         val (reinforced, _) = BaseballEngine.reinforceRosterAndChemistry(futuresState)
@@ -1881,4 +1921,478 @@ class BaseballEngineTest {
         assertEquals(base.mediaInterviewCount, afterQuiet.mediaInterviewCount)
         assertEquals(null, quietSettled.postMatchInterviewMsg)
     }
+
+    @Test
+    fun goalsGrantExpOnlyWithoutDirectStatsOrCardsAndHellExpIsHard() {
+        val rng = Random(999)
+        val base = BaseballEngine.createDefaultState(role = "batter", random = rng).let {
+            it.copy(
+                missions = it.missions.map { m -> m.copy(current = m.target) },
+                seasonStats = it.seasonStats.copy(wins = 4, games = 8, hits = 10, hr = 2, doubles = 2),
+                careerStats = it.careerStats.copy(hits = 10, hr = 2, doubles = 2, games = 8, trains = 10)
+            )
+        }
+
+        // Hell EXP curve checks
+        assertTrue(BaseballEngine.getRequiredStatExp(30) >= 2000)
+        assertTrue(BaseballEngine.getRequiredTrainingXp(2) >= 300)
+        val (afterHardExp, gainedHard) = BaseballEngine.gainHardcoreExp(base, 1000)
+        assertEquals(80, gainedHard)
+        assertEquals(3600, afterHardExp.careerNextExp)
+
+        // Single mission claim grants EXP only (no direct stat increase, no skill card reward)
+        val (afterMission, missionMsg) = BaseballEngine.claimMission(base, base.missions.first().id, rng)
+        assertEquals(base.stats, afterMission.stats)
+        assertEquals(base.skills, afterMission.skills)
+        assertTrue(afterMission.careerExp > base.careerExp)
+        assertTrue((afterMission.statExp["contact"] ?: 0) > (base.statExp["contact"] ?: 0))
+        assertFalse(missionMsg.contains("스킬카드"))
+
+        // Quest claim grants EXP only
+        val quest = GameCatalog.QUESTS_DB.first { it.statKey == "hits" && it.target == 5 }
+        assertFalse(quest.cardReward)
+        val (afterQuest, _) = BaseballEngine.claimQuest(afterMission, quest, rng)
+        assertEquals(afterMission.stats, afterQuest.stats)
+        assertEquals(afterMission.skills, afterQuest.skills)
+        assertTrue(afterQuest.careerExp > afterMission.careerExp)
+
+        // Trophy unlock grants EXP only
+        val (afterTrophy, _) = BaseballEngine.checkAndUnlockTrophy(afterQuest, "tr_hs_win")
+        assertEquals(afterQuest.stats, afterTrophy.stats)
+        assertEquals(afterQuest.skills, afterTrophy.skills)
+        assertTrue(afterTrophy.careerExp > afterQuest.careerExp)
+
+        // One-time mission & hardcore achievement grant EXP without direct stat mutation or fan boost
+        val (afterOneTime, _) = BaseballEngine.claimOneTimeMission(afterTrophy, "M1")
+        assertEquals(afterTrophy.stats, afterOneTime.stats)
+        assertEquals(afterTrophy.fans, afterOneTime.fans)
+        assertTrue(afterOneTime.careerExp > afterTrophy.careerExp)
+
+        val (afterAch, _) = BaseballEngine.unlockHardcoreAchievement(afterOneTime, "A_CYCLE")
+        assertEquals(afterOneTime.stats, afterAch.stats)
+        assertEquals(afterOneTime.fans, afterAch.fans)
+
+        // Claim-all grants EXP only (no direct stat increases, no skill cards)
+        val freshReady = BaseballEngine.createDefaultState(role = "batter", random = rng).let {
+            it.copy(
+                missions = it.missions.map { m -> m.copy(current = m.target) },
+                seasonStats = it.seasonStats.copy(wins = 4, games = 8, hits = 10),
+                careerStats = it.careerStats.copy(hits = 10, games = 8)
+            )
+        }
+        val (afterAll, _) = BaseballEngine.claimAllGoals(freshReady, rng)
+        assertEquals(freshReady.stats, afterAll.stats)
+        assertEquals(freshReady.skills, afterAll.skills)
+        assertTrue(afterAll.careerExp > freshReady.careerExp)
+    }
+
+    @Test
+    fun yearlyStatGrowthTracksRolloverAndRoundTripsMoshi() {
+        val rng = Random(202607)
+        val initial = BaseballEngine.createDefaultState(role = "batter", random = rng)
+        assertEquals(initial.stats, initial.yearStartStats)
+        assertTrue(initial.yearlyStatHistory.isEmpty())
+
+        val startContact = initial.stats["contact"] ?: 30
+        val startPower = initial.stats["power"] ?: 30
+        val trainedIn2026 = initial.copy(
+            date = initial.date.copy(year = 2026, month = 12, day = 30, timeSlot = "야간"),
+            stats = initial.stats.toMutableMap().apply {
+                put("contact", startContact + 4)
+                put("power", startPower + 2)
+            }
+        )
+
+        val outcome = BaseballEngine.advanceTimeSlot(trainedIn2026, rng)
+        val rolled = outcome.state
+        assertEquals(2027, rolled.date.year)
+        assertEquals(1, rolled.date.month)
+        assertEquals(1, rolled.date.day)
+        assertEquals(1, rolled.yearlyStatHistory.size)
+
+        val snapshot2026 = rolled.yearlyStatHistory.first()
+        assertEquals(2026, snapshot2026.year)
+        assertEquals(4, snapshot2026.gains["contact"])
+        assertEquals(2, snapshot2026.gains["power"])
+        assertEquals(rolled.stats, rolled.yearStartStats)
+
+        val moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+        val adapter = moshi.adapter(GameState::class.java)
+        val json = adapter.toJson(rolled)
+        val decoded = adapter.fromJson(json)
+        assertNotNull(decoded)
+        assertEquals(rolled.yearStartStats, decoded!!.yearStartStats)
+        assertEquals(rolled.yearlyStatHistory, decoded.yearlyStatHistory)
+    }
+
+    @Test
+    fun matchEngineAnchorsOpponentOvrAndReflectsPlayerVsOpponentAbilityGap() {
+        val rng = Random(202612)
+        val baseHsBatter = BaseballEngine.createDefaultState(role = "batter", random = rng).let {
+            it.copy(
+                player = it.player.copy(leagueIdx = 0),
+                stats = it.stats.mapValues { 32 }
+            )
+        }
+        val eliteHsBatter = baseHsBatter.copy(
+            stats = baseHsBatter.stats.mapValues { 85 }
+        )
+
+        val simWeak = MatchEngine.createInitialMatchSim(baseHsBatter, Random(10))
+        val simStrong = MatchEngine.createInitialMatchSim(eliteHsBatter, Random(10))
+        assertTrue(
+            "HS opponent OVR must stay anchored near league baseline (34..43), got ${simWeak.oppTeamOvr}",
+            simWeak.oppTeamOvr in 34..43
+        )
+        assertTrue(
+            "Elite HS batter must still face HS-level opponent OVR (34..43), got ${simStrong.oppTeamOvr}",
+            simStrong.oppTeamOvr in 34..43
+        )
+
+        val lowEff = mapOf("contact" to 32, "power" to 30, "eye" to 32, "clutch" to 30)
+        val highEff = mapOf("contact" to 82, "power" to 80, "eye" to 78, "clutch" to 76)
+        val batVsAce = MatchEngine.computeBatterMatchupProbs(lowEff, oppPitcherVel = 74, oppPitcherCtrl = 72)
+        val batDominant = MatchEngine.computeBatterMatchupProbs(highEff, oppPitcherVel = 42, oppPitcherCtrl = 40)
+        assertTrue(batDominant.delta > 0.0 && batVsAce.delta < 0.0)
+        assertTrue(batDominant.hitProb > batVsAce.hitProb)
+        assertTrue(batDominant.hrProb > batVsAce.hrProb)
+        assertTrue(batDominant.bbProb > batVsAce.bbProb)
+        assertTrue(batDominant.kProb < batVsAce.kProb)
+
+        val weakPit = mapOf("velocity" to 34, "control" to 32, "kRate" to 32, "movement" to 32, "hrSuppress" to 32)
+        val acePit = mapOf("velocity" to 84, "control" to 82, "kRate" to 80, "movement" to 78, "hrSuppress" to 78)
+        val pitTrailing = MatchEngine.computePitcherMatchupProbs(weakPit, oppTeamOvr = 75)
+        val pitDominant = MatchEngine.computePitcherMatchupProbs(acePit, oppTeamOvr = 45)
+        assertTrue(pitDominant.delta > 0.0 && pitTrailing.delta < 0.0)
+        assertTrue(pitDominant.kProb > pitTrailing.kProb)
+        assertTrue(pitDominant.hitProb < pitTrailing.hitProb)
+        assertTrue(pitDominant.bbProb < pitTrailing.bbProb)
+        assertTrue(pitDominant.hrProb < pitTrailing.hrProb)
+    }
+
+    @Test
+    fun injuryBlocksTrainingAndAutoSkipsRehabToNextSchedule() {
+        val rng = Random(202616)
+        val injured = BaseballEngine.createDefaultState(role = "batter", random = rng).let {
+            it.copy(
+                injuryWeeks = 3,
+                resources = it.resources.copy(hp = 45, condition = 40),
+                date = it.date.copy(month = 4, day = 5, timeSlot = "주간", daysToNextMatch = 4)
+            )
+        }
+
+        val trainAttempt = BaseballEngine.executeTraining(injured, 0, rng)
+        assertEquals(injured, trainAttempt.newState)
+        assertTrue(trainAttempt.toast.contains("재활"))
+
+        val facilityAttempt = BaseballEngine.runCoreFacilityTraining(injured, "batting", rng)
+        assertEquals(injured, facilityAttempt.newState)
+
+        val (jobAttempt, _) = BaseballEngine.runPartTimeJob(injured, "pt1")
+        assertEquals(injured, jobAttempt)
+
+        val skipped = BaseballEngine.skipInjuryRehabPeriod(injured, rng)
+        assertEquals(0, skipped.newState.injuryWeeks)
+        assertTrue("Post-rehab must resume on upcoming schedule (>0 days), got ${skipped.newState.date.daysToNextMatch}", skipped.newState.date.daysToNextMatch > 0)
+        assertEquals(skipped.newState.resources.maxHp, skipped.newState.resources.hp)
+        assertTrue(skipped.toast.contains("건너뛰"))
+
+        val postRehabTrain = BaseballEngine.executeTraining(skipped.newState, 0, rng)
+        assertEquals(skipped.newState.seasonStats.trains + 1, postRehabTrain.newState.seasonStats.trains)
+
+        val upcoming = BaseballEngine.getUpcomingLeagueSchedule(skipped.newState, count = 5)
+        assertEquals(5, upcoming.size)
+        assertTrue(upcoming.first().isNextMatch)
+    }
+
+    @Test
+    fun claimAllGoalsIncludesOneTimeMissionsAndHardcoreAchievements() {
+        val rng = Random(202620)
+        val base = BaseballEngine.createDefaultState(role = "batter", random = rng)
+        val ready = base.copy(
+            missions = base.missions.map { it.copy(claimed = true) },
+            trophies = base.trophies.map { it.copy(unlocked = true) },
+            claimedQuestIds = (GameCatalog.QUESTS_DB + base.bonusQuests).map { it.id }.toList(),
+            seasonStats = base.seasonStats.copy(hits = 4, hr = 1, doubles = 1),
+            careerStats = base.careerStats.copy(hits = 4, hr = 1, doubles = 1)
+        )
+
+        val alert = BaseballEngine.getGoalAlertStatus(ready)
+        assertTrue("Expected oneTimeOrHardcore alert to be true", alert.oneTimeOrHardcore)
+        assertTrue("Expected overall goal alert to be true", alert.any)
+
+        val (claimed, msg) = BaseballEngine.claimAllGoals(ready, rng)
+        assertTrue(claimed.oneTimeMissionsClaimed.contains("M1"))
+        assertTrue(claimed.oneTimeMissionsClaimed.contains("M2"))
+        assertTrue(claimed.unlockedAchievementIds.contains("A_CYCLE"))
+        assertTrue(claimed.careerExp > ready.careerExp)
+        assertTrue(claimed.hofScore >= ready.hofScore + 1)
+        assertEquals("Claiming all goals must NOT directly mutate player stats", ready.stats, claimed.stats)
+        assertTrue(msg.contains("일괄 수령 완료"))
+
+        val alertAfter = BaseballEngine.getGoalAlertStatus(claimed)
+        assertFalse(alertAfter.oneTimeOrHardcore)
+    }
+
+    @Test
+    fun motivationAndConditionFluctuateBidirectionallyAndAffectMatchProbs() {
+        val effBat = mapOf("contact" to 65, "power" to 60, "eye" to 58, "clutch" to 55)
+        val lowForm = MatchEngine.computeFormBonus(condition = 18, motivation = 18)
+        val highForm = MatchEngine.computeFormBonus(condition = 96, motivation = 96)
+        assertTrue(lowForm < 0.0 && highForm > 0.0)
+
+        val batLow = MatchEngine.computeBatterMatchupProbs(effBat, oppPitcherVel = 60, oppPitcherCtrl = 60, formBonus = lowForm)
+        val batHigh = MatchEngine.computeBatterMatchupProbs(effBat, oppPitcherVel = 60, oppPitcherCtrl = 60, formBonus = highForm)
+        assertTrue(batHigh.hitProb > batLow.hitProb)
+        assertTrue(batHigh.hrProb > batLow.hrProb)
+        assertTrue(batHigh.bbProb > batLow.bbProb)
+        assertTrue(batHigh.kProb < batLow.kProb)
+
+        val effPit = mapOf("velocity" to 68, "control" to 64, "kRate" to 65, "movement" to 62, "hrSuppress" to 60)
+        val pitLow = MatchEngine.computePitcherMatchupProbs(effPit, oppTeamOvr = 60, formBonus = lowForm)
+        val pitHigh = MatchEngine.computePitcherMatchupProbs(effPit, oppTeamOvr = 60, formBonus = highForm)
+        assertTrue(pitHigh.kProb > pitLow.kProb)
+        assertTrue(pitHigh.hitProb < pitLow.hitProb)
+        assertTrue(pitHigh.bbProb < pitLow.bbProb)
+
+        // Post-match strong performance vs weak performance
+        val base = BaseballEngine.createDefaultState(role = "batter", random = Random(77)).let {
+            it.copy(
+                resources = it.resources.copy(condition = 60, motivation = 60),
+                date = it.date.copy(daysToNextMatch = 0)
+            )
+        }
+        val winSim = MatchEngine.createInitialMatchSim(base, Random(1)).copy(
+            myScore = 6,
+            oppScore = 2,
+            hero = HeroMatchState(ab = 4, hits = 3, hr = 1, rbi = 3),
+            finished = true
+        )
+        val afterWin = MatchEngine.finalizeMatch(base, winSim, Random(1)).first
+        assertTrue(afterWin.resources.motivation > base.resources.motivation)
+        assertTrue(afterWin.resources.condition >= base.resources.condition)
+
+        val lossSim = MatchEngine.createInitialMatchSim(base, Random(2)).copy(
+            myScore = 1,
+            oppScore = 7,
+            hero = HeroMatchState(ab = 4, hits = 0, walks = 0, soBat = 3),
+            finished = true
+        )
+        val afterLoss = MatchEngine.finalizeMatch(base, lossSim, Random(2)).first
+        assertTrue(afterLoss.resources.motivation < base.resources.motivation)
+        assertTrue(afterLoss.resources.condition < base.resources.condition)
+
+        // Daily advanceTimeSlot fluctuates condition & motivation over several days
+        var rolling = base.copy(date = base.date.copy(month = 5, day = 1, timeSlot = "야간"))
+        val observedConds = mutableSetOf(rolling.resources.condition)
+        val observedMots = mutableSetOf(rolling.resources.motivation)
+        val rollRng = Random(999)
+        repeat(12) {
+            rolling = BaseballEngine.advanceTimeSlot(rolling, rollRng).state
+            observedConds.add(rolling.resources.condition)
+            observedMots.add(rolling.resources.motivation)
+        }
+        assertTrue("Condition should fluctuate across days", observedConds.size >= 3)
+        assertTrue("Motivation should fluctuate across days", observedMots.size >= 2)
+    }
+
+    @Test
+    fun autoTrainRecoverRuleTriggersBeforeMatchDay() {
+        val base = BaseballEngine.createDefaultState(role = "batter", random = Random(123))
+        val dayBeforeMatch = base.copy(
+            date = base.date.copy(daysToNextMatch = 1),
+            resources = base.resources.copy(hp = base.resources.maxHp)
+        )
+        assertTrue(BaseballEngine.shouldAutoTrainRecover(dayBeforeMatch))
+
+        val lowHp = base.copy(
+            date = base.date.copy(daysToNextMatch = 3),
+            resources = base.resources.copy(hp = 18)
+        )
+        assertTrue(BaseballEngine.shouldAutoTrainRecover(lowHp))
+
+        val normalDay = base.copy(
+            date = base.date.copy(daysToNextMatch = 2),
+            resources = base.resources.copy(hp = base.resources.maxHp)
+        )
+        assertFalse(BaseballEngine.shouldAutoTrainRecover(normalDay))
+    }
+
+    @Test
+    fun pitchDeliveryAndCourseMatchCountControlAndSpeedForTriples() {
+        val rng30 = Random(101)
+        var strikesOrZoneOn30 = 0
+        var fastballsOn30 = 0
+        repeat(200) {
+            val d = MatchEngine.selectPitchDelivery(
+                pitcherVel = 70,
+                pitcherCtrl = 80,
+                pitcherBreak = 70,
+                pitchesKnown = listOf("포심", "슬라이더", "커브", "체인지업"),
+                balls = 3,
+                strikes = 0,
+                random = rng30
+            )
+            if (d.inZone) strikesOrZoneOn30++
+            if (d.pitchType == "포심") fastballsOn30++
+        }
+        assertTrue("3-0 count should heavily favor strikes ($strikesOrZoneOn30/200)", strikesOrZoneOn30 > 130)
+        assertTrue("3-0 count should throw fastballs ($fastballsOn30/200)", fastballsOn30 > 150)
+
+        val rng02 = Random(202)
+        var breakingOrChaseOn02 = 0
+        repeat(200) {
+            val d = MatchEngine.selectPitchDelivery(
+                pitcherVel = 70,
+                pitcherCtrl = 75,
+                pitcherBreak = 80,
+                pitchesKnown = listOf("포심", "슬라이더", "커브", "스플리터"),
+                balls = 0,
+                strikes = 2,
+                random = rng02
+            )
+            if (d.pitchType != "포심" || !d.inZone) breakingOrChaseOn02++
+        }
+        assertTrue("0-2 count should favor breaking/chase pitches ($breakingOrChaseOn02/200)", breakingOrChaseOn02 > 130)
+
+        // Low control pitcher throws significantly more center mistakes (zoneIdx == 4) than high control pitcher
+        val rngMistake = Random(303)
+        var wildMistakes = 0
+        var aceMistakes = 0
+        repeat(400) {
+            val wild = MatchEngine.selectPitchDelivery(60, 32, 50, listOf("포심", "슬라이더"), balls = 1, strikes = 1, random = rngMistake)
+            val ace = MatchEngine.selectPitchDelivery(60, 92, 50, listOf("포심", "슬라이더"), balls = 1, strikes = 1, random = rngMistake)
+            if (wild.isMistake) wildMistakes++
+            if (ace.isMistake) aceMistakes++
+        }
+        assertTrue("Wild pitcher ($wildMistakes) must throw more mistakes than ace ($aceMistakes)", wildMistakes > aceMistakes)
+
+        // Triples finalize into seasonStats.triples and gameLog summary
+        val base = BaseballEngine.createDefaultState(role = "batter", random = Random(404))
+        val tripleSim = MatchEngine.createInitialMatchSim(base, Random(404)).copy(
+            myScore = 4,
+            oppScore = 2,
+            hero = HeroMatchState(pa = 4, ab = 4, hits = 2, triples = 1, rbi = 2),
+            finished = true
+        )
+        val (afterTriple, _) = MatchEngine.finalizeMatch(base, tripleSim, Random(404))
+        assertEquals(base.seasonStats.triples + 1, afterTriple.seasonStats.triples)
+        assertEquals(base.careerStats.triples + 1, afterTriple.careerStats.triples)
+        assertTrue(afterTriple.gameLogs.first().summary.contains("13루타"))
+    }
+
+    @Test
+    fun matchSimulationProducesRealisticBaseballDistributionAndTriples() {
+        val rng = Random(20261216)
+        val template = BaseballEngine.createDefaultState(role = "batter", random = rng).let { st ->
+            st.copy(
+                player = st.player.copy(leagueIdx = 4, team = "KIA 타이거즈"),
+                stats = st.stats.mapValues { 64 },
+                resources = st.resources.copy(condition = 70, motivation = 70),
+                skills = emptyList(),
+                equippedItems = emptyMap()
+            )
+        }
+
+        var totalPa = 0
+        var totalAb = 0
+        var totalHits = 0
+        var totalDoubles = 0
+        var totalTriples = 0
+        var totalHr = 0
+        var totalBb = 0
+        var totalSo = 0
+
+        // Simulate 700 matches (~3000+ hero PAs) with balanced ~64 OVR vs ~65 opp pitching
+        repeat(700) {
+            var sim = MatchEngine.createInitialMatchSim(template, rng).copy(
+                oppTeamOvr = 65,
+                oppPitcherVel = 65,
+                oppPitcherCtrl = 65
+            )
+            var guard = 0
+            while (!sim.finished && guard < 600) {
+                sim = MatchEngine.stepMatchSimulation(template, sim, rng)
+                guard++
+            }
+            totalPa += sim.hero.pa
+            totalAb += sim.hero.ab
+            totalHits += sim.hero.hits
+            totalDoubles += sim.hero.doubles
+            totalTriples += sim.hero.triples
+            totalHr += sim.hero.hr
+            totalBb += sim.hero.walks
+            totalSo += sim.hero.soBat
+        }
+
+        assertTrue("Expected > 2000 PAs, got $totalPa", totalPa > 2000)
+        val bbRate = totalBb.toDouble() / totalPa
+        val kRate = totalSo.toDouble() / totalPa
+        val avg = totalHits.toDouble() / totalAb
+        val singles = totalHits - totalDoubles - totalTriples - totalHr
+
+        assertTrue("Realistic BB% expected in 0.05..0.14, got $bbRate", bbRate in 0.05..0.14)
+        assertTrue("Realistic K% expected in 0.13..0.28, got $kRate", kRate in 0.13..0.28)
+        assertTrue("Realistic BA expected in 0.21..0.34, got $avg", avg in 0.21..0.34)
+        assertTrue("Expected doubles > 0, got $totalDoubles", totalDoubles > 0)
+        assertTrue("Expected triples > 0, got $totalTriples", totalTriples > 0)
+        assertTrue("Expected HRs > 0, got $totalHr", totalHr > 0)
+        assertTrue(
+            "Hit hierarchy singles($singles) > doubles($totalDoubles) > hr($totalHr) >= triples($totalTriples) or realistic extra-base order",
+            singles > totalDoubles && totalDoubles > totalTriples && totalHr > totalTriples
+        )
+    }
+
+    @Test
+    fun pitchByPitchSimulationProducesRealisticRatesAndUpdatesTelemetry() {
+        val rng = Random(98765)
+        val template = BaseballEngine.createDefaultState(role = "batter", random = rng).let { st ->
+            st.copy(
+                player = st.player.copy(leagueIdx = 4, team = "KIA 타이거즈"),
+                stats = st.stats.mapValues { 65 },
+                resources = st.resources.copy(condition = 70, motivation = 70),
+                skills = emptyList(),
+                equippedItems = emptyMap()
+            )
+        }
+
+        var totalPa = 0
+        var totalAb = 0
+        var totalHits = 0
+        var totalBb = 0
+        var totalSo = 0
+        val observedZones = mutableSetOf<Int>()
+        val observedPitches = mutableSetOf<String>()
+
+        repeat(180) {
+            var sim = MatchEngine.createInitialMatchSim(template, rng).copy(
+                oppTeamOvr = 65,
+                oppPitcherVel = 65,
+                oppPitcherCtrl = 65
+            )
+            var guard = 0
+            while (!sim.finished && guard < 2500) {
+                sim = MatchEngine.stepPitchSimulation(template, sim, rng)
+                observedZones.add(sim.lastPitchZoneIdx)
+                observedPitches.add(sim.lastPitchType)
+                guard++
+            }
+            assertTrue(sim.finished)
+            totalPa += sim.hero.pa
+            totalAb += sim.hero.ab
+            totalHits += sim.hero.hits
+            totalBb += sim.hero.walks
+            totalSo += sim.hero.soBat
+        }
+
+        val bbRate = totalBb.toDouble() / totalPa
+        val kRate = totalSo.toDouble() / totalPa
+        val avg = totalHits.toDouble() / totalAb
+        assertTrue("Pitch-by-pitch BB% expected in 0.04..0.16, got $bbRate", bbRate in 0.04..0.16)
+        assertTrue("Pitch-by-pitch K% expected in 0.12..0.32, got $kRate", kRate in 0.12..0.32)
+        assertTrue("Pitch-by-pitch BA expected in 0.19..0.36, got $avg", avg in 0.19..0.36)
+        assertTrue("Multiple zones should be sampled: $observedZones", observedZones.size >= 6)
+        assertTrue("Multiple pitch types should be thrown: $observedPitches", observedPitches.size >= 3)
+    }
 }
+

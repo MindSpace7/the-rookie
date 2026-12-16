@@ -1,22 +1,30 @@
 package com.example.ui.modals
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -30,8 +38,11 @@ import com.example.ui.components.GradeBadge
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.SecondaryDarkButton
 import com.example.ui.components.SkillCardArtCanvas
+import com.example.ui.components.Surface3D
 import com.example.ui.components.getSkillStatPillText
 import com.example.ui.theme.*
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun SkillGachaModal(
@@ -40,6 +51,13 @@ fun SkillGachaModal(
     onDraw: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val gachaInf = rememberInfiniteTransition(label = "gacha_stage_glow")
+    val glowPulse by gachaInf.animateFloat(
+        initialValue = 0f,
+        targetValue = 6.283185f,
+        animationSpec = infiniteRepeatable(animation = tween(3600, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        label = "gacha_pulse"
+    )
     FullScreenModalOverlay(backgroundColor = Color(0xF5050608)) {
         Column(
             modifier = Modifier
@@ -66,10 +84,14 @@ fun SkillGachaModal(
                 HorizontalDivider(color = BorderColor)
                 Spacer(Modifier.height(10.dp))
 
-                Surface(
-                    color = BgCard,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, BorderColor),
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF1F2636),
+                    bottomColor = Color(0xFF10141E),
+                    borderColor = AccentGold.copy(alpha = 0.55f),
+                    lipColor = Color(0xFF05070B),
+                    lipDepth = 3.dp,
+                    elevation = 4.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -96,130 +118,157 @@ fun SkillGachaModal(
 
                 Spacer(Modifier.height(10.dp))
 
-                Surface(
-                    color = Color(0xFF0A0D14),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, BorderColor),
+                Surface3D(
+                    cornerRadius = 13.dp,
+                    topColor = Color(0xFF121928),
+                    bottomColor = Color(0xFF070A11),
+                    borderColor = Color(0xFF283752),
+                    lipColor = Color(0xFF04060A),
+                    lipDepth = 4.dp,
+                    elevation = 6.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
                 ) {
-                    AnimatedContent(
-                        targetState = drawnCards,
-                        transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.94f)) togetherWith fadeOut() },
-                        label = "gacha_draw_anim"
-                    ) { cards ->
-                        if (cards.isEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(20.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("🎰", fontSize = 36.sp)
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "아래 버튼을 눌러 신규 스킬카드를 스카우트하세요!",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "C급 80% · B급 10% · A급 7.9% · S급 1.0% · SS급 0.1%\n획득한 카드는 즉시 미장착 보관함에 저장됩니다.",
-                                    fontSize = 11.sp,
-                                    color = TextSecondary,
-                                    lineHeight = 16.sp
-                                )
-                            }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                item {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val cx = size.width * (0.5f + 0.14f * cos(glowPulse))
+                            val cy = size.height * (0.35f + 0.08f * sin(glowPulse))
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color(0x28FACC15), Color(0x1438BDF8), Color.Transparent),
+                                    center = Offset(cx, cy),
+                                    radius = size.width * 0.65f
+                                ),
+                                radius = size.width * 0.65f,
+                                center = Offset(cx, cy)
+                            )
+                        }
+                        AnimatedContent(
+                            targetState = drawnCards,
+                            transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.94f)) togetherWith fadeOut() },
+                            label = "gacha_draw_anim"
+                        ) { cards ->
+                            if (cards.isEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(20.dp),
+                                    verticalArrangement = Arrangement.Center,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text("🎰", fontSize = 36.sp)
+                                    Spacer(Modifier.height(8.dp))
                                     Text(
-                                        text = "🎉 총 ${cards.size}장 스카우트 완료! (미장착 보관함에 저장됨)",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = AccentLime
+                                        text = "아래 버튼을 눌러 신규 스킬카드를 스카우트하세요!",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "C급 80% · B급 10% · A급 7.9% · S급 1.0% · SS급 0.1%\n획득한 카드는 즉시 미장착 보관함에 저장됩니다.",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        lineHeight = 16.sp
                                     )
                                 }
-                                items(cards.chunked(2)) { pair ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        pair.forEach { card ->
-                                            val glowCol = when (card.grade) {
-                                                "SS" -> GradeSS
-                                                "S" -> GradeS
-                                                "A" -> GradeA
-                                                "B" -> GradeB
-                                                else -> BorderColor
-                                            }
-                                            Surface(
-                                                modifier = Modifier.weight(1f),
-                                                color = BgCard,
-                                                shape = RoundedCornerShape(10.dp),
-                                                border = BorderStroke(
-                                                    width = if (card.grade == "SS" || card.grade == "S") 1.5.dp else 1.dp,
-                                                    color = glowCol
-                                                )
-                                            ) {
-                                                Column(modifier = Modifier.padding(6.dp)) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .height(34.dp)
-                                                            .clip(RoundedCornerShape(7.dp))
-                                                    ) {
-                                                        SkillCardArtCanvas(grade = card.grade, iconType = card.icon)
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    item {
+                                        Text(
+                                            text = "🎉 총 ${cards.size}장 스카우트 완료! (미장착 보관함에 저장됨)",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = AccentLime
+                                        )
+                                    }
+                                    items(cards.chunked(2)) { pair ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            pair.forEach { card ->
+                                                val glowCol = when (card.grade) {
+                                                    "SS" -> GradeSS
+                                                    "S" -> GradeS
+                                                    "A" -> GradeA
+                                                    "B" -> GradeB
+                                                    else -> BorderColor
+                                                }
+                                                val isHigh = card.grade == "SS" || card.grade == "S"
+                                                Surface3D(
+                                                    modifier = Modifier.weight(1f),
+                                                    cornerRadius = 11.dp,
+                                                    topColor = if (isHigh) Color(0xFF282214) else Color(0xFF1D2230),
+                                                    bottomColor = if (isHigh) Color(0xFF141108) else Color(0xFF0E121B),
+                                                    borderColor = glowCol,
+                                                    lipColor = Color(0xFF05070B),
+                                                    lipDepth = if (isHigh) 4.dp else 3.dp,
+                                                    elevation = if (isHigh) 7.dp else 4.dp,
+                                                    glowColor = if (isHigh || card.grade == "A") glowCol else null,
+                                                    perspectiveTiltX = if (isHigh) -2.2f else 0f
+                                                ) {
+                                                    Column(modifier = Modifier.padding(6.dp)) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .align(Alignment.TopStart)
-                                                                .padding(3.dp)
+                                                                .fillMaxWidth()
+                                                                .height(34.dp)
+                                                                .clip(RoundedCornerShape(7.dp))
                                                         ) {
-                                                            GradeBadge(card.grade)
+                                                            SkillCardArtCanvas(grade = card.grade, iconType = card.icon)
+                                                            Box(
+                                                                modifier = Modifier
+                                                                    .align(Alignment.TopStart)
+                                                                    .padding(3.dp)
+                                                            ) {
+                                                                GradeBadge(card.grade)
+                                                            }
+                                                            Surface3D(
+                                                                cornerRadius = 4.dp,
+                                                                topColor = Color(0xFF151C26),
+                                                                bottomColor = Color(0xFF090C11),
+                                                                borderColor = AccentLime.copy(alpha = 0.55f),
+                                                                lipDepth = 1.dp,
+                                                                elevation = 2.dp,
+                                                                modifier = Modifier
+                                                                    .align(Alignment.BottomEnd)
+                                                                    .padding(3.dp)
+                                                            ) {
+                                                                Text(
+                                                                    text = getSkillStatPillText(card),
+                                                                    fontSize = 8.5.sp,
+                                                                    fontWeight = FontWeight.ExtraBold,
+                                                                    color = AccentLime,
+                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                                )
+                                                            }
                                                         }
-                                                        Surface(
-                                                            color = Color(0xD10A0B0E),
-                                                            shape = RoundedCornerShape(4.dp),
-                                                            modifier = Modifier
-                                                                .align(Alignment.BottomEnd)
-                                                                .padding(3.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = getSkillStatPillText(card),
-                                                                fontSize = 8.5.sp,
-                                                                fontWeight = FontWeight.ExtraBold,
-                                                                color = AccentLime,
-                                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                            )
-                                                        }
+                                                        Spacer(Modifier.height(4.dp))
+                                                        Text(
+                                                            text = card.name,
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = Color.White,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Text(
+                                                            text = card.condition,
+                                                            fontSize = 9.5.sp,
+                                                            color = TextSecondary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
                                                     }
-                                                    Spacer(Modifier.height(4.dp))
-                                                    Text(
-                                                        text = card.name,
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = Color.White,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    Text(
-                                                        text = card.condition,
-                                                        fontSize = 9.5.sp,
-                                                        color = TextSecondary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
                                                 }
                                             }
+                                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                                         }
-                                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }

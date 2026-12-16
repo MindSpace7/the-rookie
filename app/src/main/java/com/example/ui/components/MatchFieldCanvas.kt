@@ -45,13 +45,17 @@ fun MatchFieldCanvas(
         }
     }
 
-    Surface(
+    Surface3D(
         modifier = modifier
             .fillMaxWidth()
-            .height(186.dp),
-        shape = RoundedCornerShape(12.dp),
-        color = Color(0xFF0A1410),
-        border = BorderStroke(1.dp, Color(0xFF264030))
+            .height(190.dp),
+        cornerRadius = 13.dp,
+        topColor = Color(0xFF0E1B16),
+        bottomColor = Color(0xFF070D0A),
+        borderColor = Color(0xFF31543E),
+        lipColor = Color(0xFF040705),
+        lipDepth = 4.dp,
+        elevation = 7.dp
     ) {
         Canvas(modifier = Modifier.fillMaxWidth().height(186.dp)) {
             val w = size.width
@@ -66,11 +70,27 @@ fun MatchFieldCanvas(
                 return Offset(px, py)
             }
 
-            // 1. Night Sky & Stadium Dome Backdrop
+            // 1. Night Sky & 3D Stadium Tiered Crowd Dome Backdrop
             drawRect(
                 brush = Brush.verticalGradient(listOf(Color(0xFF050811), Color(0xFF0F1D32), Color(0xFF132924))),
                 topLeft = Offset.Zero,
                 size = Size(w, h * 0.46f)
+            )
+            // Tiered outfield grandstands & scoreboard tower
+            drawRect(
+                brush = Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF0B111E))),
+                topLeft = Offset(w * 0.14f, h * 0.23f),
+                size = Size(w * 0.72f, h * 0.14f)
+            )
+            drawRect(
+                color = Color(0xFF0F172A),
+                topLeft = Offset(w * 0.42f, h * 0.08f),
+                size = Size(w * 0.16f, h * 0.15f)
+            )
+            drawRect(
+                color = AccentLime.copy(alpha = 0.7f),
+                topLeft = Offset(w * 0.43f, h * 0.10f),
+                size = Size(w * 0.14f, h * 0.04f)
             )
 
             // Dual Stadium Floodlights + Light Beams
@@ -201,11 +221,9 @@ fun MatchFieldCanvas(
             drawBaseAndRunner(p3B, bases.getOrElse(2) { false })
 
             // 4. 3D Pitcher & Batter Silhouettes
-            // Mound Pitcher
             drawCircle(color = Color(0xFF0EA5E9), radius = 5.5f, center = Offset(pMound.x, pMound.y - 8f))
             drawCircle(color = Color(0xFFE0F2FE), radius = 3.2f, center = Offset(pMound.x, pMound.y - 15f))
 
-            // Home Plate Batter
             val batterPos = Offset(pHome.x - 14f, pHome.y - 2f)
             drawCircle(color = AccentLime, radius = 5.5f, center = Offset(batterPos.x, batterPos.y - 7f))
             drawCircle(color = Color(0xFFF7FEE7), radius = 3.2f, center = Offset(batterPos.x, batterPos.y - 14f))
@@ -227,6 +245,15 @@ fun MatchFieldCanvas(
                             Offset(w * 0.58f, h * 0.08f),
                             target,
                             Color(0xFFFBBF24)
+                        )
+                    }
+                    "triple" -> {
+                        val target = project3D(0.58f, 0.96f, lift = 8f)
+                        QuadTuple(
+                            Offset(pHome.x, pHome.y - 8f),
+                            Offset(w * 0.65f, h * 0.18f),
+                            target,
+                            Color(0xFF38BDF8)
                         )
                     }
                     "hit" -> {

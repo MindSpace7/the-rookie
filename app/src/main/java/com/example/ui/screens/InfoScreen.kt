@@ -1,10 +1,13 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,8 +29,11 @@ import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.data.StatDefinition
 import com.example.engine.BaseballEngine
+import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.SectionBox
 import com.example.ui.components.SubTabsBar
+import com.example.ui.components.Surface3D
+import com.example.ui.components.YearlySegmentedBar3D
 import com.example.ui.theme.*
 import com.example.viewmodel.InfoSubTab
 import com.example.viewmodel.ItemSubMode
@@ -175,9 +181,15 @@ private fun StatsSubContent(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Surface(
-                                color = AccentLime,
-                                shape = RoundedCornerShape(8.dp)
+                            Surface3D(
+                                cornerRadius = 8.dp,
+                                topColor = Color(0xFFD6FF47),
+                                bottomColor = Color(0xFF8CC910),
+                                borderColor = Color(0xFFEFFF9E),
+                                lipColor = Color(0xFF4F7007),
+                                lipDepth = 2.dp,
+                                elevation = 4.dp,
+                                glowColor = AccentLime
                             ) {
                                 Text(
                                     text = "#${p.jerseyNumber}",
@@ -195,7 +207,7 @@ private fun StatsSubContent(
                                     fontWeight = FontWeight.Black,
                                     color = Color.White
                                 )
-                                val squadSuffix = if (state.isFuturesLeague) " · 2군 퓨처스" else ""
+                                val squadSuffix = if (state.isFuturesLeague && !BaseballEngine.isAmateurLeague(state)) " · 2군 퓨처스" else ""
                                 Text(
                                     text = "${p.team}$squadSuffix · ${track.fullName}",
                                     fontSize = 11.sp,
@@ -238,10 +250,14 @@ private fun StatsSubContent(
                         ) {
                             rowItems.forEachIndexed { cIdx, (label, value) ->
                                 val isHighlight = rIdx == 1 && cIdx == 2
-                                Surface(
-                                    color = BgSub,
-                                    shape = RoundedCornerShape(7.dp),
-                                    border = BorderStroke(1.dp, BorderColor),
+                                Surface3D(
+                                    cornerRadius = 8.dp,
+                                    topColor = Color(0xFF1A1F2B),
+                                    bottomColor = Color(0xFF0E1118),
+                                    borderColor = BorderColor,
+                                    lipColor = Color(0xFF05070B),
+                                    lipDepth = 2.dp,
+                                    elevation = 3.dp,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
@@ -262,10 +278,15 @@ private fun StatsSubContent(
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    Surface(
-                        color = Color(0xFF13101D),
-                        shape = RoundedCornerShape(7.dp),
-                        border = BorderStroke(1.dp, Color(0x44F472B6)),
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF2D162E),
+                        bottomColor = Color(0xFF170B18),
+                        borderColor = AccentPink.copy(alpha = 0.72f),
+                        lipColor = Color(0xFF0A050B),
+                        lipDepth = 2.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentPink,
                         modifier = Modifier.fillMaxWidth().testTag("info_fandom_tier_card")
                     ) {
                         Row(
@@ -294,10 +315,15 @@ private fun StatsSubContent(
                     }
 
                     Spacer(Modifier.height(6.dp))
-                    Surface(
-                        color = BgSub,
-                        shape = RoundedCornerShape(7.dp),
-                        border = BorderStroke(1.dp, BorderColor),
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF142438),
+                        bottomColor = Color(0xFF0A121D),
+                        borderColor = AccentSky.copy(alpha = 0.65f),
+                        lipColor = Color(0xFF04080F),
+                        lipDepth = 2.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentSky,
                         modifier = Modifier.fillMaxWidth().testTag("info_v28_reputation_card")
                     ) {
                         Row(
@@ -310,13 +336,13 @@ private fun StatsSubContent(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = JetBrainsMonoFamily,
-                                color = AccentCyan
+                                color = AccentSky
                             )
                             Text(
                                 text = "라이벌 ${state.rivalTeam} (${state.derbyWins}승) · ${if (state.injuryWeeks > 0) "재활 ${state.injuryWeeks}주" else "건강 양호"}",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (state.injuryWeeks > 0) AccentRed else TextSecondary,
+                                color = if (state.injuryWeeks > 0) AccentRose else Color(0xFFBAE6FD),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -375,21 +401,13 @@ private fun StatsSubContent(
                                     )
                                 }
                                 Spacer(Modifier.height(3.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(Color(0xFF0A0F1C))
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(animRatio)
-                                            .fillMaxHeight()
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(Brush.horizontalGradient(listOf(Color(0xFF0284C7), Color(0xFF38BDF8))))
-                                    )
-                                }
+                                ProgressBar3D(
+                                    progress = animRatio,
+                                    fillColors = listOf(Color(0xFF0284C7), Color(0xFF38BDF8)),
+                                    height = 7.dp,
+                                    cornerRadius = 4.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
@@ -435,31 +453,42 @@ private fun StatsSubContent(
             }
         } else {
             item {
-                SectionBox {
-                    Text("구종", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                SectionBox(borderColor = AccentIndigo.copy(alpha = 0.55f)) {
+                    Text("구종", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = AccentIndigo)
                     Spacer(Modifier.height(10.dp))
                     state.pitches.forEach { pt ->
-                        Surface(
-                            color = BgSub,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, BorderColor),
+                        Surface3D(
+                            cornerRadius = 10.dp,
+                            topColor = Color(0xFF1D2338),
+                            bottomColor = Color(0xFF101320),
+                            borderColor = AccentIndigo.copy(alpha = 0.55f),
+                            lipColor = Color(0xFF060810),
+                            lipDepth = 3.dp,
+                            elevation = 4.dp,
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(pt.name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                                     Spacer(Modifier.width(6.dp))
-                                    Text(pt.tag, fontSize = 11.sp, color = TextSecondary)
+                                    Text(pt.tag, fontSize = 11.sp, color = AccentSky)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Surface(color = Color(0xFF262A36), shape = RoundedCornerShape(4.dp)) {
-                                        Text(pt.grade, fontSize = 12.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+                                    Surface3D(
+                                        cornerRadius = 5.dp,
+                                        topColor = Color(0xFF333C58),
+                                        bottomColor = Color(0xFF1D2234),
+                                        borderColor = AccentIndigo,
+                                        lipDepth = 1.dp,
+                                        elevation = 2.dp
+                                    ) {
+                                        Text(pt.grade, fontSize = 12.sp, fontWeight = FontWeight.Black, color = AccentGold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                                     }
-                                    Text("숙련 ${pt.mastery}%", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                    Text("숙련 ${pt.mastery}%", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = AccentEmerald)
                                 }
                             }
                         }
@@ -529,10 +558,15 @@ private fun StatsSubContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("시즌 및 통산 누적 성적", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        Surface(
-                            color = Color(0xFF0D2530),
-                            shape = RoundedCornerShape(6.dp),
-                            border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.55f))
+                        Surface3D(
+                            cornerRadius = 7.dp,
+                            topColor = Color(0xFF143547),
+                            bottomColor = Color(0xFF091B26),
+                            borderColor = AccentCyan.copy(alpha = 0.8f),
+                            lipColor = Color(0xFF040D14),
+                            lipDepth = 2.dp,
+                            elevation = 3.dp,
+                            glowColor = AccentCyan
                         ) {
                             Text(
                                 text = "WAR ${String.format(Locale.US, "%.1f", warValue)}",
@@ -540,7 +574,7 @@ private fun StatsSubContent(
                                 fontWeight = FontWeight.Black,
                                 fontFamily = JetBrainsMonoFamily,
                                 color = AccentCyan,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -550,21 +584,32 @@ private fun StatsSubContent(
                             modifier = Modifier.fillMaxWidth().padding(bottom = if (rowIdx == 0) 6.dp else 0.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            chunk.forEach { (label, value) ->
-                                Surface(
-                                    color = BgSub,
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, BorderColor),
+                            chunk.forEachIndexed { colIdx, (label, value) ->
+                                val tileAccent = when {
+                                    rowIdx == 0 && colIdx == 0 -> AccentLime
+                                    rowIdx == 0 && colIdx == 1 -> AccentGold
+                                    rowIdx == 0 && colIdx == 2 -> AccentSky
+                                    rowIdx == 0 -> AccentEmerald
+                                    else -> AccentIndigo
+                                }
+                                Surface3D(
+                                    cornerRadius = 9.dp,
+                                    topColor = Color(0xFF1D2333),
+                                    bottomColor = Color(0xFF0E121A),
+                                    borderColor = tileAccent.copy(alpha = if (rowIdx == 0) 0.55f else 0.35f),
+                                    lipColor = Color(0xFF05070B),
+                                    lipDepth = 2.dp,
+                                    elevation = 4.dp,
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
                                         Text(
                                             text = label,
                                             fontSize = 9.5.sp,
-                                            color = TextMuted,
+                                            color = TextSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -574,7 +619,7 @@ private fun StatsSubContent(
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFamily = JetBrainsMonoFamily,
-                                            color = if (rowIdx == 0) AccentLime else Color.White,
+                                            color = if (rowIdx == 0) tileAccent else Color.White,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -589,14 +634,14 @@ private fun StatsSubContent(
 
         // 5. v27 코칭스태프 & 베테랑 멘토링
         item {
-            SectionBox(borderColor = AccentLime.copy(alpha = 0.4f)) {
+            SectionBox(borderColor = AccentEmerald.copy(alpha = 0.55f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("🎓 코칭스태프 & 베테랑 멘토링", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
+                        Text("🎓 코칭스태프 & 베테랑 멘토링", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentEmerald)
                         Text(
                             text = "누적 ${state.mentoringSessions}회 · 슬럼프 해제, HP+15, 컨디션·동기 100% 및 핵심 능력 +1",
                             fontSize = 10.sp,
@@ -604,21 +649,28 @@ private fun StatsSubContent(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Surface(
-                        onClick = onRunMentoring,
-                        color = AccentLime,
-                        shape = RoundedCornerShape(8.dp),
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF34D399),
+                        bottomColor = Color(0xFF059669),
+                        borderColor = Color(0xFFA7F3D0),
+                        lipColor = Color(0xFF064E3B),
+                        lipDepth = 3.dp,
+                        elevation = 5.dp,
+                        glowColor = AccentEmerald,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .testTag("mentoring_session_button")
+                            .testTag("mentoring_session_button"),
+                        onClick = onRunMentoring
                     ) {
-                        Text(
-                            text = "1:1 멘토링",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = BgMain,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
+                        Box(modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "1:1 멘토링",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                color = BgMain
+                            )
+                        }
                     }
                 }
             }
@@ -626,7 +678,7 @@ private fun StatsSubContent(
 
         // 6. v26 2군 퓨처스 콜업 전환 · 구단 전력 보강 & 팀 케미스트리
         item {
-            SectionBox(borderColor = AccentGold.copy(alpha = 0.45f)) {
+            SectionBox(borderColor = AccentGold.copy(alpha = 0.55f)) {
                 Text("🤝 로스터 콜업 · 구단 전력 보강 & 팀 케미스트리", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
                 Spacer(Modifier.height(4.dp))
                 val boostPct = ((state.teamChemistry - 70).coerceAtLeast(0) * 0.7).roundToInt().coerceAtMost(25)
@@ -640,37 +692,49 @@ private fun StatsSubContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Surface(
-                        onClick = onToggleFuturesCallup,
-                        color = Color(0xFF1B152B),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Color(0xFF7C3AED)),
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .testTag("toggle_futures_button")
-                    ) {
-                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = if (state.isFuturesLeague) "🚀 1군 콜업 승격" else "📉 2군(퓨처스) 조정",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFDDD6FE),
-                                maxLines = 1
-                            )
+                    if (!BaseballEngine.isAmateurLeague(state)) {
+                        Surface3D(
+                            cornerRadius = 9.dp,
+                            topColor = Color(0xFF2E1E59),
+                            bottomColor = Color(0xFF191033),
+                            borderColor = AccentPurple,
+                            lipColor = Color(0xFF0C061C),
+                            lipDepth = 3.dp,
+                            elevation = 4.dp,
+                            glowColor = AccentPurple,
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .testTag("toggle_futures_button"),
+                            onClick = onToggleFuturesCallup
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = if (state.isFuturesLeague) "🚀 1군 콜업 승격" else "📉 2군(퓨처스) 조정",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFFE9D5FF),
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
-                    Surface(
-                        onClick = onReinforceRoster,
-                        color = Color(0xFF1F1A10),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, AccentGold),
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF3A2B12),
+                        bottomColor = Color(0xFF1F1607),
+                        borderColor = AccentGold,
+                        lipColor = Color(0xFF0F0A03),
+                        lipDepth = 3.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentGold,
                         modifier = Modifier
                             .weight(1f)
                             .minimumInteractiveComponentSize()
-                            .testTag("reinforce_roster_button")
+                            .testTag("reinforce_roster_button"),
+                        onClick = onReinforceRoster
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
                             Text(
                                 text = "💎 구단 전력 보강",
                                 fontSize = 10.5.sp,
@@ -686,7 +750,7 @@ private fun StatsSubContent(
 
         // 7. v25~v27 에이전트 옵션 협상 & 투수 로테이션/이도류 관리
         item {
-            SectionBox(borderColor = AccentCyan.copy(alpha = 0.45f)) {
+            SectionBox(borderColor = AccentCyan.copy(alpha = 0.55f)) {
                 Text("💼 에이전트 옵션 & 투수 로테이션/이도류 관리", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -699,25 +763,35 @@ private fun StatsSubContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Surface(
-                        onClick = { onNegotiateClause("INCENTIVE") },
-                        color = Color(0xFF122418),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, AccentLime.copy(alpha = 0.6f)),
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_incentive_button")
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF1C3515),
+                        bottomColor = Color(0xFF0E1D0B),
+                        borderColor = AccentLime.copy(alpha = 0.8f),
+                        lipColor = Color(0xFF060E04),
+                        lipDepth = 3.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentLime,
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_incentive_button"),
+                        onClick = { onNegotiateClause("INCENTIVE") }
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                             Text("💰 인센티브 (+3천만)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime, maxLines = 1)
                         }
                     }
-                    Surface(
-                        onClick = { onNegotiateClause("OPTOUT") },
-                        color = Color(0xFF101D2A),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.6f)),
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_optout_button")
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF132D44),
+                        bottomColor = Color(0xFF091826),
+                        borderColor = AccentCyan.copy(alpha = 0.8f),
+                        lipColor = Color(0xFF040C14),
+                        lipDepth = 3.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentCyan,
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_optout_button"),
+                        onClick = { onNegotiateClause("OPTOUT") }
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                             Text("🌏 옵트아웃 (+400팬)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan, maxLines = 1)
                         }
                     }
@@ -727,37 +801,49 @@ private fun StatsSubContent(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Surface(
-                        onClick = onRestRotation,
-                        color = BgSub,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, BorderColor),
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("rest_rotation_button")
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF192B3D),
+                        bottomColor = Color(0xFF0D1723),
+                        borderColor = AccentTeal.copy(alpha = 0.7f),
+                        lipColor = Color(0xFF050A10),
+                        lipDepth = 2.dp,
+                        elevation = 3.dp,
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("rest_rotation_button"),
+                        onClick = onRestRotation
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                            Text("🩺 로테이션 휴식", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("🩺 로테이션 휴식", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AccentTeal, maxLines = 1)
                         }
                     }
-                    Surface(
-                        onClick = onCyclePitchingRole,
-                        color = BgSub,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, BorderColor),
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("cycle_pitch_role_button")
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = Color(0xFF2D2514),
+                        bottomColor = Color(0xFF181409),
+                        borderColor = AccentOrange.copy(alpha = 0.75f),
+                        lipColor = Color(0xFF0A0804),
+                        lipDepth = 2.dp,
+                        elevation = 3.dp,
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("cycle_pitch_role_button"),
+                        onClick = onCyclePitchingRole
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                            Text("보직: ${state.pitchingRole}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AccentGold, maxLines = 1)
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("보직: ${state.pitchingRole}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AccentOrange, maxLines = 1)
                         }
                     }
-                    Surface(
-                        onClick = onToggleTwoWay,
-                        color = if (state.twoWayEnabled) Color(0xFF1A2812) else BgSub,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, if (state.twoWayEnabled) AccentLime else BorderColor),
-                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("toggle_twoway_button")
+                    Surface3D(
+                        cornerRadius = 9.dp,
+                        topColor = if (state.twoWayEnabled) Color(0xFF223613) else Color(0xFF212636),
+                        bottomColor = if (state.twoWayEnabled) Color(0xFF111C08) else Color(0xFF11141E),
+                        borderColor = if (state.twoWayEnabled) AccentLime else AccentIndigo.copy(alpha = 0.6f),
+                        lipColor = Color(0xFF05070B),
+                        lipDepth = 2.dp,
+                        elevation = 3.dp,
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("toggle_twoway_button"),
+                        onClick = onToggleTwoWay
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-                            Text("⚡ 이도류 ${if (state.twoWayEnabled) "ON" else "OFF"}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = if (state.twoWayEnabled) AccentLime else TextSecondary, maxLines = 1)
+                        Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text("⚡ 이도류 ${if (state.twoWayEnabled) "ON" else "OFF"}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = if (state.twoWayEnabled) AccentLime else AccentIndigo, maxLines = 1)
                         }
                     }
                 }
@@ -774,6 +860,7 @@ private fun MetaCell(label: String, value: String, modifier: Modifier, valueColo
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StatGroupBox(
     title: String,
@@ -784,46 +871,98 @@ private fun StatGroupBox(
     accentColor: Color,
     barGradient: List<Color>
 ) {
-    SectionBox(borderColor = accentColor.copy(alpha = 0.45f)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    val historyYears = state.yearlyStatHistory
+    SectionBox(borderColor = accentColor.copy(alpha = 0.55f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = accentColor)
             if (rightNote.isNotEmpty()) Text(rightNote, fontSize = 10.sp, color = TextSecondary)
         }
+        Spacer(Modifier.height(6.dp))
+        // Compact yearly growth color legend row
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accentColor))
+                Text("초기/기본", fontSize = 9.sp, color = TextSecondary)
+            }
+            historyYears.forEachIndexed { idx, snap ->
+                val segCol = YearlyGrowthPalette[idx % YearlyGrowthPalette.size]
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(segCol))
+                    Text("${snap.year % 100}년", fontSize = 9.sp, color = segCol, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(CurrentYearGrowthColor))
+                Text("올해(${state.date.year % 100}년)", fontSize = 9.sp, color = CurrentYearGrowthColor, fontWeight = FontWeight.Bold)
+            }
+        }
         Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             defs.forEach { def ->
                 val eff = effStatsMap[def.key] ?: (state.stats[def.key] ?: 20)
                 val baseVal = state.stats[def.key] ?: 20
+                val yearStartVal = state.yearStartStats[def.key] ?: baseVal
+                val curYearGain = baseVal - yearStartVal
+                val pastYearDeltas = historyYears.mapIndexed { idx, snap ->
+                    Triple(snap.year, snap.gains[def.key] ?: 0, YearlyGrowthPalette[idx % YearlyGrowthPalette.size])
+                }
+                val totalPastPos = pastYearDeltas.sumOf { it.second.coerceAtLeast(0) }
+                val originBaseline = (yearStartVal - totalPastPos).coerceIn(0, baseVal)
+                val equipBonus = (eff - baseVal).coerceAtLeast(0)
+
                 val exp = state.statExp[def.key] ?: 0
                 val req = BaseballEngine.getRequiredStatExp(baseVal).coerceAtLeast(1)
                 val expPct = ((exp.toDouble() / req) * 100).roundToInt().coerceIn(0, 99)
-                val animatedRatio by animateFloatAsState(
-                    targetValue = (eff / 100f).coerceIn(0.03f, 1f),
-                    label = "statBar_${def.key}"
+
+                val animOriginRatio by animateFloatAsState(
+                    targetValue = (originBaseline / 100f).coerceIn(0.02f, 1f),
+                    label = "statOrigin_${def.key}"
                 )
+                val segments = buildList {
+                    pastYearDeltas.forEach { (_, delta, col) ->
+                        if (delta > 0) add((delta / 100f) to col)
+                    }
+                    if (curYearGain > 0) {
+                        add((curYearGain / 100f) to CurrentYearGrowthColor)
+                    }
+                }
                 val gradeBadge = getSubdividedStatGrade(eff)
+                val raisedAmount = eff - originBaseline
+                val gainText = when {
+                    raisedAmount > 0 -> "+$raisedAmount"
+                    raisedAmount < 0 -> "$raisedAmount"
+                    else -> "+0"
+                }
+                val gainColor = when {
+                    raisedAmount > 0 -> if (gradeBadge.color == AccentGold || gradeBadge.color == AccentOrange) AccentCyan else AccentGold
+                    raisedAmount < 0 -> AccentRed
+                    else -> TextMuted
+                }
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
-                        modifier = Modifier.width(104.dp),
+                        modifier = Modifier.width(96.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            text = def.name,
-                            fontSize = 11.5.sp,
-                            color = Color(0xFFD1D5DB),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Surface(
-                            color = gradeBadge.bgColor,
-                            shape = RoundedCornerShape(4.dp),
-                            border = BorderStroke(1.dp, gradeBadge.color.copy(alpha = 0.65f))
+                        Surface3D(
+                            cornerRadius = 5.dp,
+                            topColor = gradeBadge.bgColor,
+                            bottomColor = Color(0xFF0C0F18),
+                            borderColor = gradeBadge.color.copy(alpha = 0.85f),
+                            lipDepth = 1.dp,
+                            elevation = 2.dp
                         ) {
                             Text(
                                 text = gradeBadge.grade,
@@ -834,31 +973,65 @@ private fun StatGroupBox(
                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                             )
                         }
-                    }
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color(0xFF0A0F1C))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .fillMaxWidth(animatedRatio)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Brush.horizontalGradient(barGradient))
+                        Text(
+                            text = def.name,
+                            fontSize = 11.sp,
+                            color = Color(0xFFE2E8F0),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                     }
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        YearlySegmentedBar3D(
+                            baseRatio = animOriginRatio,
+                            yearlySegments = segments,
+                            bonusRatio = (equipBonus / 100f).coerceAtLeast(0f),
+                            baseColors = barGradient,
+                            height = 11.dp,
+                            cornerRadius = 5.dp,
+                            modifier = Modifier.weight(0.76f)
+                        )
+                        Row(
+                            modifier = Modifier.weight(0.24f).widthIn(min = 52.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Text(
+                                text = "$eff",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = gradeBadge.color,
+                                fontFamily = JetBrainsMonoFamily,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = gainText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Black,
+                                color = gainColor,
+                                fontFamily = JetBrainsMonoFamily,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                     Text(
-                        text = "$eff",
-                        modifier = Modifier.width(26.dp),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = gradeBadge.color,
-                        fontFamily = JetBrainsMonoFamily
+                        text = "$expPct%",
+                        modifier = Modifier.width(28.dp),
+                        fontSize = 8.5.sp,
+                        color = AccentSky.copy(alpha = 0.85f),
+                        fontFamily = JetBrainsMonoFamily,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    Text("$expPct%", modifier = Modifier.width(34.dp), fontSize = 9.sp, color = TextMuted, fontFamily = JetBrainsMonoFamily)
                 }
             }
         }

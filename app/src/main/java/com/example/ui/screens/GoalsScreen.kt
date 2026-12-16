@@ -77,6 +77,9 @@ fun GoalsScreen(
         state.seasonStats,
         claimedSet,
         state.bonusQuests,
+        state.oneTimeMissionsClaimed,
+        state.unlockedAchievementIds,
+        state.fans,
         playerOvr,
         handlingStat,
         state.player.leagueIdx,
@@ -93,6 +96,9 @@ fun GoalsScreen(
         state.careerStats,
         claimedSet,
         allQuests,
+        state.oneTimeMissionsClaimed,
+        state.unlockedAchievementIds,
+        state.fans,
         playerOvr,
         handlingStat,
         state.player.leagueIdx,
@@ -105,7 +111,13 @@ fun GoalsScreen(
             !it.unlocked && BaseballEngine.isTrophyUnlockable(state, it.id, playerOvr, handlingStat)
         }
         val qCnt = allQuests.count { q -> q.id !in claimedSet && (questValMap[q.statKey] ?: 0L) >= q.target }
-        mCnt + tCnt + qCnt
+        val oCnt = GameCatalog.ONE_TIME_MISSIONS_DB.count { def ->
+            def.id !in state.oneTimeMissionsClaimed && BaseballEngine.getOneTimeMissionProgress(state, def) >= def.reqVal
+        }
+        val hCnt = GameCatalog.HARDCORE_ACHIEVEMENTS_DB.count { ach ->
+            ach.id !in state.unlockedAchievementIds && BaseballEngine.isHardcoreAchievementReady(state, ach)
+        }
+        mCnt + tCnt + qCnt + oCnt + hCnt
     }
     val goalBadges = remember(goalStatus) {
         buildSet {
@@ -139,13 +151,17 @@ fun GoalsScreen(
         )
 
         // Compact Claim-All & Fan Milestone strip
-        Surface(
-            color = Color(0xFF0C1018),
-            border = BorderStroke(1.dp, if (claimableCount > 0) Color(0x55EAB308) else BorderColor),
+        Surface3D(
+            cornerRadius = 11.dp,
+            topColor = if (claimableCount > 0) Color(0xFF282212) else Color(0xFF1A202D),
+            bottomColor = if (claimableCount > 0) Color(0xFF151208) else Color(0xFF0E1119),
+            borderColor = if (claimableCount > 0) Color(0x88EAB308) else BorderColor,
+            lipColor = Color(0xFF05070B),
+            lipDepth = 3.dp,
+            elevation = 5.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-            shape = RoundedCornerShape(9.dp)
+                .padding(horizontal = 12.dp, vertical = 5.dp)
         ) {
             Row(
                 modifier = Modifier
@@ -240,10 +256,14 @@ fun GoalsScreen(
                 } else 100
                 val rewardMoney = kotlin.math.max(100_000L, target * 150L)
 
-                Surface(
-                    color = Color(0xFF0C1422),
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.65f)),
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF162234),
+                    bottomColor = Color(0xFF0B111C),
+                    borderColor = AccentCyan.copy(alpha = 0.65f),
+                    lipColor = Color(0xFF05080E),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 4.dp)
@@ -270,28 +290,20 @@ fun GoalsScreen(
                             )
                         }
                         Spacer(Modifier.height(5.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(7.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(Color(0xFF05080F))
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth((pct / 100f).coerceIn(0.03f, 1f))
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(AccentCyan)
-                            )
-                        }
+                        ProgressBar3D(
+                            progress = (pct / 100f).coerceIn(0.03f, 1f),
+                            fillColors = listOf(Color(0xFF0284C7), AccentCyan),
+                            height = 8.dp,
+                            cornerRadius = 4.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                         Spacer(Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "보상: +${GameCatalog.formatNumber(rewardMoney)}원 · 동기 +10%",
+                                text = "보상: +${GameCatalog.formatNumber(rewardMoney)}원 · 동기부여 +10%",
                                 fontSize = 9.5.sp,
                                 color = AccentGold,
                                 fontWeight = FontWeight.Bold
@@ -324,10 +336,15 @@ fun GoalsScreen(
                     )
                 }
                 val doneCount = milestones.count { it.second }
-                Surface(
-                    color = Color(0xFF0E1420),
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, Color(0x5538BDF8)),
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF132538),
+                    bottomColor = Color(0xFF0A141F),
+                    borderColor = AccentSky.copy(alpha = 0.65f),
+                    lipColor = Color(0xFF04090F),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    glowColor = AccentSky,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 4.dp)
@@ -343,7 +360,7 @@ fun GoalsScreen(
                                 text = "🏅 커리어 마일스톤 & 특전",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = AccentCyan
+                                color = AccentSky
                             )
                             Text(
                                 text = "$doneCount / ${milestones.size} 달성",
@@ -395,10 +412,15 @@ fun GoalsScreen(
                         Triple("통산 300승 카운트다운", c.wins to 300, "승")
                     )
                 }
-                Surface(
-                    color = BgCard,
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, AccentGold.copy(alpha = 0.5f)),
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF282012),
+                    bottomColor = Color(0xFF151008),
+                    borderColor = AccentGold.copy(alpha = 0.65f),
+                    lipColor = Color(0xFF0A0703),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    glowColor = AccentGold,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 4.dp)
@@ -449,20 +471,13 @@ fun GoalsScreen(
                                         color = if (rem == 0) AccentLime else TextSecondary
                                     )
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(BgTrack)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxHeight()
-                                            .fillMaxWidth((pct / 100f).coerceIn(0.02f, 1f))
-                                            .background(if (rem == 0) AccentLime else AccentGold)
-                                    )
-                                }
+                                ProgressBar3D(
+                                    progress = (pct / 100f).coerceIn(0.02f, 1f),
+                                    fillColors = if (rem == 0) listOf(Color(0xFFD6FF47), AccentLime) else listOf(Color(0xFFD97706), AccentGold),
+                                    height = 5.dp,
+                                    cornerRadius = 3.dp,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
@@ -471,10 +486,15 @@ fun GoalsScreen(
 
             // 1회 한정 미션 (4종) & 하드코어 배지 업적 (6종) (홈화면에서 목표탭으로 이동)
             item {
-                Surface(
-                    color = BgCard,
-                    shape = RoundedCornerShape(9.dp),
-                    border = BorderStroke(1.dp, AccentGold.copy(alpha = 0.45f)),
+                Surface3D(
+                    cornerRadius = 11.dp,
+                    topColor = Color(0xFF1F1C30),
+                    bottomColor = Color(0xFF100E1B),
+                    borderColor = AccentIndigo.copy(alpha = 0.6f),
+                    lipColor = Color(0xFF06050C),
+                    lipDepth = 3.dp,
+                    elevation = 5.dp,
+                    glowColor = AccentIndigo,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 4.dp)
@@ -484,7 +504,7 @@ fun GoalsScreen(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Text("📌 1회 한정 미션 (4종)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                        Text("📌 1회 한정 미션 (4종)", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
                         GameCatalog.ONE_TIME_MISSIONS_DB.forEach { def ->
                             val claimed = def.id in state.oneTimeMissionsClaimed
                             val prog = BaseballEngine.getOneTimeMissionProgress(state, def)
@@ -504,19 +524,23 @@ fun GoalsScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Surface(
-                                    onClick = { onClaimOneTimeMission(def.id) },
-                                    color = if (ready) AccentLime else Color(0xFF1A202C),
-                                    shape = RoundedCornerShape(6.dp),
-                                    border = BorderStroke(1.dp, if (ready) AccentLime else BorderColor),
-                                    modifier = Modifier.testTag("one_time_mission_${def.id}")
+                                Surface3D(
+                                    cornerRadius = 7.dp,
+                                    topColor = if (ready) Color(0xFFD6FF47) else Color(0xFF252B3B),
+                                    bottomColor = if (ready) Color(0xFF8CC910) else Color(0xFF131722),
+                                    borderColor = if (ready) AccentLime else BorderColor,
+                                    lipColor = if (ready) Color(0xFF4F7007) else Color(0xFF06080D),
+                                    lipDepth = 2.dp,
+                                    elevation = if (ready) 4.dp else 2.dp,
+                                    modifier = Modifier.testTag("one_time_mission_${def.id}"),
+                                    onClick = { onClaimOneTimeMission(def.id) }
                                 ) {
                                     Text(
                                         text = if (claimed) "완료" else if (ready) "수령" else "진행",
                                         fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Black,
                                         color = if (ready) BgMain else TextSecondary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                                     )
                                 }
                             }
@@ -532,25 +556,33 @@ fun GoalsScreen(
                                 pair.forEach { ach ->
                                     val unlocked = ach.id in state.unlockedAchievementIds
                                     val ready = !unlocked && BaseballEngine.isHardcoreAchievementReady(state, ach)
-                                    Surface(
-                                        onClick = { onUnlockHardcoreAchievement(ach.id) },
-                                        color = when {
-                                            unlocked -> Color(0x2222C55E)
-                                            ready -> Color(0x22EAB308)
-                                            else -> BgSub
+                                    Surface3D(
+                                        cornerRadius = 8.dp,
+                                        topColor = when {
+                                            unlocked -> Color(0xFF173624)
+                                            ready -> Color(0xFF382C11)
+                                            else -> Color(0xFF1C2232)
                                         },
-                                        shape = RoundedCornerShape(7.dp),
-                                        border = BorderStroke(1.dp, if (unlocked) AccentLime else if (ready) AccentGold else BorderColor),
+                                        bottomColor = when {
+                                            unlocked -> Color(0xFF0B1C12)
+                                            ready -> Color(0xFF1D1708)
+                                            else -> Color(0xFF0E111A)
+                                        },
+                                        borderColor = if (unlocked) AccentEmerald else if (ready) AccentGold else AccentIndigo.copy(alpha = 0.4f),
+                                        lipColor = Color(0xFF05070B),
+                                        lipDepth = 2.dp,
+                                        elevation = 3.dp,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .testTag("hardcore_ach_${ach.id}")
+                                            .testTag("hardcore_ach_${ach.id}"),
+                                        onClick = { onUnlockHardcoreAchievement(ach.id) }
                                     ) {
                                         Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)) {
                                             Text(
                                                 text = "${if (unlocked) "✅" else if (ready) "🎁" else "🔒"} ${ach.title}",
                                                 fontSize = 9.5.sp,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = if (unlocked) AccentLime else if (ready) AccentGold else Color.White,
+                                                color = if (unlocked) AccentEmerald else if (ready) AccentGold else Color.White,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -573,16 +605,21 @@ fun GoalsScreen(
             // Fan Milestones compact card (visible on Mission & Quest tabs)
             if (subTab != GoalSubTab.TROPHY) {
                 item {
-                    Surface(
-                        color = Color(0xFF14101B),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Color(0x44F472B6)),
+                    Surface3D(
+                        cornerRadius = 10.dp,
+                        topColor = Color(0xFF2B142C),
+                        bottomColor = Color(0xFF160917),
+                        borderColor = AccentPink.copy(alpha = 0.65f),
+                        lipColor = Color(0xFF09040A),
+                        lipDepth = 2.dp,
+                        elevation = 4.dp,
+                        glowColor = AccentPink,
                         modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -607,21 +644,14 @@ fun GoalsScreen(
                                             color = if (reached) AccentLime else TextSecondary
                                         )
                                     }
-                                    Spacer(Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(3.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(BgTrack)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(pct / 100f)
-                                                .background(if (reached) AccentLime else Color(0xFFF472B6))
-                                        )
-                                    }
+                                    Spacer(Modifier.height(3.dp))
+                                    ProgressBar3D(
+                                        progress = (pct / 100f).coerceIn(0.02f, 1f),
+                                        fillColors = if (reached) listOf(Color(0xFFD6FF47), AccentLime) else listOf(Color(0xFFDB2777), AccentPink),
+                                        height = 5.dp,
+                                        cornerRadius = 3.dp,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
                             }
                         }
@@ -656,7 +686,7 @@ fun GoalsScreen(
                             tagColor = AccentLime,
                             title = m.title,
                             progressText = "${m.current}/${m.target}",
-                            rewardText = "+${m.exp}XP${if (m.card) "+카드" else ""}",
+                            rewardText = "+${m.exp}XP",
                             pct = pct,
                             highlight = claimable,
                             actionLabel = when {
@@ -738,7 +768,7 @@ fun GoalsScreen(
                             tagColor = qTagColor,
                             title = q.title,
                             progressText = "${GameCatalog.formatNumber(cur)}/${GameCatalog.formatNumber(q.target)}",
-                            rewardText = "+${q.exp}XP${if (q.cardReward) "+카드" else ""}",
+                            rewardText = "+${q.exp}XP",
                             pct = pct,
                             highlight = isClaimable,
                             actionLabel = when {
@@ -769,10 +799,14 @@ private fun CompactGoalRow(
     actionEnabled: Boolean,
     onAction: () -> Unit
 ) {
-    Surface(
-        color = if (highlight) Color(0x1AEAB308) else BgCard,
-        shape = RoundedCornerShape(7.dp),
-        border = BorderStroke(1.dp, if (highlight) AccentGold else BorderColor),
+    Surface3D(
+        cornerRadius = 10.dp,
+        topColor = if (highlight) Color(0xFF2B2412) else Color(0xFF1D2230),
+        bottomColor = if (highlight) Color(0xFF171309) else Color(0xFF0F121A),
+        borderColor = if (highlight) AccentGold else BorderColor,
+        lipColor = if (highlight) Color(0xFF423007) else Color(0xFF05070B),
+        lipDepth = 2.5.dp,
+        elevation = if (highlight) 5.dp else 3.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {
@@ -781,16 +815,20 @@ private fun CompactGoalRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Surface(
-                    color = tagColor.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(3.dp)
+                Surface3D(
+                    cornerRadius = 5.dp,
+                    topColor = tagColor.copy(alpha = 0.25f),
+                    bottomColor = Color(0xFF0A0D14),
+                    borderColor = tagColor.copy(alpha = 0.65f),
+                    lipDepth = 1.dp,
+                    elevation = 2.dp
                 ) {
                     Text(
                         text = tag,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Black,
                         color = tagColor,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                     )
                 }
                 Text(
@@ -825,20 +863,13 @@ private fun CompactGoalRow(
                 )
             }
             Spacer(Modifier.height(3.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.5.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(BgTrack)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(pct / 100f)
-                        .background(if (highlight) AccentGold else tagColor)
-                )
-            }
+            ProgressBar3D(
+                progress = pct / 100f,
+                fillColors = if (highlight) listOf(Color(0xFFFDE68A), AccentGold) else listOf(tagColor.copy(alpha = 0.75f), tagColor),
+                height = 4.dp,
+                cornerRadius = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -851,12 +882,15 @@ private fun CompactPillAction(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        color = bgColor,
-        shape = RoundedCornerShape(4.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+    Surface3D(
+        cornerRadius = 6.dp,
+        topColor = bgColor,
+        bottomColor = Color(bgColor.red * 0.72f, bgColor.green * 0.72f, bgColor.blue * 0.72f, bgColor.alpha),
+        borderColor = if (enabled) Color.White.copy(alpha = 0.35f) else BorderColor,
+        lipColor = Color(0xFF06070B),
+        lipDepth = if (enabled) 2.dp else 1.dp,
+        elevation = if (enabled) 3.dp else 1.dp,
+        onClick = if (enabled) onClick else null
     ) {
         Text(
             text = label,

@@ -50,11 +50,14 @@ data class RookieV1UiState(
     val showGachaModal: Boolean = false,
     val showRetirementModal: Boolean = false,
     val showDeleteConfirmModal: Boolean = false,
+    val showLeagueSchedulePopup: Boolean = false,
+    val showMatchStartPopup: Boolean = false,
     val retirementIsManual: Boolean = false,
     val retirementFinalized: Boolean = false,
     val lastGachaDrawn: List<OwnedSkill> = emptyList(),
     val characterSlots: List<CharacterSlot> = emptyList(),
     val autoTrainingEnabled: Boolean = false,
+    val majorEventQueue: List<MajorEventAlert> = emptyList(),
     val toastMessage: String? = null
 )
 
@@ -101,12 +104,16 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val st = _uiState.value.gameState
+        if (st.injuryWeeks > 0) {
+            autoSkipRemainingRehab(st)
+            return
+        }
         if (st.date.daysToNextMatch <= 0) {
             showToast("🏟️ 경기 당일입니다! 경기를 먼저 완료하세요.")
             return
         }
         _uiState.update { it.copy(autoTrainingEnabled = true) }
-        showToast("🤖 훈련 자동진행 모드 시작! 경기일(D-0)까지 랜덤으로 자동 진행됩니다.")
+        showToast("🤖 훈련 자동진행 모드 시작! 경기 전날 자동 회복 및 경기일(D-0)까지 랜덤 진행됩니다.")
         autoTrainJob?.cancel()
         autoTrainJob = viewModelScope.launch {
             while (true) {
@@ -115,10 +122,14 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                 if (!ui.autoTrainingEnabled) break
                 val g = ui.gameState
                 if (g.date.daysToNextMatch <= 0 ||
+                    g.injuryWeeks > 0 ||
                     ui.matchSim != null ||
                     ui.careerModalMode != null ||
                     ui.showRetirementModal ||
-                    ui.showCreateModal
+                    ui.showCreateModal ||
+                    ui.showLeagueSchedulePopup ||
+                    ui.showMatchStartPopup ||
+                    ui.majorEventQueue.isNotEmpty()
                 ) {
                     _uiState.update { it.copy(autoTrainingEnabled = false) }
                     if (g.date.daysToNextMatch <= 0) {
@@ -126,7 +137,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                     }
                     break
                 }
-                if (g.resources.hp < 22) {
+                if (BaseballEngine.shouldAutoTrainRecover(g)) {
                     restAndRecover()
                 } else {
                     val count = g.currentTrainings.size.coerceAtLeast(1)
@@ -229,14 +240,32 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             BaseballEngine.TrainingSoundHint.MITT_POP -> soundEngine.playMittPop()
             BaseballEngine.TrainingSoundHint.CLICK -> soundEngine.playClick()
         }
-        applyCareerTriggersAndSave(outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
+        applyCareerTriggersAndSave(current, outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
     }
 
     fun restAndRecover() {
         soundEngine.playClick()
         val current = _uiState.value.gameState
         val outcome = BaseballEngine.restAndRecover(current)
-        applyCareerTriggersAndSave(outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
+        applyCareerTriggersAndSave(current, outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
+    }
+
+    fun dismissMajorEventAlert() {
+        soundEngine.playClick()
+        val uiBefore = _uiState.value
+        val dismissed = uiBefore.majorEventQueue.firstOrNull()
+        val remaining = if (uiBefore.majorEventQueue.isNotEmpty()) uiBefore.majorEventQueue.drop(1) else emptyList()
+        _uiState.update { it.copy(majorEventQueue = remaining) }
+        if (dismissed != null && dismissed.id.endsWith("_inj") && uiBefore.gameState.injuryWeeks > 0) {
+            autoSkipRemainingRehab(uiBefore.gameState)
+        }
+    }
+
+    private fun autoSkipRemainingRehab(state: GameState) {
+        if (state.injuryWeeks <= 0) return
+        val outcome = BaseballEngine.skipInjuryRehabPeriod(state)
+        soundEngine.playLevelUp()
+        applyCareerTriggersAndSave(state, outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
     }
 
     fun rerollTrainings() {
@@ -284,11 +313,14 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun applyCareerTriggersAndSave(
+        prevState: GameState,
         nextState: GameState,
         toast: String,
         triggerDraft: Boolean,
         triggerFA: Boolean
     ) {
+        val transitionAlerts = collectMajorTransitionAlerts(prevState, nextState, toast)
+        if (transitionAlerts.isNotEmpty()) soundEngine.playLevelUp()
         if (triggerDraft) {
             val offers = BaseballEngine.buildDraftOffers(nextState)
             _uiState.update {
@@ -296,7 +328,8 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                     gameState = nextState,
                     careerModalMode = "DRAFT",
                     careerModalForceOpen = true,
-                    activeOffers = offers
+                    activeOffers = offers,
+                    majorEventQueue = it.majorEventQueue + transitionAlerts
                 )
             }
         } else if (triggerFA) {
@@ -306,7 +339,8 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                     gameState = nextState,
                     careerModalMode = "FA",
                     careerModalForceOpen = true,
-                    activeOffers = offers
+                    activeOffers = offers,
+                    majorEventQueue = it.majorEventQueue + transitionAlerts
                 )
             }
         } else if (nextState.mode == "PLAYER" && nextState.player.leagueIdx >= 3 && nextState.player.age >= 38 && nextState.date.month == 11 && nextState.date.day == 1) {
@@ -315,11 +349,17 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                     gameState = nextState,
                     showRetirementModal = true,
                     retirementIsManual = false,
-                    retirementFinalized = false
+                    retirementFinalized = false,
+                    majorEventQueue = it.majorEventQueue + transitionAlerts
                 )
             }
         } else {
-            _uiState.update { it.copy(gameState = nextState) }
+            _uiState.update {
+                it.copy(
+                    gameState = nextState,
+                    majorEventQueue = it.majorEventQueue + transitionAlerts
+                )
+            }
         }
         showToast(toast)
         persist(nextState)
@@ -327,14 +367,53 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onMatchCardClick() {
         val st = _uiState.value.gameState
-        if (st.date.daysToNextMatch > 0) {
+        if (st.injuryWeeks > 0) {
             soundEngine.playClick()
-            showToast("다음 경기까지 D-${st.date.daysToNextMatch} 남았습니다. 훈련이나 휴식으로 날짜를 진행하세요.")
+            showToast("🚑 부상 재활 기간(${st.injuryWeeks}주) 동안은 훈련 및 경기 출전이 제한됩니다.")
+            return
+        }
+        soundEngine.playClick()
+        if (st.date.daysToNextMatch > 0) {
+            _uiState.update { it.copy(showLeagueSchedulePopup = true) }
+        } else {
+            _uiState.update { it.copy(showMatchStartPopup = true) }
+        }
+    }
+
+    fun openLeagueSchedulePopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showLeagueSchedulePopup = true) }
+    }
+
+    fun closeLeagueSchedulePopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showLeagueSchedulePopup = false) }
+    }
+
+    fun openMatchStartPopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showLeagueSchedulePopup = false, showMatchStartPopup = true) }
+    }
+
+    fun closeMatchStartPopup() {
+        soundEngine.playClick()
+        _uiState.update { it.copy(showMatchStartPopup = false) }
+    }
+
+    fun confirmStartMatch() {
+        val st = _uiState.value.gameState
+        if (st.injuryWeeks > 0) {
+            _uiState.update { it.copy(showMatchStartPopup = false) }
+            showToast("🚑 부상 재활 중에는 경기에 출전할 수 없습니다.")
+            return
+        }
+        if (st.date.daysToNextMatch > 0) {
+            _uiState.update { it.copy(showMatchStartPopup = false, showLeagueSchedulePopup = true) }
             return
         }
         soundEngine.playCrowdCheer(0.6f)
         val initialSim = BaseballEngine.createInitialMatchSim(st)
-        _uiState.update { it.copy(matchSim = initialSim) }
+        _uiState.update { it.copy(showMatchStartPopup = false, matchSim = initialSim) }
         startMatchLoop()
     }
 
@@ -474,14 +553,25 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         finalSim.lastSoundCue?.let { cue ->
             soundEngine.playMatchCue(cue, isHighSchool = state.player.leagueIdx <= 2)
         }
-        _uiState.update { it.copy(gameState = updatedState, matchSim = finalSim) }
+        val alerts = collectMajorTransitionAlerts(state, updatedState)
+        _uiState.update {
+            it.copy(
+                gameState = updatedState,
+                matchSim = finalSim,
+                majorEventQueue = it.majorEventQueue + alerts
+            )
+        }
         persist(updatedState)
     }
 
     fun closeMatchModal() {
         soundEngine.playClick()
         matchTickerJob?.cancel()
+        val ui = _uiState.value
         _uiState.update { it.copy(matchSim = null) }
+        if (ui.gameState.injuryWeeks > 0 && ui.majorEventQueue.none { it.id.endsWith("_inj") }) {
+            autoSkipRemainingRehab(ui.gameState)
+        }
     }
 
     fun negotiateContractOffer(
@@ -506,12 +596,14 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         )
         if (res.accepted) {
             soundEngine.playLevelUp()
+            val alerts = collectMajorTransitionAlerts(ui.gameState, res.state, res.message)
             _uiState.update {
                 it.copy(
                     gameState = res.state,
                     careerModalMode = null,
                     activeOffers = emptyList(),
-                    lastClauseProposal = null
+                    lastClauseProposal = null,
+                    majorEventQueue = it.majorEventQueue + alerts
                 )
             }
             showToast(res.message)
@@ -601,15 +693,22 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun acceptContractOffer(offer: ContractOffer, agentExtraOption: Boolean) {
         soundEngine.playLevelUp()
+        val prev = _uiState.value.gameState
         val isDraft = _uiState.value.careerModalMode == "DRAFT"
         val (next, msg) = BaseballEngine.acceptContractOffer(
-            _uiState.value.gameState,
+            prev,
             offer,
             agentExtraOption,
             isDraft = isDraft
         )
+        val alerts = collectMajorTransitionAlerts(prev, next, msg)
         _uiState.update {
-            it.copy(gameState = next, careerModalMode = null, activeOffers = emptyList())
+            it.copy(
+                gameState = next,
+                careerModalMode = null,
+                activeOffers = emptyList(),
+                majorEventQueue = it.majorEventQueue + alerts
+            )
         }
         showToast(msg)
         persist(next)
@@ -821,7 +920,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             BaseballEngine.TrainingSoundHint.MITT_POP -> soundEngine.playMittPop()
             BaseballEngine.TrainingSoundHint.CLICK -> soundEngine.playClick()
         }
-        applyCareerTriggersAndSave(outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
+        applyCareerTriggersAndSave(current, outcome.newState, outcome.toast, outcome.triggerDraft, outcome.triggerFA)
     }
 
     fun runFanEvent(type: String) {
@@ -886,7 +985,8 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         val (next, msg) = BaseballEngine.moveToWorldLeague(current, trackId)
         if (next != current) {
             soundEngine.playLevelUp()
-            _uiState.update { it.copy(gameState = next) }
+            val alerts = collectMajorTransitionAlerts(current, next, msg)
+            _uiState.update { it.copy(gameState = next, majorEventQueue = it.majorEventQueue + alerts) }
             showToast(msg)
             persist(next)
         } else {
@@ -1044,9 +1144,221 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         val current = _uiState.value.gameState
         val (next, msg) = action(current)
         if (playLevelUp && next != current) soundEngine.playLevelUp() else soundEngine.playClick()
-        _uiState.update { it.copy(gameState = next) }
+        val alerts = if (next != current) collectMajorTransitionAlerts(current, next, msg) else emptyList()
+        _uiState.update { it.copy(gameState = next, majorEventQueue = it.majorEventQueue + alerts) }
         showToast(msg)
         if (next != current) persist(next)
+    }
+
+    private fun collectMajorTransitionAlerts(
+        prev: GameState,
+        next: GameState,
+        note: String? = null
+    ): List<MajorEventAlert> {
+        val list = mutableListOf<MajorEventAlert>()
+        val baseId = "${System.currentTimeMillis()}_${next.date.year}_${next.date.month}_${next.date.day}"
+
+        // 1. 국가대표 선발
+        if (next.activeIntlEvent != null && next.activeIntlEvent != prev.activeIntlEvent) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_intl",
+                    category = "국가대표 선발",
+                    title = "🇰🇷 대한민국 야구 국가대표 발탁!",
+                    message = "${next.player.name} 선수가 [${next.activeIntlEvent}] 대한민국 대표팀 최종 엔트리에 발탁되었습니다!\n다음 경기는 태극마크를 달고 국제대회로 치러집니다.",
+                    emoji = "🇰🇷",
+                    accentHex = 0xFF38BDF8L
+                )
+            )
+        }
+
+        // 2. 1군 등업 / 콜업 (고교·대학 제외)
+        if (!BaseballEngine.isAmateurLeague(next) && prev.isFuturesLeague && !next.isFuturesLeague) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_callup",
+                    category = "1군 등업 · 콜업",
+                    title = "🚀 1군 정규 로스터 전격 등업!",
+                    message = "${next.player.name} 선수가 ${next.player.team} 1군 정규 엔트리에 합류했습니다!\n(${if (next.player.role == "batter") "${next.battingOrder}번 타순 배치" else "1군 투수진 등록"})",
+                    emoji = "🚀",
+                    accentHex = 0xFFB4F51EL
+                )
+            )
+        }
+
+        // 3. 2군 강등 (고교·대학 제외)
+        if (!BaseballEngine.isAmateurLeague(next) && !prev.isFuturesLeague && next.isFuturesLeague) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_demote",
+                    category = "2군 강등 통보",
+                    title = "📉 2군 퓨처스팀 강등 조정",
+                    message = "최근 컨디션 및 성적 조정으로 ${next.player.team} 2군 퓨처스 로스터로 강등되었습니다.\n2군 경기에서 맹활약하거나 능력치를 높여 다시 1군에 복귀하세요!",
+                    emoji = "📉",
+                    accentHex = 0xFFFB7185L
+                )
+            )
+        }
+
+        // 4. 리그 이동 / 프로 계약 체결
+        val trackChanged = prev.player.leagueIdx != next.player.leagueIdx || prev.player.worldLeagueId != next.player.worldLeagueId
+        if (trackChanged && next.player.leagueIdx >= 3) {
+            val trackName = GameCatalog.resolveWorldLeagueTrack(next).fullName
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_league",
+                    category = "리그 승격 · 계약",
+                    title = "✈️ ${next.player.team} (${trackName}) 합류!",
+                    message = "${next.player.name} 선수가 ${trackName} 무대 [${next.player.team}] 구단과 계약을 확정하고 합류했습니다!",
+                    emoji = "🏟️",
+                    accentHex = 0xFF38BDF8L
+                )
+            )
+        }
+
+        // 5. 학년 진급
+        if (next.player.gradeYear > prev.player.gradeYear) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_grade",
+                    category = "진급 축하",
+                    title = "🎓 고교 ${next.player.gradeYear}학년 진급!",
+                    message = "새 시즌을 맞아 고교 ${next.player.gradeYear}학년으로 진급했습니다. 주전 에이스로 활약해 드래프트 평가를 높이세요!",
+                    emoji = "🎓",
+                    accentHex = 0xFF34D399L
+                )
+            )
+        }
+
+        // 6. 포스트시즌 진출 및 우승
+        if (prev.activePostseasonStage == null && next.activePostseasonStage != null) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_ps_in",
+                    category = "포스트시즌 진출",
+                    title = "🔥 ${next.activePostseasonStage} 진출 확정!",
+                    message = "${next.player.team}이(가) 정규 시즌을 돌파해 대망의 ${next.activePostseasonStage} 무대에 진출했습니다!",
+                    emoji = "🔥",
+                    accentHex = 0xFFFBBF24L
+                )
+            )
+        }
+        if (next.titles.size > prev.titles.size) {
+            val latestTitle = next.titles.last()
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_champ",
+                    category = "챔피언십 우승",
+                    title = "🏆 $latestTitle 달성!",
+                    message = "${next.player.team}과 ${next.player.name} 선수가 정상을 제패하며 위대한 우승 트로피를 들어 올렸습니다!",
+                    emoji = "🏆",
+                    accentHex = 0xFFFBBF24L
+                )
+            )
+        }
+
+        // 7. 타순 승격
+        if (!prev.isFuturesLeague && !next.isFuturesLeague && next.player.role == "batter" && next.battingOrder < prev.battingOrder) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_order",
+                    category = "타순 승격",
+                    title = "📈 ${next.battingOrder}번 중심타선 승격!",
+                    message = "최근 타격감을 인정받아 다음 경기부터 ${next.battingOrder}번 타순으로 전진 배치됩니다!",
+                    emoji = "📈",
+                    accentHex = 0xFF34D399L
+                )
+            )
+        }
+
+        // 8. 부상 발생 & 재활 완쾌
+        if (prev.injuryWeeks == 0 && next.injuryWeeks > 0) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_inj",
+                    category = "부상 경고",
+                    title = "🚑 부상 발생 (${next.injuryWeeks}주 재활)",
+                    message = "피로 누적으로 인해 ${next.injuryWeeks}주 진단 부상이 발생했습니다.\n재활 기간 동안 훈련이 중단되며, 확인 시 재활 기간을 자동으로 건너뛰어 다음 일정부터 복귀합니다.",
+                    emoji = "🚑",
+                    accentHex = 0xFFEF4444L
+                )
+            )
+        } else if (prev.injuryWeeks > 0 && next.injuryWeeks == 0) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_recov",
+                    category = "재활 완쾌",
+                    title = "💪 부상 완쾌 · 그라운드 복귀!",
+                    message = "${next.player.name} 선수가 부상을 털어내고 정상 컨디션으로 로스터에 복귀했습니다!",
+                    emoji = "💪",
+                    accentHex = 0xFF10B981L
+                )
+            )
+        }
+
+        // 9. 영구결번 / 공식 시상 / 올스타 선발 / 팬 마일스톤 / 에이징 커브
+        if (prev.retiredNumberLabel == null && next.retiredNumberLabel != null) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_retired_num",
+                    category = "구단 영구결번",
+                    title = "👑 ${next.retiredNumberLabel} 영구결번 확정!",
+                    message = "위대한 통산 성적과 팬들의 지지로 구단 역사에 길이 남을 영구결번 레전드로 공식 지정되었습니다!",
+                    emoji = "👑",
+                    accentHex = 0xFFFBBF24L
+                )
+            )
+        }
+        if (next.pitchingAwards.size > prev.pitchingAwards.size) {
+            val latestAward = next.pitchingAwards.last()
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_award",
+                    category = "공식 시즌 수상",
+                    title = "🏅 [$latestAward] 수상 확정!",
+                    message = "압도적인 시즌 성적과 팬투표 성원을 바탕으로 영예로운 개인 시상을 수상했습니다!",
+                    emoji = "🏅",
+                    accentHex = 0xFFFBBF24L
+                )
+            )
+        }
+        if (!prev.allStarSelected && next.allStarSelected) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_allstar",
+                    category = "올스타전 선발",
+                    title = "⭐ 올스타 베스트 라인업 발탁!",
+                    message = "팬투표 상위권(${next.allStarVoteRank}위)에 오르며 리그 최고 인기 스타들이 모이는 올스타전에 선발되었습니다!",
+                    emoji = "⭐",
+                    accentHex = 0xFFFBBF24L
+                )
+            )
+        }
+        if (next.fanGoalLevel > prev.fanGoalLevel) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_fan",
+                    category = "팬덤 마일스톤",
+                    title = "📣 팬 목표 STAGE ${prev.fanGoalLevel} 달성!",
+                    message = "팬덤 성장이 정점을 찍어 특별 스폰서 보너스와 동기부여 상승 보상을 획득했습니다!",
+                    emoji = "📣",
+                    accentHex = 0xFFFB7185L
+                )
+            )
+        }
+        if (next.player.age > prev.player.age && next.player.age >= 38 && note?.contains("에이징 커브") == true) {
+            list.add(
+                MajorEventAlert(
+                    id = "${baseId}_aging",
+                    category = "에이징 커브 안내",
+                    title = "⏳ 만 ${next.player.age}세 베테랑 에이징 커브",
+                    message = note,
+                    emoji = "⏳",
+                    accentHex = 0xFFFB923CL
+                )
+            )
+        }
+        return list
     }
 
     fun claimSponsorMission() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.claimSponsorMission(it) }
@@ -1075,7 +1387,14 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun playRivalryDerby() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.playRivalryDerby(it) }
 
-    fun rehabInjurySession() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.rehabInjurySession(it) }
+    fun rehabInjurySession() {
+        val current = _uiState.value.gameState
+        if (current.injuryWeeks > 0) {
+            autoSkipRemainingRehab(current)
+        } else {
+            applyV25EngineAction(playLevelUp = true) { BaseballEngine.rehabInjurySession(it) }
+        }
+    }
 
     // ---- v28 ~ v30 신규 시스템 액션 ----
 
