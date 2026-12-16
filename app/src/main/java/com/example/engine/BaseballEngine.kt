@@ -2987,9 +2987,13 @@ object BaseballEngine {
             )
         }
         val combined = if (includeMe) others + myEntry else others
-        return combined
+        val ranked = combined
             .sortedByDescending { it.score }
             .mapIndexed { index, entry -> entry.copy(rank = index + 1) }
+        val top20 = ranked.take(20)
+        if (!includeMe) return top20
+        val rankedMe = ranked.firstOrNull { it.isMe } ?: return top20
+        return if (rankedMe.rank <= 20) top20 else top20 + rankedMe
     }
 
     fun getNationalTeamSelectionStatus(

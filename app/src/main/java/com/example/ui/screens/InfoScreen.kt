@@ -33,6 +33,8 @@ import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.data.StatDefinition
 import com.example.engine.BaseballEngine
+import com.example.ui.components.ClubLogoBadge
+import com.example.ui.components.CrestVariant
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.SectionBox
 import com.example.ui.components.SportsEmblemCrestCanvas
@@ -236,13 +238,19 @@ private fun StatsSubContent(
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 val squadSuffix = if (state.isFuturesLeague && !BaseballEngine.isAmateurLeague(state)) " · 2군 퓨처스" else ""
-                                Text(
-                                    text = "${p.team}$squadSuffix · ${track.fullName}",
-                                    fontSize = 11.sp,
-                                    color = TextSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    ClubLogoBadge(teamName = p.team, size = 18.dp, variant = CrestVariant.CARD_MARK)
+                                    Text(
+                                        text = "${p.team}$squadSuffix · ${track.fullName}",
+                                        fontSize = 11.sp,
+                                        color = TextSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                         val ovrBadge = getSubdividedStatGrade(ovr)
@@ -381,79 +389,6 @@ private fun StatsSubContent(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = JetBrainsMonoFamily,
                                 color = AccentLime
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(6.dp))
-                    // 선수 생성 프로필 통합 표시 (특성 · 출신 학교 보너스 · 육성 스타일)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFF101520), RoundedCornerShape(9.dp))
-                            .border(1.dp, BorderColor, RoundedCornerShape(9.dp))
-                            .padding(horizontal = 9.dp, vertical = 7.dp)
-                            .testTag("info_player_profile_details"),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "⭐ 특성: ${p.traitName} (${p.traitGrade})",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = GradeSS
-                            )
-                            Text(
-                                text = p.traitEffect,
-                                fontSize = 9.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 6.dp)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "🏫 ${state.almaMater.ifBlank { p.school }}",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentCyan
-                            )
-                            Text(
-                                text = p.schoolBonusLabel,
-                                fontSize = 9.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 6.dp)
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "💪 ${p.growthStyle}",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentLime
-                            )
-                            Text(
-                                text = "${p.bodyType} · ${p.growthStyleBonus}",
-                                fontSize = 9.sp,
-                                color = TextSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(start = 6.dp)
                             )
                         }
                     }
@@ -707,7 +642,7 @@ private fun StatGroupBox(
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(CurrentYearGrowthColor))
-                Text("올해(${state.date.year % 100}년)", fontSize = 9.sp, color = CurrentYearGrowthColor, fontWeight = FontWeight.Bold)
+                Text("올해", fontSize = 9.sp, color = CurrentYearGrowthColor, fontWeight = FontWeight.Bold)
             }
         }
         Spacer(Modifier.height(10.dp))

@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextStyle
@@ -62,8 +63,24 @@ fun HeroRoomCanvas(
     powerStat: Int = 50,
     weatherTopColor: Color? = null,
     weatherBottomColor: Color? = null,
+    teamStyle: String = "defense",
+    teamMotif: String = "",
+    teamName: String = "",
     modifier: Modifier = Modifier
 ) {
+    HeroPbrViewport(
+        role = role,
+        condition = condition,
+        teamColor = teamColor,
+        teamSecondaryColor = teamSecondaryColor,
+        jerseyNumber = jerseyNumber,
+        teamCode = teamCode,
+        ovr = ovr,
+        weatherTopColor = weatherTopColor,
+        teamName = teamName,
+        modifier = modifier
+    )
+    return
     val infiniteTransition = rememberInfiniteTransition(label = "hero_motion")
     val phase by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -727,26 +744,54 @@ fun HeroRoomCanvas(
                 )
             }
 
-            // Embroidered 3D Uniform Chest Team Shield Crest & Drop-Shadowed Jersey Number
+            // Embroidered 3D Uniform Chest Team Shield Crest & Drop-Shadowed Jersey Number (Style-Adaptive)
             val crestCx = cx - shoulderHalfW * 0.44f
             val crestCy = shoulderY + h * 0.088f
-            val crestR = (shoulderHalfW * 0.37f).coerceAtLeast(10.5f)
+            val crestR = (shoulderHalfW * 0.38f).coerceAtLeast(10.8f)
             fun buildUniformShield(scale: Float, dx: Float = 0f, dy: Float = 0f): Path = Path().apply {
                 val sr = crestR * scale
-                moveTo(crestCx + dx, crestCy - sr * 0.92f + dy)
-                quadraticTo(crestCx + sr * 0.48f + dx, crestCy - sr * 0.86f + dy, crestCx + sr * 0.88f + dx, crestCy - sr * 0.60f + dy)
-                lineTo(crestCx + sr * 0.76f + dx, crestCy + sr * 0.24f + dy)
-                quadraticTo(crestCx + sr * 0.42f + dx, crestCy + sr * 0.78f + dy, crestCx + dx, crestCy + sr * 0.96f + dy)
-                quadraticTo(crestCx - sr * 0.42f + dx, crestCy + sr * 0.78f + dy, crestCx - sr * 0.76f + dx, crestCy + sr * 0.24f + dy)
-                lineTo(crestCx - sr * 0.88f + dx, crestCy - sr * 0.60f + dy)
-                quadraticTo(crestCx - sr * 0.48f + dx, crestCy - sr * 0.86f + dy, crestCx + dx, crestCy - sr * 0.92f + dy)
-                close()
+                when (teamStyle) {
+                    "power" -> {
+                        moveTo(crestCx + dx, crestCy - sr * 0.94f + dy)
+                        lineTo(crestCx + sr * 0.56f + dx, crestCy - sr * 0.80f + dy)
+                        lineTo(crestCx + sr * 0.94f + dx, crestCy - sr * 0.50f + dy)
+                        lineTo(crestCx + sr * 0.84f + dx, crestCy + sr * 0.24f + dy)
+                        lineTo(crestCx + sr * 0.54f + dx, crestCy + sr * 0.64f + dy)
+                        lineTo(crestCx + dx, crestCy + sr * 0.96f + dy)
+                        lineTo(crestCx - sr * 0.54f + dx, crestCy + sr * 0.64f + dy)
+                        lineTo(crestCx - sr * 0.84f + dx, crestCy + sr * 0.24f + dy)
+                        lineTo(crestCx - sr * 0.94f + dx, crestCy - sr * 0.50f + dy)
+                        lineTo(crestCx - sr * 0.56f + dx, crestCy - sr * 0.80f + dy)
+                        close()
+                    }
+                    "speed" -> {
+                        val lean = sr * 0.09f
+                        moveTo(crestCx + lean + dx, crestCy - sr * 0.94f + dy)
+                        lineTo(crestCx + sr * 0.92f + lean * 0.5f + dx, crestCy - sr * 0.56f + dy)
+                        lineTo(crestCx + sr * 0.72f + dx, crestCy + sr * 0.26f + dy)
+                        quadraticTo(crestCx + sr * 0.34f + dx, crestCy + sr * 0.74f + dy, crestCx - lean + dx, crestCy + sr * 0.96f + dy)
+                        quadraticTo(crestCx - sr * 0.42f + dx, crestCy + sr * 0.74f + dy, crestCx - sr * 0.76f + dx, crestCy + sr * 0.26f + dy)
+                        lineTo(crestCx - sr * 0.88f + lean * 0.5f + dx, crestCy - sr * 0.56f + dy)
+                        close()
+                    }
+                    else -> {
+                        moveTo(crestCx + dx, crestCy - sr * 0.92f + dy)
+                        quadraticTo(crestCx + sr * 0.48f + dx, crestCy - sr * 0.86f + dy, crestCx + sr * 0.88f + dx, crestCy - sr * 0.60f + dy)
+                        lineTo(crestCx + sr * 0.76f + dx, crestCy + sr * 0.24f + dy)
+                        quadraticTo(crestCx + sr * 0.42f + dx, crestCy + sr * 0.78f + dy, crestCx + dx, crestCy + sr * 0.96f + dy)
+                        quadraticTo(crestCx - sr * 0.42f + dx, crestCy + sr * 0.78f + dy, crestCx - sr * 0.76f + dx, crestCy + sr * 0.24f + dy)
+                        lineTo(crestCx - sr * 0.88f + dx, crestCy - sr * 0.60f + dy)
+                        quadraticTo(crestCx - sr * 0.48f + dx, crestCy - sr * 0.86f + dy, crestCx + dx, crestCy - sr * 0.92f + dy)
+                        close()
+                    }
+                }
             }
-            // Fabric drop shadow
-            drawPath(buildUniformShield(1.02f, dx = 1.2f, dy = 1.6f), color = Color(0x6604060B))
+            // Fabric drop shadow & dark outer silhouette
+            drawPath(buildUniformShield(1.03f, dx = 1.2f, dy = 1.7f), color = Color(0x8804060B))
+            drawPath(buildUniformShield(1.02f), color = Color(0xFF04070D))
             // Metallic outer embroidered rim
             drawPath(
-                path = buildUniformShield(1.0f),
+                path = buildUniformShield(0.98f),
                 brush = Brush.linearGradient(
                     colors = listOf(Color(0xFFF8FAFC), clubSecondary, blendColor(clubSecondary, clubDark, 0.52f)),
                     start = Offset(crestCx - crestR, crestCy - crestR),
@@ -754,21 +799,43 @@ fun HeroRoomCanvas(
                 )
             )
             // Enamel club crest field
+            val uniformInnerShield = buildUniformShield(0.84f)
             drawPath(
-                path = buildUniformShield(0.84f),
+                path = uniformInnerShield,
                 brush = Brush.radialGradient(
                     colors = listOf(clubBright, clubPrimary, clubDark),
                     center = Offset(crestCx - crestR * 0.16f, crestCy - crestR * 0.20f),
                     radius = crestR * 1.15f
                 )
             )
-            // Inner gold/white embroidery stitch loop
+            if (teamMotif.isNotBlank()) {
+                clipPath(uniformInnerShield) {
+                    drawTeamMotif(
+                        motif = teamMotif,
+                        cx = crestCx,
+                        cy = crestCy - crestR * 0.10f,
+                        r = crestR * 0.52f,
+                        accent = Color.White,
+                        secondary = clubSecondary,
+                        alphaScale = 0.34f
+                    )
+                }
+            }
+            // Double satin embroidery stitch loop (dark under-thread + bright metallic yarn)
+            drawPath(
+                path = buildUniformShield(0.75f, dy = 0.6f),
+                color = Color(0xAA030509),
+                style = Stroke(
+                    width = 1.25f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.5f, 1.7f), 0f)
+                )
+            )
             drawPath(
                 path = buildUniformShield(0.75f),
-                color = clubSecondary.copy(alpha = 0.88f),
+                color = clubSecondary.copy(alpha = 0.92f),
                 style = Stroke(
                     width = 1.0f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.6f, 1.8f), 0f)
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.5f, 1.7f), 0f)
                 )
             )
             // Crown star above monogram inside uniform chest emblem
@@ -1102,25 +1169,69 @@ fun HeroRoomCanvas(
                 size = Size(headRx * 0.28f, headRy * 0.11f)
             )
 
-            // Naturally Embroidered Team Emblem Crest on Front Cap Crown
+            // Naturally Embroidered 3D Puffy Cap Patch on Front Cap Crown
             val logoCx = cx + headRx * 0.12f
             val logoCy = (capTopY + capBrimY) * 0.54f + headRy * 0.05f
             withTransform({
                 scale(scaleX = 0.92f, scaleY = 1.0f, pivot = Offset(logoCx, logoCy))
                 rotate(degrees = -3.5f, pivot = Offset(logoCx, logoCy))
             }) {
-                val capPatchR = headRx * 0.42f
-                val capShield = Path().apply {
-                    moveTo(logoCx, logoCy - capPatchR * 0.86f)
-                    lineTo(logoCx + capPatchR * 0.82f, logoCy - capPatchR * 0.52f)
-                    lineTo(logoCx + capPatchR * 0.68f, logoCy + capPatchR * 0.28f)
-                    quadraticTo(logoCx, logoCy + capPatchR * 0.88f, logoCx, logoCy + capPatchR * 0.88f)
-                    quadraticTo(logoCx, logoCy + capPatchR * 0.88f, logoCx - capPatchR * 0.68f, logoCy + capPatchR * 0.28f)
-                    lineTo(logoCx - capPatchR * 0.82f, logoCy - capPatchR * 0.52f)
-                    close()
+                val capPatchR = headRx * 0.44f
+                fun buildCapShield(scale: Float, dx: Float = 0f, dy: Float = 0f): Path = Path().apply {
+                    val sr = capPatchR * scale
+                    when (teamStyle) {
+                        "power" -> {
+                            moveTo(logoCx + dx, logoCy - sr * 0.90f + dy)
+                            lineTo(logoCx + sr * 0.56f + dx, logoCy - sr * 0.74f + dy)
+                            lineTo(logoCx + sr * 0.88f + dx, logoCy - sr * 0.44f + dy)
+                            lineTo(logoCx + sr * 0.78f + dx, logoCy + sr * 0.28f + dy)
+                            lineTo(logoCx + dx, logoCy + sr * 0.90f + dy)
+                            lineTo(logoCx - sr * 0.78f + dx, logoCy + sr * 0.28f + dy)
+                            lineTo(logoCx - sr * 0.88f + dx, logoCy - sr * 0.44f + dy)
+                            lineTo(logoCx - sr * 0.56f + dx, logoCy - sr * 0.74f + dy)
+                            close()
+                        }
+                        "speed" -> {
+                            val lean = sr * 0.08f
+                            moveTo(logoCx + lean + dx, logoCy - sr * 0.90f + dy)
+                            lineTo(logoCx + sr * 0.88f + lean * 0.4f + dx, logoCy - sr * 0.50f + dy)
+                            lineTo(logoCx + sr * 0.70f + dx, logoCy + sr * 0.28f + dy)
+                            lineTo(logoCx - lean + dx, logoCy + sr * 0.90f + dy)
+                            lineTo(logoCx - sr * 0.72f + dx, logoCy + sr * 0.28f + dy)
+                            lineTo(logoCx - sr * 0.84f + lean * 0.4f + dx, logoCy - sr * 0.50f + dy)
+                            close()
+                        }
+                        else -> {
+                            moveTo(logoCx + dx, logoCy - sr * 0.88f + dy)
+                            lineTo(logoCx + sr * 0.84f + dx, logoCy - sr * 0.52f + dy)
+                            lineTo(logoCx + sr * 0.70f + dx, logoCy + sr * 0.28f + dy)
+                            quadraticTo(logoCx + sr * 0.36f + dx, logoCy + sr * 0.76f + dy, logoCx + dx, logoCy + sr * 0.90f + dy)
+                            quadraticTo(logoCx - sr * 0.36f + dx, logoCy + sr * 0.76f + dy, logoCx - sr * 0.70f + dx, logoCy + sr * 0.28f + dy)
+                            lineTo(logoCx - sr * 0.84f + dx, logoCy - sr * 0.52f + dy)
+                            close()
+                        }
+                    }
                 }
-                drawPath(capShield, color = clubDark.copy(alpha = 0.92f))
-                drawPath(capShield, color = clubSecondary.copy(alpha = 0.90f), style = Stroke(width = 1.3f))
+                drawPath(buildCapShield(1.04f, dx = 1.0f, dy = 1.3f), color = Color(0x99020408))
+                drawPath(buildCapShield(1.02f), color = Color(0xFF04070D))
+                drawPath(
+                    buildCapShield(0.96f),
+                    brush = Brush.radialGradient(
+                        colors = listOf(clubBright, clubPrimary, clubDark),
+                        center = Offset(logoCx - capPatchR * 0.15f, logoCy - capPatchR * 0.2f),
+                        radius = capPatchR * 1.1f
+                    )
+                )
+                drawPath(
+                    buildCapShield(0.96f),
+                    brush = Brush.linearGradient(listOf(Color(0xFFF8FAFC), clubSecondary, blendColor(clubSecondary, clubDark, 0.5f))),
+                    style = Stroke(width = 1.4f, join = StrokeJoin.Round)
+                )
+                drawPath(
+                    buildCapShield(0.80f),
+                    color = clubSecondary.copy(alpha = 0.86f),
+                    style = Stroke(width = 0.85f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.2f, 1.5f), 0f))
+                )
 
                 val logoFontSize = when {
                     capCode.length >= 4 -> 6.5f
@@ -1677,16 +1788,38 @@ fun PlayerPortraitCanvas(
             close()
         }
         drawPath(portraitVisor, brush = Brush.horizontalGradient(listOf(primary, secondary.copy(alpha = 0.85f))))
+        // Framed embroidered cap crest patch + beveled sports serif monogram
+        val pPatchCx = w * 0.50f
+        val pPatchCy = h * 0.205f
+        val pPatchR = w * 0.115f
+        val pPatch = Path().apply {
+            moveTo(pPatchCx, pPatchCy - pPatchR * 0.88f)
+            lineTo(pPatchCx + pPatchR * 0.86f, pPatchCy - pPatchR * 0.50f)
+            lineTo(pPatchCx + pPatchR * 0.70f, pPatchCy + pPatchR * 0.34f)
+            lineTo(pPatchCx, pPatchCy + pPatchR * 0.88f)
+            lineTo(pPatchCx - pPatchR * 0.70f, pPatchCy + pPatchR * 0.34f)
+            lineTo(pPatchCx - pPatchR * 0.86f, pPatchCy - pPatchR * 0.50f)
+            close()
+        }
+        drawPath(pPatch, color = Color(0xCC04070D))
+        drawPath(pPatch, color = secondary.copy(alpha = 0.92f), style = Stroke(width = 1.25f, join = StrokeJoin.Round))
         val capTxtShadow = textMeasurer.measure(
             shortTeam,
-            TextStyle(color = Color(0xAA04060B), fontSize = 7.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+            TextStyle(color = Color(0xCC04060B), fontSize = 6.8.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
         )
-        drawText(capTxtShadow, topLeft = Offset(w * 0.5f - capTxtShadow.size.width / 2f + 1f, h * 0.168f + 1f))
+        val capTxtBevel = textMeasurer.measure(
+            shortTeam,
+            TextStyle(color = secondary, fontSize = 6.8.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+        )
         val capTxt = textMeasurer.measure(
             shortTeam,
-            TextStyle(color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+            TextStyle(color = Color.White, fontSize = 6.8.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
         )
-        drawText(capTxt, topLeft = Offset(w * 0.5f - capTxt.size.width / 2f, h * 0.168f))
+        val cTx = pPatchCx - capTxt.size.width / 2f
+        val cTy = pPatchCy - capTxt.size.height / 2f
+        drawText(capTxtShadow, topLeft = Offset(cTx + 1.0f, cTy + 1.1f))
+        drawText(capTxtBevel, topLeft = Offset(cTx + 0.45f, cTy + 0.45f))
+        drawText(capTxt, topLeft = Offset(cTx, cTy))
 
         drawCircle(color = Color(0xFF111827), radius = 3f, center = Offset(w * 0.41f, h * 0.43f))
         drawCircle(color = Color(0xFF111827), radius = 3f, center = Offset(w * 0.59f, h * 0.43f))
@@ -1749,13 +1882,17 @@ fun ClubLogoBadge(
     teamName: String,
     size: Dp = 36.dp,
     modifier: Modifier = Modifier,
-    showBanner: Boolean = size >= 30.dp
+    showBanner: Boolean = size >= 30.dp,
+    variant: CrestVariant = CrestVariant.AUTO,
+    role: String = ""
 ) {
     ProClubCrestBadge(
         teamName = teamName,
         size = size,
         modifier = modifier,
-        showBanner = showBanner
+        showBanner = showBanner,
+        variant = variant,
+        role = role
     )
 }
 
@@ -1796,7 +1933,66 @@ fun SportsEmblemCrestCanvas(
         val goldMid = Color(0xFFFACC15)
         val goldBot = Color(0xFF92400E)
 
-        // 1. Crossed 3D Baseball Bats behind the Crest Shield
+        // 0. Dark Carbon Medallion Glow + Stadium Floodlight Dual Rim
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xCC060912), primary.copy(alpha = 0.28f), secondary.copy(alpha = 0.10f), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = r * 1.28f
+            ),
+            radius = r * 1.28f,
+            center = Offset(cx, cy)
+        )
+
+        // 1. Style & Role-driven Flanks behind the Crest Shield
+        when {
+            brand.style == "speed" -> {
+                listOf(-1f, 1f).forEach { dir ->
+                    for (i in 0..1) {
+                        val yBase = cy - r * (0.24f - i * 0.22f)
+                        val span = r * (1.16f - i * 0.12f)
+                        val wing = Path().apply {
+                            moveTo(cx + dir * r * 0.60f, yBase)
+                            lineTo(cx + dir * span, yBase - r * (0.24f - i * 0.04f))
+                            lineTo(cx + dir * (span - r * 0.14f), yBase + r * 0.07f)
+                            lineTo(cx + dir * r * 0.60f, yBase + r * 0.14f)
+                            close()
+                        }
+                        drawPath(wing, brush = Brush.horizontalGradient(listOf(goldMid, Color.White, goldBot)))
+                        drawPath(wing, color = Color(0xCC04060B), style = Stroke(width = 0.9f))
+                    }
+                }
+            }
+            brand.style == "power" -> {
+                listOf(-1f, 1f).forEach { dir ->
+                    val spark = Path().apply {
+                        moveTo(cx + dir * r * 0.72f, cy - r * 0.42f)
+                        lineTo(cx + dir * r * 1.12f, cy - r * 0.56f)
+                        lineTo(cx + dir * r * 0.92f, cy - r * 0.18f)
+                        lineTo(cx + dir * r * 1.08f, cy + r * 0.04f)
+                        lineTo(cx + dir * r * 0.72f, cy + r * 0.10f)
+                        close()
+                    }
+                    drawPath(spark, brush = Brush.horizontalGradient(listOf(secondary, Color(0xFFF97316), Color.Transparent)))
+                }
+            }
+            else -> {
+                listOf(-1f, 1f).forEach { dir ->
+                    for (i in 0..1) {
+                        val ly = cy + r * (0.20f - i * 0.26f)
+                        val lx = cx + dir * r * (0.82f + i * 0.06f)
+                        val leaf = Path().apply {
+                            moveTo(lx, ly)
+                            quadraticTo(lx + dir * r * 0.22f, ly - r * 0.14f, lx + dir * r * 0.18f, ly - r * 0.26f)
+                            quadraticTo(lx - dir * r * 0.04f, ly - r * 0.14f, lx, ly)
+                            close()
+                        }
+                        drawPath(leaf, brush = Brush.verticalGradient(listOf(goldTop, goldMid, goldBot)))
+                        drawPath(leaf, color = Color(0xCC04060B), style = Stroke(width = 0.75f))
+                    }
+                }
+            }
+        }
         listOf(-40f, 40f).forEach { deg ->
             withTransform({ rotate(degrees = deg, pivot = Offset(cx, cy)) }) {
                 val batPath = Path().apply {
@@ -1861,22 +2057,23 @@ fun SportsEmblemCrestCanvas(
             }
         }
 
-        // Extruded cast shadow & high-contrast outer silhouette
-        drawPath(buildShield(0.96f, r * 0.11f), color = Color(0xCC020408))
-        drawPath(buildShield(1.00f), color = Color(0xFF03060C))
-        // Metallic beveled outer rim
+        // Extruded cast shadow, 3D dark steel side wall, and high-contrast outer silhouette
+        drawPath(buildShield(0.97f, r * 0.12f), color = Color(0xDD020408))
+        drawPath(buildShield(0.98f, r * 0.055f), color = Color(0xFF1E293B))
+        drawPath(buildShield(1.00f), color = Color(0xFF020409))
+        // Metallic PBR beveled outer rim + subtle battle scuff
         val outerShield = buildShield(0.94f)
         drawPath(
             path = outerShield,
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFF8FAFC), goldMid, secondary, Color(0xFF1E293B)),
+                colors = listOf(Color.White, goldTop, goldMid, secondary, Color(0xFF1E293B)),
                 start = Offset(cx - r, cy - r),
                 end = Offset(cx + r, cy + r)
             )
         )
-        drawPath(outerShield, color = Color.White.copy(alpha = 0.65f), style = Stroke(width = 1.4f))
+        drawPath(outerShield, color = Color.White.copy(alpha = 0.72f), style = Stroke(width = 1.4f))
 
-        // Inner sculpted enamel field
+        // Inner sculpted PBR leather/twill enamel field
         val innerShield = buildShield(0.83f)
         drawPath(
             path = innerShield,
@@ -1886,7 +2083,36 @@ fun SportsEmblemCrestCanvas(
                 radius = r * 1.18f
             )
         )
-        // Diagonal glossy crest highlight sweep
+        // Carbon/twill crosshatch weave + club identity motif watermark + battle scuff
+        clipPath(innerShield) {
+            val step = (r * 0.18f).coerceAtLeast(3.4f)
+            var gx = cx - r * 1.4f
+            while (gx < cx + r * 1.4f) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.05f),
+                    start = Offset(gx, cy - r),
+                    end = Offset(gx + r * 0.7f, cy + r),
+                    strokeWidth = 0.9f
+                )
+                gx += step
+            }
+            drawTeamMotif(
+                motif = brand.motif,
+                cx = cx,
+                cy = cy - r * 0.10f,
+                r = r * 0.54f,
+                accent = goldTop,
+                secondary = secondary,
+                alphaScale = 0.28f
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.18f),
+                start = Offset(cx - r * 0.52f, cy + r * 0.28f),
+                end = Offset(cx - r * 0.30f, cy + r * 0.16f),
+                strokeWidth = 1.1f,
+                cap = StrokeCap.Round
+            )
+        }
         val sheenHalf = Path().apply {
             moveTo(cx - r * 0.72f, cy - r * 0.50f)
             lineTo(cx + r * 0.72f, cy - r * 0.50f)
@@ -1894,13 +2120,21 @@ fun SportsEmblemCrestCanvas(
             lineTo(cx - r * 0.66f, cy + r * 0.15f)
             close()
         }
-        drawPath(sheenHalf, color = Color.White.copy(alpha = 0.11f))
+        drawPath(sheenHalf, color = Color.White.copy(alpha = 0.14f))
 
-        // Metallic Embroidery Double Stitch Thread inside shield border
+        // Metallic Embroidery Double Stitch Thread inside shield border (shadow thread + bright metallic yarn)
         val stitchShield = buildShield(0.76f)
         drawPath(
+            path = buildShield(0.76f, yShift = 0.8f),
+            color = Color(0xBB030509),
+            style = Stroke(
+                width = (r * 0.048f).coerceAtLeast(1.1f),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 0.15f, r * 0.09f), 0f)
+            )
+        )
+        drawPath(
             path = stitchShield,
-            color = goldTop.copy(alpha = 0.78f),
+            color = goldTop.copy(alpha = 0.88f),
             style = Stroke(
                 width = (r * 0.042f).coerceAtLeast(1.0f),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 0.15f, r * 0.09f), 0f)
@@ -1939,7 +2173,7 @@ fun SportsEmblemCrestCanvas(
 
         // 4. Dynamic Angled Action Character Silhouette + Velocity Arcs inside Crest Core
         drawArc(
-            color = Color.White.copy(alpha = 0.48f),
+            color = Color.White.copy(alpha = 0.50f),
             startAngle = 195f,
             sweepAngle = 125f,
             useCenter = false,
@@ -1948,7 +2182,7 @@ fun SportsEmblemCrestCanvas(
             style = Stroke(width = (r * 0.06f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
         )
         drawArc(
-            color = goldMid.copy(alpha = 0.65f),
+            color = goldMid.copy(alpha = 0.68f),
             startAngle = 210f,
             sweepAngle = 92f,
             useCenter = false,
@@ -1956,7 +2190,7 @@ fun SportsEmblemCrestCanvas(
             size = Size(r * 0.88f, r * 0.70f),
             style = Stroke(width = (r * 0.04f).coerceAtLeast(1.0f), cap = StrokeCap.Round)
         )
-        val silColor = Color(0xE8F8FAFC)
+        val silColor = Color(0xECF8FAFC)
         if (isPitcher) {
             // Dynamic high-kick pitcher silhouette
             drawCircle(color = silColor, radius = r * 0.11f, center = Offset(cx - r * 0.06f, cy - r * 0.30f))
@@ -1973,11 +2207,11 @@ fun SportsEmblemCrestCanvas(
             drawLine(goldTop, Offset(cx - r * 0.16f, cy - r * 0.14f), Offset(cx + r * 0.38f, cy - r * 0.42f), strokeWidth = r * 0.06f, cap = StrokeCap.Round)
         }
 
-        // 5. 3D Beveled Bold Sports Serif Team Code across Crest Chest
-        val codeFont = (size.value * (if (code.length >= 3) 0.19f else 0.23f)).coerceIn(9f, 22f).sp
+        // 5. 3D Beveled Bold Sports Serif Team Code across Crest Chest (4-way crisp outline)
+        val codeFont = (size.value * (if (code.length >= 3) 0.19f else 0.23f)).coerceIn(8.5f, 22f).sp
         val codeShadow = textMeasurer.measure(
             code,
-            TextStyle(color = Color(0xDD020409), fontSize = codeFont, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+            TextStyle(color = Color(0xF0020409), fontSize = codeFont, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
         )
         val codeBevel = textMeasurer.measure(
             code,
@@ -1989,6 +2223,8 @@ fun SportsEmblemCrestCanvas(
         )
         val codeX = cx - codeMain.size.width / 2f
         val codeY = cy + r * 0.06f
+        drawText(codeShadow, topLeft = Offset(codeX - 0.8f, codeY))
+        drawText(codeShadow, topLeft = Offset(codeX + 0.8f, codeY))
         drawText(codeShadow, topLeft = Offset(codeX + 1.8f, codeY + 2.2f))
         drawText(codeBevel, topLeft = Offset(codeX + 0.8f, codeY + 0.9f))
         drawText(codeMain, topLeft = Offset(codeX, codeY))

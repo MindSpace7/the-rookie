@@ -171,15 +171,18 @@ class CharacterCreationAndV26Test {
     @Test
     fun allClubsRenamedWithProCrestMetadataAndAliases() {
         val validStyles = setOf("power", "speed", "defense")
-        val proLeagues = GameCatalog.LEAGUES.filter { it.id in setOf("KBO_1", "NPB", "MLB") }
+        val targetLeagues = GameCatalog.LEAGUES.filter { it.id in setOf("KBO_2", "KBO_1", "NPB", "MLB_AAA", "MLB", "US_COL") }
         val forbiddenExact = setOf(
             "두산 베어스", "LG 트윈스", "SSG 랜더스", "키움 히어로즈", "KT 위즈",
             "KIA 타이거즈", "삼성 라이온즈", "롯데 자이언츠", "한화 이글스", "NC 다이노스",
-            "LA 다저스", "뉴욕 양키스", "보스턴 레드삭스", "요미우리 자이언츠", "한신 타이거스"
+            "두산 베어킹스", "LG 트윈스타", "SSG 스카이랜더", "키움 히어로릭", "KT 위자드",
+            "KIA 타이건", "삼성 라이오너", "롯데 자이언터", "한화 이글릭", "NC 다이노릭",
+            "LA 다저스", "뉴욕 양키스", "보스턴 레드삭스", "요미우리 자이언츠", "한신 타이거스",
+            "요미우리 자이언터", "한신 타이건", "LSU 타이거스", "플로리다 게이터스", "오클라호마 도저스"
         )
-        proLeagues.forEach { league ->
+        targetLeagues.forEach { league ->
             league.teams.forEach { team ->
-                assertTrue("Real club name must be replaced: $team", team !in forbiddenExact)
+                assertTrue("Real/corporate club name must be replaced: $team", team !in forbiddenExact)
                 val brand = GameCatalog.getTeamBrand(team)
                 assertTrue("Invalid crest style for $team: ${brand.style}", brand.style in validStyles)
                 assertTrue("Missing motif for $team", brand.motif.isNotBlank())
@@ -187,10 +190,45 @@ class CharacterCreationAndV26Test {
                 assertTrue("Missing code for $team", brand.code.isNotBlank())
             }
         }
-        assertEquals("두산 베어킹스", GameCatalog.normalizeLegacyTeamName("두산 베어스"))
-        assertEquals("두산 베어킹스", GameCatalog.normalizeLegacyTeamName("두산 베어즈"))
-        assertEquals("삼성 라이오너", GameCatalog.normalizeLegacyTeamName("삼성 라이온즈"))
+        assertEquals("두온 베어킹스", GameCatalog.normalizeLegacyTeamName("두산 베어스"))
+        assertEquals("두온 베어킹스", GameCatalog.normalizeLegacyTeamName("두산 베어킹스"))
+        assertEquals("삼원 라이오너", GameCatalog.normalizeLegacyTeamName("삼성 라이온즈"))
+        assertEquals("카이온 타이건", GameCatalog.normalizeLegacyTeamName("KIA 타이거즈"))
         assertEquals("LA 다저릭", GameCatalog.normalizeLegacyTeamName("LA 다저스"))
-        assertEquals("요미우리 자이언터", GameCatalog.normalizeLegacyTeamName("요미우리 자이언츠"))
+        assertEquals("요미리 자이언터", GameCatalog.normalizeLegacyTeamName("요미우리 자이언츠"))
+        assertEquals("루이지애나 타이건", GameCatalog.normalizeLegacyTeamName("LSU 타이거스"))
+    }
+
+    @Test
+    fun top20AndMyCharacterNationalRankingPoolCoverage() {
+        val batterPositions = listOf("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH")
+        batterPositions.forEach { pos ->
+            assertEquals("Expected 20 players for $pos", 20, GameCatalog.KOREAN_BATTER_POOL.count { it.pos == pos })
+        }
+        val pitcherPositions = listOf("SP", "RP", "CP")
+        pitcherPositions.forEach { pos ->
+            assertEquals("Expected 20 players for $pos", 20, GameCatalog.KOREAN_PITCHER_POOL.count { it.pos == pos })
+        }
+
+        // Default rookie batter ranks outside top 20 -> 20 top players + me = 21 entries
+        val rookieBatter = BaseballEngine.createDefaultState(role = "batter", pos = "1B", random = Random(99))
+        val myPosRanking = BaseballEngine.computeNationalTeamRanking(rookieBatter, positionFilter = "1B")
+        assertEquals(21, myPosRanking.size)
+        assertTrue(myPosRanking.take(20).none { it.isMe })
+        assertTrue(myPosRanking.last().isMe && myPosRanking.last().rank > 20)
+
+        // Elite star batter ranks inside top 20 -> exact 20 entries including me
+        val starBatter = rookieBatter.copy(
+            stats = rookieBatter.stats + mapOf("contact" to 95, "power" to 95, "eye" to 92, "speed" to 90, "defense" to 90),
+            seasonStats = rookieBatter.seasonStats.copy(ab = 300, hits = 115, hr = 32, rbi = 90, bb = 45)
+        )
+        val starRanking = BaseballEngine.computeNationalTeamRanking(starBatter, positionFilter = "1B")
+        assertEquals(20, starRanking.size)
+        assertTrue(starRanking.any { it.isMe && it.rank <= 20 })
+
+        // Other position filter returns exact 20 entries
+        val otherPosRanking = BaseballEngine.computeNationalTeamRanking(rookieBatter, positionFilter = "SP")
+        assertEquals(20, otherPosRanking.size)
+        assertTrue(otherPosRanking.none { it.isMe })
     }
 }

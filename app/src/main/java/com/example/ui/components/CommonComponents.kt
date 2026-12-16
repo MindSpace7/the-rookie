@@ -25,6 +25,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -583,44 +585,57 @@ fun GradeBadge(grade: String) {
     }
     val isKorean = grade.any { it.code in 0xAC00..0xD7A3 }
     val shape = RoundedCornerShape(6.dp)
+    val fontSizeSp = if (isKorean && grade.length >= 4) 8.sp else if (isKorean) 9.sp else 10.sp
     Box(
-        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .defaultMinSize(minWidth = if (isKorean) 36.dp else 30.dp, minHeight = 20.dp)
-            .height(20.dp)
+            .defaultMinSize(minWidth = if (isKorean) 40.dp else 30.dp)
+            .height(21.dp)
             .shadow(5.dp, shape, spotColor = bg)
             .drawBehind {
+                val rPx = 6.dp.toPx()
+                val faceH = (size.height - 2.dp.toPx()).coerceAtLeast(1f)
                 drawRoundRect(
                     color = darkenColor(bg, 0.30f),
-                    topLeft = Offset(0f, 1.8.dp.toPx()),
-                    size = Size(size.width, size.height),
-                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                    topLeft = Offset(0f, 2.dp.toPx()),
+                    size = Size(size.width, faceH),
+                    cornerRadius = CornerRadius(rPx, rPx)
                 )
             }
-            .padding(bottom = 1.8.dp)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(lightenColor(bg, 0.42f), bg, darkenColor(bg, 0.54f))))
-            .border(1.dp, Color.White.copy(alpha = 0.65f), shape)
-            .drawBehind {
-                drawLine(
-                    color = Color.White.copy(alpha = 0.60f),
-                    start = Offset(2f, 1.2f),
-                    end = Offset(size.width - 2f, 1.2f),
-                    strokeWidth = 1.3f
-                )
-            }
-            .padding(horizontal = if (isKorean) 4.5.dp else 3.dp)
+            .padding(bottom = 2.dp)
     ) {
-        Text(
-            text = grade,
-            color = BgMain,
-            fontSize = if (isKorean && grade.length >= 4) 7.5.sp else if (isKorean) 8.5.sp else 10.sp,
-            fontFamily = if (isKorean) androidx.compose.ui.text.font.FontFamily.Default else SportsSerifFontFamily,
-            fontWeight = FontWeight.Black,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            softWrap = false
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxHeight()
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(lightenColor(bg, 0.42f), bg, darkenColor(bg, 0.54f))))
+                .border(1.dp, Color.White.copy(alpha = 0.65f), shape)
+                .drawBehind {
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.60f),
+                        start = Offset(2f, 1.2f),
+                        end = Offset(size.width - 2f, 1.2f),
+                        strokeWidth = 1.3f
+                    )
+                }
+                .padding(horizontal = if (isKorean) 5.dp else 4.dp)
+        ) {
+            Text(
+                text = grade,
+                style = TextStyle(
+                    color = BgMain,
+                    fontSize = fontSizeSp,
+                    lineHeight = fontSizeSp,
+                    fontFamily = if (isKorean) androidx.compose.ui.text.font.FontFamily.Default else SportsSerifFontFamily,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
     }
 }
 
@@ -639,6 +654,7 @@ fun PrimaryLimeButton(
         Brush.verticalGradient(listOf(AccentLime.copy(alpha = 0.35f), AccentLime.copy(alpha = 0.25f)))
     }
     Box(
+        propagateMinConstraints = true,
         modifier = modifier
             .minimumInteractiveComponentSize()
             .shadow(if (enabled) 6.dp else 1.dp, shape, spotColor = AccentLime.copy(alpha = 0.45f))
@@ -658,7 +674,6 @@ fun PrimaryLimeButton(
         Button(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
             shape = shape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = Color.Transparent,
@@ -699,6 +714,7 @@ fun SecondaryDarkButton(
         Brush.verticalGradient(listOf(Color(0xFF2B3143), Color(0xFF191D28)))
     }
     Box(
+        propagateMinConstraints = true,
         modifier = modifier
             .minimumInteractiveComponentSize()
             .shadow(4.dp, shape, spotColor = Color.Black)
@@ -718,7 +734,6 @@ fun SecondaryDarkButton(
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
             shape = shape,
             border = null,
             colors = ButtonDefaults.outlinedButtonColors(

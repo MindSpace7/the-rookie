@@ -9,6 +9,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -148,6 +149,17 @@ fun SettingsScreen(
 
         item {
             val track = GameCatalog.resolveWorldLeagueTrack(state)
+            val curOvr = BaseballEngine.calculateOVR(state)
+            val clubBrand = GameCatalog.getTeamBrand(state.player.team)
+            val clubStyleLabel = when (clubBrand.style) {
+                "power" -> "파워·거포형"
+                "speed" -> "스피드·기동형"
+                else -> "투수·수비형"
+            }
+            val roadmap = remember { GameCatalog.WORLD_LEAGUE_ROADMAP }
+            val nextTrack = roadmap
+                .filter { it.reqOvr > track.reqOvr }
+                .minByOrNull { it.reqOvr }
             CompactSettingsCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -157,22 +169,47 @@ fun SettingsScreen(
                     Text("🌐 리그 정보", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text(
                         text = "${track.countryFlag} ${track.shortName}",
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Black,
                         color = AccentCyan
                     )
                 }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "${track.fullName} · ${track.gamesPerSeason}경기제 · 소속 ${state.player.team}",
-                    fontSize = 9.5.sp,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
                 Spacer(Modifier.height(5.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF121723), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 9.dp, vertical = 7.dp)
+                        .testTag("settings_league_info_summary"),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "${track.fullName} · 정규 ${track.gamesPerSeason}경기제",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "소속 구단: ${state.player.team} ($clubStyleLabel) · ${track.scaleLabel}",
+                        fontSize = 9.5.sp,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = if (nextTrack != null) {
+                            val ovrGap = (nextTrack.reqOvr - curOvr).coerceAtLeast(0)
+                            val readyText = if (ovrGap == 0) "진출 가능 ✅" else "OVR +${ovrGap} 필요"
+                            "현재 OVR $curOvr · 다음 목표 ${nextTrack.countryFlag} ${nextTrack.shortName} (OVR ${nextTrack.reqOvr} · $readyText)"
+                        } else {
+                            "현재 OVR $curOvr · 세계 최상위 리그 소속"
+                        },
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (nextTrack != null && curOvr >= nextTrack.reqOvr) AccentLime else AccentGold
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 CompactSettingsActionButton(
-                    text = "🌏 한·일·미 세계 리그 정보 & 진출 팝업 열기",
+                    text = "🌏 세계 리그 정보",
                     active = true,
                     modifier = Modifier
                         .fillMaxWidth()

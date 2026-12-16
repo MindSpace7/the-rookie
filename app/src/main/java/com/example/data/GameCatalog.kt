@@ -38,7 +38,7 @@ object GameCatalog {
             tier = 2,
             country = "KR",
             salary = 30_000_000L,
-            teams = listOf("두산 베어킹스", "LG 트윈스타", "SSG 스카이랜더", "키움 히어로릭", "KT 위자드", "KIA 타이건", "삼성 라이오너", "롯데 자이언터", "한화 이글릭", "NC 다이노릭")
+            teams = listOf("두온 베어킹스", "엘온 트윈스타", "에스온 랜더윙", "키온 히어로릭", "케이온 위자드", "카이온 타이건", "삼원 라이오너", "로텐 자이언터", "한온 이글릭", "엔온 다이노릭")
         ),
         LeagueDefinition(
             id = "KBO_1",
@@ -46,7 +46,7 @@ object GameCatalog {
             tier = 3,
             country = "KR",
             salary = 85_000_000L,
-            teams = listOf("두산 베어킹스", "LG 트윈스타", "SSG 스카이랜더", "키움 히어로릭", "KT 위자드", "KIA 타이건", "삼성 라이오너", "롯데 자이언터", "한화 이글릭", "NC 다이노릭")
+            teams = listOf("두온 베어킹스", "엘온 트윈스타", "에스온 랜더윙", "키온 히어로릭", "케이온 위자드", "카이온 타이건", "삼원 라이오너", "로텐 자이언터", "한온 이글릭", "엔온 다이노릭")
         ),
         LeagueDefinition(
             id = "NPB",
@@ -55,9 +55,9 @@ object GameCatalog {
             country = "JP",
             salary = 450_000_000L,
             teams = listOf(
-                "요미우리 자이언터", "한신 타이건", "요코하마 베이스타릭", "히로시마 카프리온",
-                "야쿠르트 스왈론", "주니치 드래고닉", "소프트뱅크 호크런", "니혼햄 파이터릭",
-                "지바 롯데 마리너", "라쿠텐 골든이글릭", "오릭스 버팔론", "세이부 라이오너"
+                "요미리 자이언터", "한센 타이건", "요코하온 베이스타릭", "히로시온 카프리온",
+                "야쿠론 스왈론", "주니온 드래고닉", "소프온 호크런", "니혼온 파이터릭",
+                "지바 로텐 마리너", "라쿠온 골든이글릭", "오리온 버팔론", "세이본 라이오너"
             )
         ),
         LeagueDefinition(
@@ -66,7 +66,7 @@ object GameCatalog {
             tier = 4,
             country = "US",
             salary = 180_000_000L,
-            teams = listOf("오클라호마 도저스", "스크랜턴 레일온", "더럼 불킹스", "리노 에이스런", "내슈빌 사운더", "타코마 레이니온")
+            teams = listOf("오클라호마 도저릭", "스크랜턴 레일온", "더럼 불킹스", "리노 에이스런", "내슈빌 사운더", "타코마 레이니온")
         ),
         LeagueDefinition(
             id = "MLB",
@@ -965,44 +965,44 @@ object GameCatalog {
         "마터 데이 고교" to TeamBrand("🦁", 0xFFDC2626L, 0xFFFFFFFFL, "MD", "power", "lion", "MONARCHS"),
         "J세라 고교" to TeamBrand("🛡️", 0xFF1E3A8AL, 0xFFFBBF24L, "JS", "defense", "shield", "LIONS"),
         "아메리칸 헤리티지" to TeamBrand("🦅", 0xFF111827L, 0xFFFACC15L, "AH", "speed", "eagle", "PATRIOTS"),
-        "LSU 타이거스" to TeamBrand("🐯", 0xFF581C87L, 0xFFFACC15L, "LSU", "power", "tiger", "LSU"),
-        "웨이크 포레스트" to TeamBrand("🎩", 0xFF111827L, 0xFFD4AF37L, "WF", "defense", "crown", "DEACS"),
-        "플로리다 게이터스" to TeamBrand("🐊", 0xFF0021A5L, 0xFFFA4616L, "UF", "power", "dino", "GATORS"),
-        "텍사스 롱혼스" to TeamBrand("🐂", 0xFFBF5700L, 0xFFFFFFFFL, "TEX", "power", "bull", "LONGHORNS"),
-        "UCLA 브루인스" to TeamBrand("🐻", 0xFF2774AEL, 0xFFFFD100L, "UCLA", "speed", "bear", "BRUINS"),
-        "밴더빌트 코모도어스" to TeamBrand("⚓", 0xFF111827L, 0xFFCFAE70L, "VAN", "defense", "anchor", "VANDY"),
-        // KBO (10 - distinctly fictionalized club names)
-        "두산 베어킹스" to TeamBrand("🐻", 0xFF1A1E44L, 0xFFEF4444L, "DB", "power", "bear", "BEARKINGS"),
-        "LG 트윈스타" to TeamBrand("⭐", 0xFFC30452L, 0xFFF8FAFCL, "LG", "speed", "star", "TWINSTAR"),
-        "SSG 스카이랜더" to TeamBrand("🛸", 0xFFCE0E2DL, 0xFFFFB81CL, "SSG", "power", "flame", "SKYLANDER"),
-        "키움 히어로릭" to TeamBrand("🛡️", 0xFF6B0F24L, 0xFFE6C27AL, "KH", "speed", "lightning", "HEROIC"),
-        "KT 위자드" to TeamBrand("🧙", 0xFF111827L, 0xFFEF4444L, "KT", "defense", "lightning", "WIZARD"),
-        "KIA 타이건" to TeamBrand("🐯", 0xFFD90429L, 0xFFF8FAFCL, "KIA", "power", "tiger", "TIGUN"),
-        "삼성 라이오너" to TeamBrand("🦁", 0xFF074CA1L, 0xFFE2E8F0L, "SL", "defense", "lion", "LIONER"),
-        "롯데 자이언터" to TeamBrand("⚓", 0xFF041E42L, 0xFFE11D48L, "LT", "power", "anchor", "GIANTER"),
-        "한화 이글릭" to TeamBrand("🦅", 0xFFFF6600L, 0xFF0F172AL, "HH", "speed", "eagle", "EAGLIC"),
-        "NC 다이노릭" to TeamBrand("🦖", 0xFF1D4E89L, 0xFFD4AF70L, "NC", "power", "dino", "DINORIC"),
-        // NPB (12 - distinctly fictionalized club names)
-        "요미우리 자이언터" to TeamBrand("🔥", 0xFFEA580CL, 0xFF111827L, "YG", "power", "crown", "GIANTER"),
-        "한신 타이건" to TeamBrand("🐯", 0xFFEAB308L, 0xFF111827L, "HT", "power", "tiger", "TIGUN"),
-        "요코하마 베이스타릭" to TeamBrand("⭐", 0xFF00529BL, 0xFF38BDF8L, "YB", "speed", "star", "BAYSTARIC"),
-        "히로시마 카프리온" to TeamBrand("🔥", 0xFFE11D48L, 0xFFFFFFFFL, "HC", "speed", "flame", "CARPRION"),
-        "야쿠르트 스왈론" to TeamBrand("🦅", 0xFF003366L, 0xFF98C000L, "YS", "speed", "bird", "SWALLON"),
-        "주니치 드래고닉" to TeamBrand("🐉", 0xFF003399L, 0xFFE2E8F0L, "CD", "defense", "dragon", "DRAGONIC"),
-        "소프트뱅크 호크런" to TeamBrand("🦅", 0xFFF5C700L, 0xFF111827L, "SH", "power", "eagle", "HAWKRUN"),
-        "니혼햄 파이터릭" to TeamBrand("🦊", 0xFF006298L, 0xFF38BDF8L, "NF", "speed", "wolf", "FIGHTERIC"),
-        "지바 롯데 마리너" to TeamBrand("⚓", 0xFF1E293BL, 0xFFFFFFFFL, "CM", "defense", "anchor", "MARINER"),
-        "라쿠텐 골든이글릭" to TeamBrand("🦅", 0xFF860010L, 0xFFD4AF37L, "RE", "power", "eagle", "EAGLIC"),
-        "오릭스 버팔론" to TeamBrand("🐃", 0xFF0B1340L, 0xFFCFAE70L, "OB", "defense", "bull", "BUFFALON"),
-        "세이부 라이오너" to TeamBrand("🦁", 0xFF002D72L, 0xFF93C5FDL, "SLB", "speed", "lion", "LIONER"),
+        "루이지애나 타이건" to TeamBrand("🐯", 0xFF581C87L, 0xFFFACC15L, "LSU", "power", "tiger", "TIGUN"),
+        "웨이크 디컨릭" to TeamBrand("🎩", 0xFF111827L, 0xFFD4AF37L, "WF", "defense", "crown", "DEACONS"),
+        "플로리다 게이터릭" to TeamBrand("🐊", 0xFF0021A5L, 0xFFFA4616L, "UF", "power", "dino", "GATORIC"),
+        "텍사스 롱혼릭" to TeamBrand("🐂", 0xFFBF5700L, 0xFFFFFFFFL, "TEX", "power", "bull", "LONGHORN"),
+        "LA 브루인릭" to TeamBrand("🐻", 0xFF2774AEL, 0xFFFFD100L, "UCLA", "speed", "bear", "BRUINIC"),
+        "내슈빌 코모도릭" to TeamBrand("⚓", 0xFF111827L, 0xFFCFAE70L, "VAN", "defense", "anchor", "COMMODOR"),
+        // KBO (10 - distinctly fictionalized club names & motifs)
+        "두온 베어킹스" to TeamBrand("🐻", 0xFF1A1E44L, 0xFFEF4444L, "DB", "power", "bear", "BEARKINGS"),
+        "엘온 트윈스타" to TeamBrand("⭐", 0xFFC30452L, 0xFFF8FAFCL, "LT", "speed", "twin", "TWINSTAR"),
+        "에스온 랜더윙" to TeamBrand("🛸", 0xFFCE0E2DL, 0xFFFFB81CL, "SL", "power", "lander", "LANDERWING"),
+        "키온 히어로릭" to TeamBrand("🛡️", 0xFF6B0F24L, 0xFFE6C27AL, "KH", "speed", "hero", "HEROIC"),
+        "케이온 위자드" to TeamBrand("🧙", 0xFF111827L, 0xFFEF4444L, "KW", "defense", "wizard", "WIZARD"),
+        "카이온 타이건" to TeamBrand("🐯", 0xFFD90429L, 0xFFF8FAFCL, "KAI", "power", "tiger", "TIGUN"),
+        "삼원 라이오너" to TeamBrand("🦁", 0xFF074CA1L, 0xFFE2E8F0L, "SW", "defense", "lion", "LIONER"),
+        "로텐 자이언터" to TeamBrand("⚓", 0xFF041E42L, 0xFFE11D48L, "RG", "power", "giant", "GIANTER"),
+        "한온 이글릭" to TeamBrand("🦅", 0xFFFF6600L, 0xFF0F172AL, "HE", "speed", "eagle", "EAGLIC"),
+        "엔온 다이노릭" to TeamBrand("🦖", 0xFF1D4E89L, 0xFFD4AF70L, "ND", "power", "dino", "DINORIC"),
+        // NPB (12 - distinctly fictionalized club names & motifs)
+        "요미리 자이언터" to TeamBrand("🔥", 0xFFEA580CL, 0xFF111827L, "YJ", "power", "giant", "GIANTER"),
+        "한센 타이건" to TeamBrand("🐯", 0xFFEAB308L, 0xFF111827L, "HT", "power", "tiger", "TIGUN"),
+        "요코하온 베이스타릭" to TeamBrand("⭐", 0xFF00529BL, 0xFF38BDF8L, "YB", "speed", "star", "BAYSTARIC"),
+        "히로시온 카프리온" to TeamBrand("🔥", 0xFFE11D48L, 0xFFFFFFFFL, "HC", "speed", "flame", "CARPRION"),
+        "야쿠론 스왈론" to TeamBrand("🦅", 0xFF003366L, 0xFF98C000L, "YS", "speed", "bird", "SWALLON"),
+        "주니온 드래고닉" to TeamBrand("🐉", 0xFF003399L, 0xFFE2E8F0L, "CD", "defense", "dragon", "DRAGONIC"),
+        "소프온 호크런" to TeamBrand("🦅", 0xFFF5C700L, 0xFF111827L, "SH", "power", "eagle", "HAWKRUN"),
+        "니혼온 파이터릭" to TeamBrand("🦊", 0xFF006298L, 0xFF38BDF8L, "NF", "speed", "hero", "FIGHTERIC"),
+        "지바 로텐 마리너" to TeamBrand("⚓", 0xFF1E293BL, 0xFFFFFFFFL, "CM", "defense", "anchor", "MARINER"),
+        "라쿠온 골든이글릭" to TeamBrand("🦅", 0xFF860010L, 0xFFD4AF37L, "RE", "power", "eagle", "EAGLIC"),
+        "오리온 버팔론" to TeamBrand("🐃", 0xFF0B1340L, 0xFFCFAE70L, "OB", "defense", "bull", "BUFFALON"),
+        "세이본 라이오너" to TeamBrand("🦁", 0xFF002D72L, 0xFF93C5FDL, "SLB", "speed", "lion", "LIONER"),
         // MiLB AAA (6)
-        "오클라호마 도저스" to TeamBrand("⭐", 0xFF005A9CL, 0xFFFFFFFFL, "OKC", "power", "star", "DOZERS"),
-        "스크랜턴 레일온" to TeamBrand("⚡", 0xFF0C2340L, 0xFFEF4444L, "SWB", "defense", "lightning", "RAILON"),
+        "오클라호마 도저릭" to TeamBrand("⭐", 0xFF005A9CL, 0xFFFFFFFFL, "OKC", "power", "star", "DOZERIC"),
+        "스크랜턴 레일온" to TeamBrand("⚡", 0xFF0C2340L, 0xFFEF4444L, "SWB", "defense", "rail", "RAILON"),
         "더럼 불킹스" to TeamBrand("🐂", 0xFF092C5CL, 0xFFF97316L, "DUR", "power", "bull", "BULLKINGS"),
         "리노 에이스런" to TeamBrand("🦅", 0xFF0F172AL, 0xFF38BDF8L, "RNO", "speed", "eagle", "ACERUN"),
         "내슈빌 사운더" to TeamBrand("⚡", 0xFF991B1BL, 0xFFFDE047L, "NAS", "speed", "lightning", "SOUNDER"),
         "타코마 레이니온" to TeamBrand("⛰️", 0xFF0C2C56L, 0xFF14B8A6L, "TAC", "defense", "mountain", "RAINION"),
-        // MLB (30 - distinctly fictionalized club names)
+        // MLB (30 - distinctly fictionalized club names & motifs)
         "LA 다저릭" to TeamBrand("💙", 0xFF005A9CL, 0xFFFFFFFFL, "LA", "defense", "star", "DODGERIC"),
         "뉴욕 양키온" to TeamBrand("👑", 0xFF0C2340L, 0xFFE2E8F0L, "NY", "power", "crown", "YANKION"),
         "뉴욕 메트릭" to TeamBrand("🔥", 0xFF002D72L, 0xFFFF5910L, "NYM", "defense", "flame", "METRIC"),
@@ -1011,29 +1011,29 @@ object GameCatalog {
         "휴스턴 애스트론" to TeamBrand("⭐", 0xFF002D62L, 0xFFEB6E1FL, "HOU", "speed", "star", "ASTRON"),
         "필라델피아 필리언" to TeamBrand("🛡️", 0xFFE81828L, 0xFF002D72L, "PHI", "power", "shield", "PHILLION"),
         "샌디에이고 파드론" to TeamBrand("⚓", 0xFF2F241DL, 0xFFFFC425L, "SD", "defense", "anchor", "PADRON"),
-        "샌프란시스코 자이언터" to TeamBrand("🔥", 0xFFEA580CL, 0xFF18181BL, "SF", "power", "flame", "GIANTER"),
-        "샌프란시스코" to TeamBrand("🔥", 0xFFEA580CL, 0xFF18181BL, "SF", "power", "flame", "GIANTER"),
+        "샌프란시스코 자이언터" to TeamBrand("🔥", 0xFFEA580CL, 0xFF18181BL, "SF", "power", "giant", "GIANTER"),
+        "샌프란시스코" to TeamBrand("🔥", 0xFFEA580CL, 0xFF18181BL, "SF", "power", "giant", "GIANTER"),
         "텍사스 레인전" to TeamBrand("⭐", 0xFF003278L, 0xFFC0111FL, "TEX", "power", "star", "RANGION"),
         "볼티모어 오리온" to TeamBrand("🐦", 0xFFDF4601L, 0xFF111827L, "BAL", "speed", "bird", "ORION"),
         "시애틀 마리닉" to TeamBrand("⚓", 0xFF0C2C56L, 0xFF0D9488L, "SEA", "defense", "anchor", "MARINIC"),
         "시카고 베어컵" to TeamBrand("🐻", 0xFF0E3386L, 0xFFDC2626L, "CHC", "defense", "bear", "BEARCUB"),
         "세인트루이스 카디논" to TeamBrand("🐦", 0xFFC41E3AL, 0xFF0C2340L, "STL", "defense", "bird", "CARDINON"),
-        "토론토 블루윙" to TeamBrand("🍁", 0xFF134A8EL, 0xFF38BDF8L, "TOR", "speed", "leaf", "BLUEWING"),
-        "탬파베이 레이던" to TeamBrand("🌊", 0xFF092C5CL, 0xFF7DD3FCL, "TB", "speed", "wave", "RAYDON"),
-        "클리블랜드 가디온" to TeamBrand("🛡️", 0xFF00385DL, 0xFFE50022L, "CLE", "defense", "shield", "GUARDION"),
-        "미네소타 트윈스타" to TeamBrand("⭐", 0xFF002B5CL, 0xFFD31145L, "MIN", "power", "star", "TWINSTAR"),
+        "토론토 블루윙" to TeamBrand("🍁", 0xFF134A8EL, 0xFF38BDF8L, "TOR", "speed", "lander", "BLUEWING"),
+        "탬파베이 레이던" to TeamBrand("🌊", 0xFF092C5CL, 0xFF7DD3FCL, "TB", "speed", "ray", "RAYDON"),
+        "클리블랜드 가디온" to TeamBrand("🛡️", 0xFF00385DL, 0xFFE50022L, "CLE", "defense", "hero", "GUARDION"),
+        "미네소타 트윈스타" to TeamBrand("⭐", 0xFF002B5CL, 0xFFD31145L, "MIN", "power", "twin", "TWINSTAR"),
         "디트로이트 타이건" to TeamBrand("🐯", 0xFF0C2340L, 0xFFFA4616L, "DET", "defense", "tiger", "TIGUN"),
         "캔자스시티 로열온" to TeamBrand("👑", 0xFF004687L, 0xFFD4AF37L, "KC", "speed", "crown", "ROYALON"),
         "시카고 화이트삭온" to TeamBrand("⚡", 0xFF1F2937L, 0xFFE2E8F0L, "CWS", "defense", "lightning", "SOXON"),
-        "LA 에인절릭" to TeamBrand("⭐", 0xFFBA0021L, 0xFF003263L, "LAA", "power", "wing", "ANGELIC"),
+        "LA 에인절릭" to TeamBrand("⭐", 0xFFBA0021L, 0xFF003263L, "LAA", "power", "lander", "ANGELIC"),
         "오클랜드 애슬레틱온" to TeamBrand("🐘", 0xFF065F46L, 0xFFEFB21EL, "OAK", "speed", "shield", "ATHLETIC"),
         "애리조나 바이퍼백" to TeamBrand("🐍", 0xFFA71930L, 0xFFE3D4ADL, "ARI", "speed", "snake", "VIPER"),
         "콜로라도 로키온" to TeamBrand("⛰️", 0xFF3B0764L, 0xFFCBD5E1L, "COL", "power", "mountain", "ROCKION"),
         "밀워키 브루온" to TeamBrand("🛡️", 0xFF12284BL, 0xFFFFC52FL, "MIL", "defense", "crown", "BREWON"),
         "신시내티 레드온" to TeamBrand("🔥", 0xFFC6011FL, 0xFF111827L, "CIN", "speed", "flame", "REDON"),
-        "피츠버그 파이리온" to TeamBrand("⚓", 0xFF18181BL, 0xFFFDB827L, "PIT", "power", "anchor", "PIRION"),
+        "피츠버그 파이리온" to TeamBrand("⚓", 0xFF18181BL, 0xFFFDB827L, "PIT", "power", "pirate", "PIRION"),
         "워싱턴 내셔놀" to TeamBrand("🦅", 0xFFAB0003L, 0xFF14225AL, "WSH", "defense", "eagle", "NATIONOL"),
-        "마이애미 말리온" to TeamBrand("🌊", 0xFF0284C7L, 0xFFEF3340L, "MIA", "speed", "wave", "MARLION"),
+        "마이애미 말리온" to TeamBrand("🌊", 0xFF0284C7L, 0xFFEF3340L, "MIA", "speed", "marlin", "MARLION"),
         // National Teams (also backed by generated 3D metallic crest drawables)
         "대한민국 대표팀" to TeamBrand("🇰🇷", 0xFF003478L, 0xFFC60C30L, "KOR", "defense", "flag_kr", "KOREA"),
         "일본 대표팀" to TeamBrand("🇯🇵", 0xFF0F172AL, 0xFFDC2626L, "JPN", "defense", "flag_jp", "JAPAN"),
@@ -1042,64 +1042,93 @@ object GameCatalog {
     )
 
     private val LEGACY_TEAM_ALIAS_MAP = mapOf(
-        // KBO legacy real + previous parody -> new canonical
-        "두산 베어스" to "두산 베어킹스",
-        "두산 베어즈" to "두산 베어킹스",
-        "LG 트윈스" to "LG 트윈스타",
-        "LG 트윈즈" to "LG 트윈스타",
-        "SSG 랜더스" to "SSG 스카이랜더",
-        "SSG 랜더즈" to "SSG 스카이랜더",
-        "키움 히어로즈" to "키움 히어로릭",
-        "키움 히어로스" to "키움 히어로릭",
-        "KT 위즈" to "KT 위자드",
-        "KT 위즈스" to "KT 위자드",
-        "KIA 타이거즈" to "KIA 타이건",
-        "KIA 타이거스" to "KIA 타이건",
-        "삼성 라이온즈" to "삼성 라이오너",
-        "삼성 라이온스" to "삼성 라이오너",
-        "롯데 자이언츠" to "롯데 자이언터",
-        "롯데 자이언스" to "롯데 자이언터",
-        "한화 이글스" to "한화 이글릭",
-        "한화 이글즈" to "한화 이글릭",
-        "NC 다이노스" to "NC 다이노릭",
-        "NC 다이노즈" to "NC 다이노릭",
-        // NPB legacy real + previous parody -> new canonical
-        "요미우리 자이언츠" to "요미우리 자이언터",
-        "요미우리 자이언스" to "요미우리 자이언터",
-        "한신 타이거스" to "한신 타이건",
-        "한신 타이거즈" to "한신 타이건",
-        "한신 타이건스" to "한신 타이건",
-        "요코하마 DeNA 베이스타즈" to "요코하마 베이스타릭",
-        "요코하마 DeNA 베이스타스" to "요코하마 베이스타릭",
-        "히로시마 카프" to "히로시마 카프리온",
-        "히로시마 도요 카프" to "히로시마 카프리온",
-        "히로시마 카프스" to "히로시마 카프리온",
-        "야쿠르트 스왈로즈" to "야쿠르트 스왈론",
-        "야쿠르트 스왈로스" to "야쿠르트 스왈론",
-        "주니치 드래곤즈" to "주니치 드래고닉",
-        "주니치 드래곤스" to "주니치 드래고닉",
-        "소프트뱅크 호크스" to "소프트뱅크 호크런",
-        "소프트뱅크 호크즈" to "소프트뱅크 호크런",
-        "니혼햄 파이터스" to "니혼햄 파이터릭",
-        "닛폰햄 파이터스" to "니혼햄 파이터릭",
-        "니혼햄 파이터즈" to "니혼햄 파이터릭",
-        "지바 롯데 마린스" to "지바 롯데 마리너",
-        "치바 롯데 마린스" to "지바 롯데 마리너",
-        "지바 롯데 마린즈" to "지바 롯데 마리너",
-        "라쿠텐 골든이글스" to "라쿠텐 골든이글릭",
-        "라쿠텐 골든이글즈" to "라쿠텐 골든이글릭",
-        "오릭스 버팔로즈" to "오릭스 버팔론",
-        "오릭스 버팔로스" to "오릭스 버팔론",
-        "세이부 라이온즈" to "세이부 라이오너",
-        "세이부 라이온스" to "세이부 라이오너",
-        // MiLB legacy
-        "오클라호마시티" to "오클라호마 도저스",
+        // KBO legacy real + v1 parody -> canonical
+        "두산 베어스" to "두온 베어킹스",
+        "두산 베어즈" to "두온 베어킹스",
+        "두산 베어킹스" to "두온 베어킹스",
+        "LG 트윈스" to "엘온 트윈스타",
+        "LG 트윈즈" to "엘온 트윈스타",
+        "LG 트윈스타" to "엘온 트윈스타",
+        "SSG 랜더스" to "에스온 랜더윙",
+        "SSG 랜더즈" to "에스온 랜더윙",
+        "SSG 스카이랜더" to "에스온 랜더윙",
+        "키움 히어로즈" to "키온 히어로릭",
+        "키움 히어로스" to "키온 히어로릭",
+        "키움 히어로릭" to "키온 히어로릭",
+        "KT 위즈" to "케이온 위자드",
+        "KT 위즈스" to "케이온 위자드",
+        "KT 위자드" to "케이온 위자드",
+        "KIA 타이거즈" to "카이온 타이건",
+        "KIA 타이거스" to "카이온 타이건",
+        "KIA 타이건" to "카이온 타이건",
+        "삼성 라이온즈" to "삼원 라이오너",
+        "삼성 라이온스" to "삼원 라이오너",
+        "삼성 라이오너" to "삼원 라이오너",
+        "롯데 자이언츠" to "로텐 자이언터",
+        "롯데 자이언스" to "로텐 자이언터",
+        "롯데 자이언터" to "로텐 자이언터",
+        "한화 이글스" to "한온 이글릭",
+        "한화 이글즈" to "한온 이글릭",
+        "한화 이글릭" to "한온 이글릭",
+        "NC 다이노스" to "엔온 다이노릭",
+        "NC 다이노즈" to "엔온 다이노릭",
+        "NC 다이노릭" to "엔온 다이노릭",
+        // NPB legacy real + v1 parody -> canonical
+        "요미우리 자이언츠" to "요미리 자이언터",
+        "요미우리 자이언스" to "요미리 자이언터",
+        "요미우리 자이언터" to "요미리 자이언터",
+        "한신 타이거스" to "한센 타이건",
+        "한신 타이거즈" to "한센 타이건",
+        "한신 타이건스" to "한센 타이건",
+        "한신 타이건" to "한센 타이건",
+        "요코하마 DeNA 베이스타즈" to "요코하온 베이스타릭",
+        "요코하마 DeNA 베이스타스" to "요코하온 베이스타릭",
+        "요코하마 베이스타릭" to "요코하온 베이스타릭",
+        "히로시마 카프" to "히로시온 카프리온",
+        "히로시마 도요 카프" to "히로시온 카프리온",
+        "히로시마 카프스" to "히로시온 카프리온",
+        "히로시마 카프리온" to "히로시온 카프리온",
+        "야쿠르트 스왈로즈" to "야쿠론 스왈론",
+        "야쿠르트 스왈로스" to "야쿠론 스왈론",
+        "야쿠르트 스왈론" to "야쿠론 스왈론",
+        "주니치 드래곤즈" to "주니온 드래고닉",
+        "주니치 드래곤스" to "주니온 드래고닉",
+        "주니치 드래고닉" to "주니온 드래고닉",
+        "소프트뱅크 호크스" to "소프온 호크런",
+        "소프트뱅크 호크즈" to "소프온 호크런",
+        "소프트뱅크 호크런" to "소프온 호크런",
+        "니혼햄 파이터스" to "니혼온 파이터릭",
+        "닛폰햄 파이터스" to "니혼온 파이터릭",
+        "니혼햄 파이터즈" to "니혼온 파이터릭",
+        "니혼햄 파이터릭" to "니혼온 파이터릭",
+        "지바 롯데 마린스" to "지바 로텐 마리너",
+        "치바 롯데 마린스" to "지바 로텐 마리너",
+        "지바 롯데 마린즈" to "지바 로텐 마리너",
+        "지바 롯데 마리너" to "지바 로텐 마리너",
+        "라쿠텐 골든이글스" to "라쿠온 골든이글릭",
+        "라쿠텐 골든이글즈" to "라쿠온 골든이글릭",
+        "라쿠텐 골든이글릭" to "라쿠온 골든이글릭",
+        "오릭스 버팔로즈" to "오리온 버팔론",
+        "오릭스 버팔로스" to "오리온 버팔론",
+        "오릭스 버팔론" to "오리온 버팔론",
+        "세이부 라이온즈" to "세이본 라이오너",
+        "세이부 라이온스" to "세이본 라이오너",
+        "세이부 라이오너" to "세이본 라이오너",
+        // NCAA & MiLB legacy
+        "LSU 타이거스" to "루이지애나 타이건",
+        "웨이크 포레스트" to "웨이크 디컨릭",
+        "플로리다 게이터스" to "플로리다 게이터릭",
+        "텍사스 롱혼스" to "텍사스 롱혼릭",
+        "UCLA 브루인스" to "LA 브루인릭",
+        "밴더빌트 코모도어스" to "내슈빌 코모도릭",
+        "오클라호마시티" to "오클라호마 도저릭",
+        "오클라호마 도저스" to "오클라호마 도저릭",
         "스크랜턴" to "스크랜턴 레일온",
         "더럼 불스" to "더럼 불킹스",
         "리노 에이시스" to "리노 에이스런",
         "내슈빌 사운즈" to "내슈빌 사운더",
         "타코마 레이니어스" to "타코마 레이니온",
-        // MLB legacy real + previous parody -> new canonical
+        // MLB legacy real -> canonical
         "LA 다저스" to "LA 다저릭",
         "LA 다저즈" to "LA 다저릭",
         "뉴욕 양키스" to "뉴욕 양키온",
@@ -1165,63 +1194,153 @@ object GameCatalog {
     fun normalizeLegacyTeamName(teamName: String): String =
         LEGACY_TEAM_ALIAS_MAP[teamName] ?: teamName
 
-    val KOREAN_BATTER_POOL: List<KoreanPoolPlayer> = listOf(
-        // C (포수)
-        KoreanPoolPlayer("양의준", "KBO", "두산 베어킹스", 84, 0.875, 4.6, "C"),
-        KoreanPoolPlayer("강민우", "KBO", "삼성 라이오너", 79, 0.802, 3.2, "C"),
-        KoreanPoolPlayer("박동훈", "KBO", "LG 트윈스타", 78, 0.790, 3.0, "C"),
-        // 1B (1루수)
-        KoreanPoolPlayer("나승윤", "KBO", "롯데 자이언터", 78, 0.818, 3.3, "1B"),
-        KoreanPoolPlayer("박병훈", "KBO", "삼성 라이오너", 77, 0.805, 2.7, "1B"),
-        KoreanPoolPlayer("오재윤", "KBO", "SSG 스카이랜더", 74, 0.768, 2.2, "1B"),
-        // 2B (2루수)
-        KoreanPoolPlayer("김혜윤", "MLB", "LA 다저릭", 82, 0.798, 4.1, "2B"),
-        KoreanPoolPlayer("박민훈", "KBO", "NC 다이노릭", 79, 0.785, 3.4, "2B"),
-        KoreanPoolPlayer("김선민", "KBO", "KIA 타이건", 76, 0.762, 2.8, "2B"),
-        // 3B (3루수)
-        KoreanPoolPlayer("김도윤", "KBO", "KIA 타이건", 86, 0.945, 5.2, "3B"),
-        KoreanPoolPlayer("최정훈", "KBO", "SSG 스카이랜더", 83, 0.892, 4.4, "3B"),
-        KoreanPoolPlayer("노시훈", "KBO", "한화 이글릭", 80, 0.838, 3.6, "3B"),
-        // SS (유격수)
-        KoreanPoolPlayer("김하준", "MLB", "샌디에이고 파드론", 86, 0.812, 4.6, "SS"),
-        KoreanPoolPlayer("오지훈", "KBO", "LG 트윈스타", 78, 0.758, 3.0, "SS"),
-        KoreanPoolPlayer("박찬우", "KBO", "KIA 타이건", 77, 0.745, 2.9, "SS"),
-        // LF (좌익수)
-        KoreanPoolPlayer("구자운", "KBO", "삼성 라이오너", 83, 0.896, 4.5, "LF"),
-        KoreanPoolPlayer("김현준", "KBO", "LG 트윈스타", 77, 0.782, 2.6, "LF"),
-        KoreanPoolPlayer("문성민", "KBO", "LG 트윈스타", 75, 0.755, 2.3, "LF"),
-        // CF (중견수)
-        KoreanPoolPlayer("이정훈", "MLB", "샌프란시스코 자이언터", 85, 0.835, 4.7, "CF"),
-        KoreanPoolPlayer("정수민", "KBO", "두산 베어킹스", 78, 0.748, 3.1, "CF"),
-        KoreanPoolPlayer("박해윤", "KBO", "LG 트윈스타", 75, 0.720, 2.5, "CF"),
-        // RF (우익수)
-        KoreanPoolPlayer("나성훈", "KBO", "KIA 타이건", 81, 0.865, 3.9, "RF"),
-        KoreanPoolPlayer("윤동훈", "KBO", "롯데 자이언터", 78, 0.808, 3.2, "RF"),
-        KoreanPoolPlayer("최지윤", "KBO", "SSG 스카이랜더", 75, 0.752, 2.4, "RF"),
-        // DH (지명타자)
-        KoreanPoolPlayer("강백훈", "KBO", "KT 위자드", 82, 0.870, 3.7, "DH"),
-        KoreanPoolPlayer("전준훈", "KBO", "롯데 자이언터", 79, 0.832, 3.0, "DH"),
-        KoreanPoolPlayer("김재훈", "KBO", "두산 베어킹스", 76, 0.790, 2.4, "DH")
-    )
+    private fun buildExpandedKoreanBatterPool(): List<KoreanPoolPlayer> {
+        val flagship = listOf(
+            // C (포수)
+            KoreanPoolPlayer("양의준", "KBO", "두온 베어킹스", 84, 0.875, 4.6, "C"),
+            KoreanPoolPlayer("강민우", "KBO", "삼원 라이오너", 79, 0.802, 3.2, "C"),
+            KoreanPoolPlayer("박동훈", "KBO", "엘온 트윈스타", 78, 0.790, 3.0, "C"),
+            // 1B (1루수)
+            KoreanPoolPlayer("나승윤", "KBO", "로텐 자이언터", 78, 0.818, 3.3, "1B"),
+            KoreanPoolPlayer("박병훈", "KBO", "삼원 라이오너", 77, 0.805, 2.7, "1B"),
+            KoreanPoolPlayer("오재윤", "KBO", "에스온 랜더윙", 74, 0.768, 2.2, "1B"),
+            // 2B (2루수)
+            KoreanPoolPlayer("김혜윤", "MLB", "LA 다저릭", 82, 0.798, 4.1, "2B"),
+            KoreanPoolPlayer("박민훈", "KBO", "엔온 다이노릭", 79, 0.785, 3.4, "2B"),
+            KoreanPoolPlayer("김선민", "KBO", "카이온 타이건", 76, 0.762, 2.8, "2B"),
+            // 3B (3루수)
+            KoreanPoolPlayer("김도윤", "KBO", "카이온 타이건", 86, 0.945, 5.2, "3B"),
+            KoreanPoolPlayer("최정훈", "KBO", "에스온 랜더윙", 83, 0.892, 4.4, "3B"),
+            KoreanPoolPlayer("노시훈", "KBO", "한온 이글릭", 80, 0.838, 3.6, "3B"),
+            // SS (유격수)
+            KoreanPoolPlayer("김하준", "MLB", "샌디에이고 파드론", 86, 0.812, 4.6, "SS"),
+            KoreanPoolPlayer("오지훈", "KBO", "엘온 트윈스타", 78, 0.758, 3.0, "SS"),
+            KoreanPoolPlayer("박찬우", "KBO", "카이온 타이건", 77, 0.745, 2.9, "SS"),
+            // LF (좌익수)
+            KoreanPoolPlayer("구자운", "KBO", "삼원 라이오너", 83, 0.896, 4.5, "LF"),
+            KoreanPoolPlayer("김현준", "KBO", "엘온 트윈스타", 77, 0.782, 2.6, "LF"),
+            KoreanPoolPlayer("문성민", "KBO", "엘온 트윈스타", 75, 0.755, 2.3, "LF"),
+            // CF (중견수)
+            KoreanPoolPlayer("이정훈", "MLB", "샌프란시스코 자이언터", 85, 0.835, 4.7, "CF"),
+            KoreanPoolPlayer("정수민", "KBO", "두온 베어킹스", 78, 0.748, 3.1, "CF"),
+            KoreanPoolPlayer("박해윤", "KBO", "엘온 트윈스타", 75, 0.720, 2.5, "CF"),
+            // RF (우익수)
+            KoreanPoolPlayer("나성훈", "KBO", "카이온 타이건", 81, 0.865, 3.9, "RF"),
+            KoreanPoolPlayer("윤동훈", "KBO", "로텐 자이언터", 78, 0.808, 3.2, "RF"),
+            KoreanPoolPlayer("최지윤", "KBO", "에스온 랜더윙", 75, 0.752, 2.4, "RF"),
+            // DH (지명타자)
+            KoreanPoolPlayer("강백훈", "KBO", "케이온 위자드", 82, 0.870, 3.7, "DH"),
+            KoreanPoolPlayer("전준훈", "KBO", "로텐 자이언터", 79, 0.832, 3.0, "DH"),
+            KoreanPoolPlayer("김재훈", "KBO", "두온 베어킹스", 76, 0.790, 2.4, "DH")
+        )
+        val kboClubs = listOf(
+            "두온 베어킹스", "엘온 트윈스타", "에스온 랜더윙", "키온 히어로릭", "케이온 위자드",
+            "카이온 타이건", "삼원 라이오너", "로텐 자이언터", "한온 이글릭", "엔온 다이노릭"
+        )
+        val surnames = listOf("김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "홍", "문")
+        val givenByPos = mapOf(
+            "C" to listOf("형준", "성우", "태곤", "준태", "기연", "재성", "도현", "건우", "민재", "시원", "우성", "현수", "승현", "동욱", "지완", "진영", "태양"),
+            "1B" to listOf("지환", "의성", "보경", "성범", "혁준", "태훈", "재일", "경민", "석환", "진혁", "민혁", "승엽", "호준", "우진", "도영", "수빈", "찬호"),
+            "2B" to listOf("지찬", "태진", "상수", "주원", "민석", "현종", "영빈", "재원", "시후", "성빈", "준서", "동현", "우석", "경수", "건희", "태현", "진성"),
+            "3B" to listOf("휘집", "경원", "웅빈", "수안", "보성", "재현", "태윤", "승민", "동희", "지훈", "성훈", "우주", "현빈", "준호", "민우", "기훈", "찬영"),
+            "SS" to listOf("주환", "성한", "영웅", "재호", "승호", "민성", "도현", "현우", "태경", "지석", "준영", "우현", "건호", "시훈", "진우", "경태", "동건"),
+            "LF" to listOf("진성", "건창", "우성", "성규", "현수", "태완", "민기", "재훈", "준혁", "승원", "도훈", "시현", "경호", "지민", "우영", "찬희", "동우"),
+            "CF" to listOf("창기", "승준", "호연", "성빈", "원석", "태성", "지웅", "민준", "현석", "도원", "준우", "경민", "시우", "재민", "건율", "우진", "동혁"),
+            "RF" to listOf("성문", "은성", "재원", "태곤", "민호", "현수", "지혁", "승우", "도윤", "준기", "우성", "경준", "시환", "진호", "건우", "찬솔", "동욱"),
+            "DH" to listOf("동원", "형우", "대호", "성훈", "진욱", "태산", "민규", "현준", "지환", "승민", "도겸", "준범", "우혁", "경진", "시원", "재욱", "찬혁")
+        )
+        val batterPositions = listOf("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH")
+        val result = flagship.toMutableList()
+        val usedNames = flagship.map { it.name }.toMutableSet()
+        batterPositions.forEachIndexed { pIdx, pos ->
+            val countExisting = flagship.count { it.pos == pos }
+            val need = (20 - countExisting).coerceAtLeast(0)
+            val givens = givenByPos[pos].orEmpty()
+            for (i in 0 until need) {
+                var sIdx = (pIdx * 3 + i * 2) % surnames.size
+                var candidateName = "${surnames[sIdx]}${givens[i % givens.size]}"
+                while (candidateName in usedNames) {
+                    sIdx = (sIdx + 1) % surnames.size
+                    candidateName = "${surnames[sIdx]}${givens[i % givens.size]}"
+                }
+                usedNames.add(candidateName)
+                val ovr = (76 - (i * 1.15)).toInt().coerceIn(56, 77)
+                val ops = (0.768 - i * 0.0085).coerceIn(0.618, 0.785)
+                val war = (2.4 - i * 0.125).coerceIn(0.2, 2.6)
+                val club = kboClubs[(pIdx * 2 + i) % kboClubs.size]
+                val league = if (i >= 12) "KBO 2군" else "KBO"
+                result.add(KoreanPoolPlayer(candidateName, league, club, ovr, ops, war, pos))
+            }
+        }
+        return result
+    }
 
-    val KOREAN_PITCHER_POOL: List<KoreanPoolPlayer> = listOf(
-        // SP (선발)
-        KoreanPoolPlayer("안우민", "KBO", "키움 히어로릭", 86, 0.610, 5.1, "SP"),
-        KoreanPoolPlayer("류현민", "KBO", "한화 이글릭", 84, 0.648, 4.3, "SP"),
-        KoreanPoolPlayer("원태윤", "KBO", "삼성 라이오너", 82, 0.665, 4.1, "SP"),
-        KoreanPoolPlayer("곽민", "KBO", "두산 베어킹스", 80, 0.680, 3.6, "SP"),
-        KoreanPoolPlayer("문동우", "KBO", "한화 이글릭", 79, 0.688, 3.4, "SP"),
-        KoreanPoolPlayer("고영훈", "KBO", "KT 위자드", 78, 0.675, 3.2, "SP"),
-        // RP (중계)
-        KoreanPoolPlayer("박영훈", "KBO", "KT 위자드", 81, 0.615, 3.1, "RP"),
-        KoreanPoolPlayer("조병훈", "KBO", "SSG 스카이랜더", 77, 0.645, 2.5, "RP"),
-        KoreanPoolPlayer("김원준", "KBO", "롯데 자이언터", 76, 0.660, 2.3, "RP"),
-        KoreanPoolPlayer("노경훈", "KBO", "SSG 스카이랜더", 75, 0.672, 2.1, "RP"),
-        // CP (마무리)
-        KoreanPoolPlayer("김택윤", "KBO", "두산 베어킹스", 82, 0.598, 3.3, "CP"),
-        KoreanPoolPlayer("정해윤", "KBO", "KIA 타이건", 79, 0.635, 2.7, "CP"),
-        KoreanPoolPlayer("유영준", "KBO", "LG 트윈스타", 77, 0.655, 2.2, "CP")
-    )
+    private fun buildExpandedKoreanPitcherPool(): List<KoreanPoolPlayer> {
+        val flagship = listOf(
+            // SP (선발)
+            KoreanPoolPlayer("안우민", "KBO", "키온 히어로릭", 86, 0.610, 5.1, "SP"),
+            KoreanPoolPlayer("류현민", "KBO", "한온 이글릭", 84, 0.648, 4.3, "SP"),
+            KoreanPoolPlayer("원태윤", "KBO", "삼원 라이오너", 82, 0.665, 4.1, "SP"),
+            KoreanPoolPlayer("곽민", "KBO", "두온 베어킹스", 80, 0.680, 3.6, "SP"),
+            KoreanPoolPlayer("문동우", "KBO", "한온 이글릭", 79, 0.688, 3.4, "SP"),
+            KoreanPoolPlayer("고영훈", "KBO", "케이온 위자드", 78, 0.675, 3.2, "SP"),
+            // RP (중계)
+            KoreanPoolPlayer("박영훈", "KBO", "케이온 위자드", 81, 0.615, 3.1, "RP"),
+            KoreanPoolPlayer("조병훈", "KBO", "에스온 랜더윙", 77, 0.645, 2.5, "RP"),
+            KoreanPoolPlayer("김원준", "KBO", "로텐 자이언터", 76, 0.660, 2.3, "RP"),
+            KoreanPoolPlayer("노경훈", "KBO", "에스온 랜더윙", 75, 0.672, 2.1, "RP"),
+            // CP (마무리)
+            KoreanPoolPlayer("김택윤", "KBO", "두온 베어킹스", 82, 0.598, 3.3, "CP"),
+            KoreanPoolPlayer("정해윤", "KBO", "카이온 타이건", 79, 0.635, 2.7, "CP"),
+            KoreanPoolPlayer("유영준", "KBO", "엘온 트윈스타", 77, 0.655, 2.2, "CP")
+        )
+        val kboClubs = listOf(
+            "두온 베어킹스", "엘온 트윈스타", "에스온 랜더윙", "키온 히어로릭", "케이온 위자드",
+            "카이온 타이건", "삼원 라이오너", "로텐 자이언터", "한온 이글릭", "엔온 다이노릭"
+        )
+        val surnames = listOf("김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "홍", "구")
+        val givenByPos = mapOf(
+            "SP" to listOf("광현", "의리", "현종", "세웅", "형준", "민우", "찬규", "승원", "시헌", "도현", "진호", "동주", "태인", "재학", "준영"),
+            "RP" to listOf("진성", "승환", "명준", "상우", "강률", "대현", "민재", "우영", "건희", "태훈", "재윤", "도경", "현수", "성우", "지훈", "동원"),
+            "CP" to listOf("서현", "원준", "석현", "재열", "성민", "태호", "현우", "도윤", "준서", "민기", "건우", "승우", "지환", "진욱", "우석", "경민", "시완")
+        )
+        val result = flagship.toMutableList()
+        val usedNames = flagship.map { it.name }.toMutableSet()
+        listOf("SP", "RP", "CP").forEachIndexed { pIdx, pos ->
+            val countExisting = flagship.count { it.pos == pos }
+            val need = (20 - countExisting).coerceAtLeast(0)
+            val givens = givenByPos[pos].orEmpty()
+            for (i in 0 until need) {
+                var sIdx = (pIdx * 5 + i * 2) % surnames.size
+                var candidateName = "${surnames[sIdx]}${givens[i % givens.size]}"
+                while (candidateName in usedNames) {
+                    sIdx = (sIdx + 1) % surnames.size
+                    candidateName = "${surnames[sIdx]}${givens[i % givens.size]}"
+                }
+                usedNames.add(candidateName)
+                val baseOvr = when (pos) {
+                    "SP" -> 77
+                    "RP" -> 75
+                    else -> 76
+                }
+                val ovr = (baseOvr - (i * 1.15)).toInt().coerceIn(56, 77)
+                // In pitcher pool, lower ops field maps to lower ERA via BaseballEngine
+                val ops = (0.678 + i * 0.0082).coerceIn(0.660, 0.815)
+                val war = when (pos) {
+                    "SP" -> (3.1 - i * 0.16).coerceIn(0.4, 3.1)
+                    else -> (2.0 - i * 0.105).coerceIn(0.2, 2.1)
+                }
+                val club = kboClubs[(pIdx * 3 + i) % kboClubs.size]
+                val league = if (i >= 12) "KBO 2군" else "KBO"
+                result.add(KoreanPoolPlayer(candidateName, league, club, ovr, ops, war, pos))
+            }
+        }
+        return result
+    }
+
+    val KOREAN_BATTER_POOL: List<KoreanPoolPlayer> by lazy { buildExpandedKoreanBatterPool() }
+
+    val KOREAN_PITCHER_POOL: List<KoreanPoolPlayer> by lazy { buildExpandedKoreanPitcherPool() }
 
     val WORLD_LEAGUE_ROADMAP: List<WorldLeagueTrackItem> by lazy {
         listOf(
@@ -1330,7 +1449,7 @@ object GameCatalog {
                 scaleLabel = "300+ NCAA D1 대학 규모 · 정규시즌 56경기",
                 reqOvr = 74,
                 targetLeagueIdx = 6,
-                teams = listOf("LSU 타이거스", "웨이크 포레스트", "플로리다 게이터스", "텍사스 롱혼스", "UCLA 브루인스", "밴더빌트 코모도어스")
+                teams = listOf("루이지애나 타이건", "웨이크 디컨릭", "플로리다 게이터릭", "텍사스 롱혼릭", "LA 브루인릭", "내슈빌 코모도릭")
             ),
             WorldLeagueTrackItem(
                 id = "us_pro",
@@ -1433,7 +1552,7 @@ object GameCatalog {
     )
 
     val LEGENDS_20_DB: List<Legend20Entry> = listOf(
-        Legend20Entry("이승연 (KBO)", "KBO", "통산 467HR · 1,498RBI · 2,156H", "국민타자 · 삼성 영구결번 #36"),
+        Legend20Entry("이승연 (KBO)", "KBO", "통산 467HR · 1,498RBI · 2,156H", "국민타자 · 삼원 영구결번 #36"),
         Legend20Entry("이종현 (KBO/NPB)", "KBO/NPB", "통산 1,797H · 510SB · 타율 .297", "바람의 아들 · 1994 .393 신화"),
         Legend20Entry("선동일 (KBO/NPB)", "KBO/NPB", "통산 146W · 132SV · ERA 1.20", "무등산 폭격기 · 0점대 ERA 3회"),
         Legend20Entry("박찬우 (MLB/KBO)", "MLB/KBO", "MLB 124W · 1,715SO · ERA 4.36", "코리안 특급 · 아시아 최다승"),

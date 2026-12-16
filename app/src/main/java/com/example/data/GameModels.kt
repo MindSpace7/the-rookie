@@ -102,7 +102,7 @@ data class GameState(
     val clubTrust: Int = 78,
     val lastMediaHeadline: String = "개막 미디어데이 인터뷰 완료",
     val mediaInterviewCount: Int = 0,
-    val rivalTeam: String = "두산 베어킹스",
+    val rivalTeam: String = "두온 베어킹스",
     val derbyWins: Int = 1,
     val derbyStreak: Int = 1,
     val lastDerbyBonus: String = "더비 승리 팬 +220",

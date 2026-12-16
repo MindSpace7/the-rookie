@@ -685,7 +685,7 @@ class BaseballEngineTest {
         val kor = GameCatalog.getTeamBrand("대한민국 대표팀")
         assertEquals("KOR", kor.code)
         val kia = GameCatalog.getTeamBrand("KIA 타이거즈")
-        assertEquals("KIA", kia.code)
+        assertEquals("KAI", kia.code)
         assertTrue(kia.secondaryHex != 0L)
 
         val rng = Random(707)

@@ -31,6 +31,7 @@ import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.engine.BaseballEngine
 import com.example.ui.components.ClubLogoBadge
+import com.example.ui.components.CrestVariant
 import com.example.ui.components.PrimaryLimeButton
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.SecondaryDarkButton
@@ -180,7 +181,7 @@ fun LeagueSchedulePopupDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        ClubLogoBadge(teamName = myTeam, size = 20.dp)
+                                        ClubLogoBadge(teamName = myTeam, size = 20.dp, variant = CrestVariant.CARD_MARK)
                                         Text(
                                             text = myTeam,
                                             fontSize = 12.sp,
@@ -242,7 +243,7 @@ fun LeagueSchedulePopupDialog(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            ClubLogoBadge(teamName = item.opponent, size = 24.dp)
+                                            ClubLogoBadge(teamName = item.opponent, size = 24.dp, variant = CrestVariant.CARD_MARK)
                                             Column {
                                                 Text(
                                                     text = "${item.dateStr} · vs ${item.opponent}",
@@ -459,9 +460,15 @@ fun MatchStartPopupDialog(
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    ClubLogoBadge(teamName = myTeam, size = 72.dp, showBanner = true)
+                                    val myBrand = remember(myTeam) { GameCatalog.getTeamBrand(myTeam) }
+                                    val myStyleLabel = when (myBrand.style) {
+                                        "power" -> "파워·거포형"
+                                        "speed" -> "스피드·기동형"
+                                        else -> "투수·수비형"
+                                    }
+                                    ClubLogoBadge(teamName = myTeam, size = 76.dp, showBanner = true, variant = CrestVariant.MAIN_EMBLEM)
                                     Text(
                                         text = myTeam,
                                         fontSize = 13.sp,
@@ -470,6 +477,12 @@ fun MatchStartPopupDialog(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = myStyleLabel,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AccentLime
                                     )
                                 }
 
@@ -494,9 +507,15 @@ fun MatchStartPopupDialog(
                                 Column(
                                     modifier = Modifier.weight(1f),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    ClubLogoBadge(teamName = oppTeam, size = 72.dp, showBanner = true)
+                                    val oppBrand = remember(oppTeam) { GameCatalog.getTeamBrand(oppTeam) }
+                                    val oppStyleLabel = when (oppBrand.style) {
+                                        "power" -> "파워·거포형"
+                                        "speed" -> "스피드·기동형"
+                                        else -> "투수·수비형"
+                                    }
+                                    ClubLogoBadge(teamName = oppTeam, size = 76.dp, showBanner = true, variant = CrestVariant.MAIN_EMBLEM)
                                     Text(
                                         text = oppTeam,
                                         fontSize = 13.sp,
@@ -505,6 +524,12 @@ fun MatchStartPopupDialog(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = oppStyleLabel,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AccentCyan
                                     )
                                 }
                             }

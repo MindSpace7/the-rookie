@@ -78,10 +78,11 @@ fun NewsArchiveModal(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("SPORTS DISPATCH", fontSize = 11.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
-                    Text("구단 & 리그 뉴스룸", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
+                    Text("구단 & 리그 뉴스룸", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                Spacer(Modifier.width(8.dp))
                 SecondaryDarkButton(
                     text = "닫기",
                     modifier = Modifier.testTag("news_modal_close"),
@@ -264,9 +265,11 @@ fun LeagueSystemModal(
                     activeTrack.id == "kr_col" || activeTrack.id == "jp_col" || activeTrack.id == "us_col"
                 )
             )
-            add(Triple("KBO", GameCatalog.LEAGUES[4].copy(name = "KBO 리그 (10팀)"), activeTrack.id == "kr_pro" || activeTrack.id == "kr_2"))
+            add(Triple("KBO", GameCatalog.LEAGUES[3].copy(name = "KBO 퓨처스리그 2군 (10팀)"), activeTrack.id == "kr_2"))
+            add(Triple("KBO", GameCatalog.LEAGUES[4].copy(name = "KBO 리그 1군 (10팀)"), activeTrack.id == "kr_pro"))
             add(Triple("NPB", GameCatalog.LEAGUES[5].copy(name = "일본 NPB (12팀)"), activeTrack.id == "jp_pro"))
-            add(Triple("MLB", GameCatalog.LEAGUES[7].copy(name = "메이저리그 MLB (30팀)"), activeTrack.id == "us_pro" || activeTrack.id == "us_aaa"))
+            add(Triple("MLB", GameCatalog.LEAGUES[6].copy(name = "MiLB 트리플A (6팀)"), activeTrack.id == "us_aaa"))
+            add(Triple("MLB", GameCatalog.LEAGUES[7].copy(name = "메이저리그 MLB (30팀)"), activeTrack.id == "us_pro"))
         }
     }
     val visibleEntries = if (selectedFilter == "ALL") allEntries else allEntries.filter { it.first == selectedFilter }
@@ -288,9 +291,9 @@ fun LeagueSystemModal(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         ChampionshipCrestImage(size = 38.dp)
-                        Column {
-                            Text("KR · JP · US BASEBALL & NATIONAL TEAM", fontSize = 10.sp, color = AccentCyan, fontWeight = FontWeight.ExtraBold)
-                            Text("한·일·미 리그 전체 구단 (74팀) & 국대 선발", fontSize = 15.5.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("KR · JP · US WORLD BASEBALL LEAGUES", fontSize = 10.sp, color = AccentCyan, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("세계 리그 정보", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -478,7 +481,14 @@ fun LeagueSystemModal(
                                         }
                                     }
                                     Spacer(Modifier.height(8.dp))
-                                    val countryTracks = GameCatalog.WORLD_LEAGUE_ROADMAP.filter { it.country == selectedCountry }
+                                    val countryTracks = remember(selectedCountry) {
+                                        val base = GameCatalog.WORLD_LEAGUE_ROADMAP.filter { it.country == selectedCountry }
+                                        when (selectedCountry) {
+                                            "KR" -> listOf(base[0], base[1], GameCatalog.KBO_FUTURES_TRACK, base[2])
+                                            "US" -> listOf(base[0], base[1], GameCatalog.MILB_AAA_TRACK, base[2])
+                                            else -> base
+                                        }
+                                    }
                                     countryTracks.forEachIndexed { idx, track ->
                                         val isCurrent = activeTrack.id == track.id
                                         val unlocked = ovr >= track.reqOvr
@@ -1013,13 +1023,30 @@ fun NationalRankingPopupDialog(
             "SP", "RP", "CP", "C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"
         ).map { it to it }
     }
-    val ranking = remember(state.stats, state.seasonStats, state.player.name, state.player.team, ovr, posFilter) {
+    val ranking = remember(
+        state.stats, state.seasonStats, state.player.name, state.player.team,
+        state.player.role, state.player.pos, state.pitchingRole,
+        state.player.leagueIdx, state.player.worldLeagueId, ovr, posFilter
+    ) {
         BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = posFilter)
     }
-    val allRanking = remember(state.stats, state.seasonStats, state.player.name, state.player.team, ovr) {
+    val allRanking = remember(
+        state.stats, state.seasonStats, state.player.name, state.player.team,
+        state.player.role, state.player.pos, state.pitchingRole,
+        state.player.leagueIdx, state.player.worldLeagueId, ovr
+    ) {
         BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = "ALL")
     }
+    val myPosRanking = remember(
+        state.stats, state.seasonStats, state.player.name, state.player.team,
+        state.player.role, state.player.pos, state.pitchingRole,
+        state.player.leagueIdx, state.player.worldLeagueId, ovr, myNatPos
+    ) {
+        BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = myNatPos)
+    }
+    val selectionCut = remember(posFilter) { BaseballEngine.getNationalSelectionCut(posFilter) }
     val myEntry = ranking.firstOrNull { it.isMe }
+    val pinnedMyEntry = if (myEntry == null) myPosRanking.firstOrNull { it.isMe } else null
     val myAllRank = allRanking.firstOrNull { it.isMe }?.rank
     val showPitcherStatsHeader = posFilter in setOf("SP", "RP", "CP") ||
         (posFilter == "ALL" && state.player.role == "pitcher")
@@ -1050,26 +1077,36 @@ fun NationalRankingPopupDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "🇰🇷 대한민국 국대 랭킹",
-                            fontSize = 15.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.Black,
                             color = AccentCyan
                         )
                         val rankSub = when {
-                            myEntry != null && myAllRank != null && posFilter != "ALL" ->
-                                "내 순위($posFilter): ${myEntry.rank}위 / ${ranking.size}명 · 전체 ${myAllRank}위"
-                            myEntry != null ->
-                                "내 순위(${if (posFilter == "ALL") "전체" else posFilter}): ${myEntry.rank}위 / ${ranking.size}명"
+                            myEntry != null && myAllRank != null && posFilter != "ALL" -> {
+                                val badge = if (myEntry.rank <= selectionCut) "발탁권 ✅" else "${myEntry.rank - selectionCut}계단 차"
+                                "상위 20 + 나 · 내 순위($posFilter): ${myEntry.rank}위 (커트 ${selectionCut}위 · $badge)"
+                            }
+                            myEntry != null -> {
+                                val badge = if (myEntry.rank <= selectionCut) "발탁권 ✅" else "${myEntry.rank - selectionCut}계단 차"
+                                "상위 20 + 나 · 전체 순위: ${myEntry.rank}위 (커트 ${selectionCut}위 · $badge)"
+                            }
+                            pinnedMyEntry != null ->
+                                "상위 20 + 나 · 내 포지션($myNatPos): ${pinnedMyEntry.rank}위 (조회 정원 ${selectionCut}명)"
                             else ->
-                                "내 포지션: $myNatPos · 조회: ${if (posFilter == "ALL") "전체" else posFilter}"
+                                "내 포지션: $myNatPos · 조회: ${if (posFilter == "ALL") "전체" else posFilter} (정원 ${selectionCut}명)"
                         }
                         Text(
                             text = rankSub,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (myEntry != null) AccentLime else TextSecondary
+                            color = if (myEntry != null && myEntry.rank <= selectionCut) AccentLime else if (myEntry != null || pinnedMyEntry != null) AccentGold else TextSecondary
                         )
                     }
-                    SecondaryDarkButton("닫기", onClick = onDismiss)
+                    SecondaryDarkButton(
+                        text = "닫기",
+                        modifier = Modifier.testTag("nat_rank_popup_close"),
+                        onClick = onDismiss
+                    )
                 }
                 Spacer(Modifier.height(7.dp))
                 Row(
@@ -1142,10 +1179,28 @@ fun NationalRankingPopupDialog(
                 }
                 Spacer(Modifier.height(2.dp))
                 LazyColumn(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("nat_rank_popup_list"),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
-                    itemsIndexed(ranking) { _, entry ->
+                    itemsIndexed(ranking) { idx, entry ->
+                        if (idx == 20 && entry.isMe && entry.rank > 20) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0x1AB4F51E))
+                                    .padding(horizontal = 6.dp, vertical = 3.dp)
+                                    .testTag("nat_outside_top20_divider"),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "··· 상위 20명 외 내 캐릭터 (${entry.rank}위) ···",
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AccentLime
+                                )
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1175,7 +1230,7 @@ fun NationalRankingPopupDialog(
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.Center)
-                                            .alpha(0.22f)
+                                            .alpha(0.46f)
                                     ) {
                                         ClubLogoBadge(teamName = entry.team, size = 28.dp)
                                     }
@@ -1301,6 +1356,106 @@ fun NationalRankingPopupDialog(
                             }
                         }
                         HorizontalDivider(color = BorderColor.copy(alpha = 0.35f))
+                        if (entry.rank == selectionCut && ranking.size > selectionCut) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(Color(0x1AEAB308))
+                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "▲ 국가대표 ${if (posFilter == "ALL") "엔트리" else posFilter} 선발 커트라인 (${selectionCut}위) ▲",
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AccentGold
+                                )
+                            }
+                        }
+                    }
+                    if (pinnedMyEntry != null) {
+                        item {
+                            Spacer(Modifier.height(4.dp))
+                            Surface3D(
+                                cornerRadius = 8.dp,
+                                topColor = Color(0xFF1A2A12),
+                                bottomColor = Color(0xFF0D1508),
+                                borderColor = AccentLime.copy(alpha = 0.78f),
+                                lipColor = Color(0xFF060B04),
+                                lipDepth = 2.dp,
+                                elevation = 4.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("nat_pinned_my_row")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp, horizontal = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "${pinnedMyEntry.rank}위",
+                                        modifier = Modifier.weight(0.36f),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        fontFamily = NumericFontFamily,
+                                        color = AccentLime,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Column(modifier = Modifier.weight(1.24f).padding(end = 3.dp)) {
+                                        Text(
+                                            text = "${pinnedMyEntry.name} (나 · ${pinnedMyEntry.pos})",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = AccentLime,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${pinnedMyEntry.league} · ${pinnedMyEntry.team}",
+                                            fontSize = 7.8.sp,
+                                            color = Color(0xFFD9F99D),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Text(
+                                        text = pinnedMyEntry.statSummary,
+                                        modifier = Modifier.weight(1.14f),
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        color = AccentCyan,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Box(
+                                        modifier = Modifier.weight(0.48f),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${pinnedMyEntry.ovr}",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Black,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = AccentLime
+                                        )
+                                    }
+                                    Text(
+                                        text = String.format(Locale.US, "%.1f", pinnedMyEntry.war),
+                                        modifier = Modifier.weight(0.40f),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        color = AccentLime,
+                                        textAlign = TextAlign.End
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

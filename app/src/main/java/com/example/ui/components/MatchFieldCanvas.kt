@@ -20,9 +20,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.GameCatalog
 import com.example.ui.theme.AccentGold
 import com.example.ui.theme.AccentLime
+import com.example.ui.theme.SportsSerifFontFamily
 
 @Composable
 fun MatchFieldCanvas(
@@ -30,9 +37,14 @@ fun MatchFieldCanvas(
     ballAnimActive: Boolean,
     ballAnimType: String,
     animTriggerKey: Int = 0,
+    awayTeam: String = "",
+    homeTeam: String = "",
     modifier: Modifier = Modifier
 ) {
     val flightProgress = remember { Animatable(0f) }
+    val textMeasurer = rememberTextMeasurer()
+    val awayBrand = remember(awayTeam) { if (awayTeam.isNotBlank()) GameCatalog.getTeamBrand(awayTeam) else null }
+    val homeBrand = remember(homeTeam) { if (homeTeam.isNotBlank()) GameCatalog.getTeamBrand(homeTeam) else null }
 
     LaunchedEffect(ballAnimActive, ballAnimType, animTriggerKey) {
         if (ballAnimActive) {
@@ -77,7 +89,7 @@ fun MatchFieldCanvas(
                 topLeft = Offset.Zero,
                 size = Size(w, h * 0.46f)
             )
-            // Tiered outfield grandstands & 3D beveled scoreboard tower
+            // Tiered outfield grandstands & 3D beveled jumbotron scoreboard tower
             drawRect(
                 brush = Brush.verticalGradient(listOf(Color(0xFF233046), Color(0xFF0B111E))),
                 topLeft = Offset(w * 0.12f, h * 0.23f),
@@ -89,22 +101,51 @@ fun MatchFieldCanvas(
                 end = Offset(w * 0.88f, h * 0.24f),
                 strokeWidth = 1.8f
             )
+            val awayLedColor = awayBrand?.let { Color(it.accentHex) } ?: Color(0xFF38BDF8)
+            val homeLedColor = homeBrand?.let { Color(it.accentHex) } ?: AccentLime
+            val awayCode = awayBrand?.code?.ifBlank { awayTeam.take(3) } ?: "AWAY"
+            val homeCode = homeBrand?.code?.ifBlank { homeTeam.take(3) } ?: "HOME"
+            val boardLeft = w * 0.36f
+            val boardW = w * 0.28f
+            val boardTop = h * 0.055f
+            val boardH = h * 0.18f
             drawRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF080D18))),
-                topLeft = Offset(w * 0.40f, h * 0.06f),
-                size = Size(w * 0.20f, h * 0.17f)
+                brush = Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF060A13))),
+                topLeft = Offset(boardLeft, boardTop),
+                size = Size(boardW, boardH)
             )
             drawRect(
-                color = AccentGold.copy(alpha = 0.6f),
-                topLeft = Offset(w * 0.40f, h * 0.06f),
-                size = Size(w * 0.20f, h * 0.17f),
-                style = Stroke(width = 1.5f)
+                color = AccentGold.copy(alpha = 0.72f),
+                topLeft = Offset(boardLeft, boardTop),
+                size = Size(boardW, boardH),
+                style = Stroke(width = 1.6f)
+            )
+            // Team LED panels on jumbotron
+            drawRect(
+                color = awayLedColor.copy(alpha = 0.88f),
+                topLeft = Offset(boardLeft + 3f, boardTop + 3f),
+                size = Size(boardW * 0.43f, boardH - 6f)
             )
             drawRect(
-                color = AccentLime.copy(alpha = 0.85f),
-                topLeft = Offset(w * 0.42f, h * 0.09f),
-                size = Size(w * 0.16f, h * 0.045f)
+                color = homeLedColor.copy(alpha = 0.88f),
+                topLeft = Offset(boardLeft + boardW * 0.57f - 3f, boardTop + 3f),
+                size = Size(boardW * 0.43f, boardH - 6f)
             )
+            val awayLbl = textMeasurer.measure(
+                awayCode,
+                TextStyle(color = Color.White, fontSize = 6.5.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+            )
+            val homeLbl = textMeasurer.measure(
+                homeCode,
+                TextStyle(color = Color.White, fontSize = 6.5.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+            )
+            val vsLbl = textMeasurer.measure(
+                "VS",
+                TextStyle(color = AccentGold, fontSize = 5.5.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+            )
+            drawText(awayLbl, topLeft = Offset(boardLeft + 3f + boardW * 0.215f - awayLbl.size.width / 2f, boardTop + boardH / 2f - awayLbl.size.height / 2f))
+            drawText(vsLbl, topLeft = Offset(boardLeft + boardW * 0.5f - vsLbl.size.width / 2f, boardTop + boardH / 2f - vsLbl.size.height / 2f))
+            drawText(homeLbl, topLeft = Offset(boardLeft + boardW * 0.57f - 3f + boardW * 0.215f - homeLbl.size.width / 2f, boardTop + boardH / 2f - homeLbl.size.height / 2f))
 
             // Dual Stadium Floodlights + Volumetric Beams
             listOf(w * 0.16f, w * 0.84f).forEach { lx ->

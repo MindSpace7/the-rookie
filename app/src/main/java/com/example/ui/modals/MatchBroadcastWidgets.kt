@@ -38,6 +38,7 @@ import com.example.data.LineupPlayer
 import com.example.data.MatchSimState
 import com.example.data.PlateHistoryPill
 import com.example.ui.components.ClubLogoBadge
+import com.example.ui.components.CrestVariant
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
@@ -60,7 +61,7 @@ internal fun InningLinescoreTable(sim: MatchSimState) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "팀",
-                    modifier = Modifier.width(40.dp),
+                    modifier = Modifier.width(52.dp),
                     fontSize = 8.5.sp,
                     lineHeight = 10.sp,
                     color = TextSecondary,
@@ -145,17 +146,23 @@ private fun LinescoreRow(
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.5.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = teamName,
-            modifier = Modifier.width(40.dp),
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (isHeroTeam) AccentLime else Color(0xFFE2E8F0),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
+        Row(
+            modifier = Modifier.width(52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            ClubLogoBadge(teamName = teamName, size = 12.dp, variant = CrestVariant.SCOREBOARD)
+            Text(
+                text = teamName,
+                fontSize = 8.5.sp,
+                lineHeight = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isHeroTeam) AccentLime else Color(0xFFE2E8F0),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         for (i in 1..maxCols) {
             val valStr = if (i <= innings.size) "${innings[i - 1]}" else "0"
             val isActive = i == curInning
@@ -236,7 +243,7 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
             ) {
                 Column(modifier = Modifier.width(62.dp), horizontalAlignment = Alignment.Start) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ClubLogoBadge(teamName = sim.oppTeam, size = 16.dp)
+                        ClubLogoBadge(teamName = sim.oppTeam, size = 18.dp, variant = CrestVariant.SCOREBOARD)
                         Text(
                             text = sim.oppTeam,
                             fontSize = 9.sp,
@@ -333,7 +340,7 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        ClubLogoBadge(teamName = sim.myTeam, size = 16.dp)
+                        ClubLogoBadge(teamName = sim.myTeam, size = 18.dp, variant = CrestVariant.SCOREBOARD)
                     }
                     Text(
                         text = "${sim.myScore}",

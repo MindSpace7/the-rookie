@@ -39,6 +39,7 @@ import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.engine.BaseballEngine
 import com.example.ui.components.ClubLogoBadge
+import com.example.ui.components.CrestVariant
 import com.example.ui.components.FilterChipPill
 import com.example.ui.components.SectionBox
 import com.example.ui.components.SubTabsBar
@@ -557,9 +558,9 @@ fun RecordsScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .align(Alignment.Center)
-                                                            .alpha(0.22f)
+                                                            .alpha(0.46f)
                                                     ) {
-                                                        ClubLogoBadge(teamName = b.team, size = 26.dp)
+                                                        ClubLogoBadge(teamName = b.team, size = 26.dp, variant = CrestVariant.CARD_MARK)
                                                     }
                                                     Column {
                                                         Text(b.name, fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = if (b.isMe) FontWeight.ExtraBold else FontWeight.Bold, color = if (b.isMe) AccentLime else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -633,9 +634,9 @@ fun RecordsScreen(
                                                     Box(
                                                         modifier = Modifier
                                                             .align(Alignment.Center)
-                                                            .alpha(0.22f)
+                                                            .alpha(0.46f)
                                                     ) {
-                                                        ClubLogoBadge(teamName = pt.team, size = 24.dp)
+                                                        ClubLogoBadge(teamName = pt.team, size = 24.dp, variant = CrestVariant.CARD_MARK)
                                                     }
                                                     Column {
                                                         Text(pt.name, fontSize = 10.2.sp, lineHeight = 12.sp, fontWeight = if (pt.isMe) FontWeight.ExtraBold else FontWeight.Bold, color = if (pt.isMe) AccentLime else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -782,7 +783,7 @@ fun RecordsScreen(
                                                                 Box(
                                                                     modifier = Modifier
                                                                         .align(Alignment.Center)
-                                                                        .alpha(0.22f)
+                                                                        .alpha(0.46f)
                                                                 ) {
                                                                     ClubLogoBadge(teamName = pr.team, size = 28.dp)
                                                                 }
@@ -965,6 +966,10 @@ fun RecordsScreen(
                                         BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = natPosFilter)
                                     }
                                     val myEntry = natRanking.firstOrNull { it.isMe }
+                                    val myPosRanking = remember(state.stats, state.seasonStats, state.player.name, state.player.team, ovr, myNatPos) {
+                                        BaseballEngine.computeNationalTeamRanking(state, ovr, positionFilter = myNatPos)
+                                    }
+                                    val pinnedMyEntry = if (myEntry == null) myPosRanking.firstOrNull { it.isMe } else null
                                     val showPitcherStatsHeader = natPosFilter in setOf("SP", "RP", "CP") ||
                                         (natPosFilter == "ALL" && state.player.role == "pitcher")
 
@@ -982,7 +987,7 @@ fun RecordsScreen(
                                                     color = AccentCyan
                                                 )
                                                 Text(
-                                                    text = "총 ${natRanking.size}명",
+                                                    text = "상위 20 + 나",
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     fontFamily = NumericFontFamily,
@@ -1040,16 +1045,16 @@ fun RecordsScreen(
                                             }
                                             Spacer(Modifier.height(6.dp))
                                             val scopeLabel = if (natPosFilter == "ALL") "전체" else natPosFilter
-                                            val summaryText = if (myEntry != null) {
-                                                "내 순위($scopeLabel): ${myEntry.rank}위 / ${natRanking.size}명"
-                                            } else {
-                                                "내 포지션: $myNatPos · 현재 조회: $scopeLabel"
+                                            val summaryText = when {
+                                                myEntry != null -> "상위 20명 + 나 · 내 순위($scopeLabel): ${myEntry.rank}위"
+                                                pinnedMyEntry != null -> "상위 20명 + 나 · 내 포지션($myNatPos): ${pinnedMyEntry.rank}위 (조회: $scopeLabel)"
+                                                else -> "내 포지션: $myNatPos · 현재 조회: $scopeLabel"
                                             }
                                             Text(
                                                 text = summaryText,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (myEntry != null) AccentLime else TextSecondary
+                                                color = if (myEntry != null) AccentLime else if (pinnedMyEntry != null) AccentGold else TextSecondary
                                             )
                                             Spacer(Modifier.height(7.dp))
                                             Row(
@@ -1100,7 +1105,24 @@ fun RecordsScreen(
                                                 )
                                             }
                                             Spacer(Modifier.height(2.dp))
-                                            natRanking.forEach { entry ->
+                                            natRanking.forEachIndexed { idx, entry ->
+                                                if (idx == 20 && entry.isMe && entry.rank > 20) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .background(Color(0x1AB4F51E))
+                                                            .padding(horizontal = 6.dp, vertical = 3.dp),
+                                                        horizontalArrangement = Arrangement.Center,
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = "··· 상위 20명 외 내 캐릭터 (${entry.rank}위) ···",
+                                                            fontSize = 8.5.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = AccentLime
+                                                        )
+                                                    }
+                                                }
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -1130,7 +1152,7 @@ fun RecordsScreen(
                                                             Box(
                                                                 modifier = Modifier
                                                                     .align(Alignment.Center)
-                                                                    .alpha(0.22f)
+                                                                    .alpha(0.46f)
                                                             ) {
                                                                 ClubLogoBadge(teamName = entry.team, size = 28.dp)
                                                             }
@@ -1257,6 +1279,87 @@ fun RecordsScreen(
                                                 }
                                                 HorizontalDivider(color = BorderColor.copy(alpha = 0.4f))
                                             }
+                                            if (pinnedMyEntry != null) {
+                                                Spacer(Modifier.height(5.dp))
+                                                Surface3D(
+                                                    cornerRadius = 8.dp,
+                                                    topColor = Color(0xFF1A2A12),
+                                                    bottomColor = Color(0xFF0D1508),
+                                                    borderColor = AccentLime.copy(alpha = 0.78f),
+                                                    lipColor = Color(0xFF060B04),
+                                                    lipDepth = 2.dp,
+                                                    elevation = 4.dp,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .testTag("records_nat_pinned_my_row")
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(vertical = 6.dp, horizontal = 6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Text(
+                                                            text = "${pinnedMyEntry.rank}위",
+                                                            modifier = Modifier.weight(0.36f),
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Black,
+                                                            fontFamily = NumericFontFamily,
+                                                            color = AccentLime,
+                                                            textAlign = TextAlign.Center
+                                                        )
+                                                        Column(modifier = Modifier.weight(1.24f).padding(end = 3.dp)) {
+                                                            Text(
+                                                                text = "${pinnedMyEntry.name} (나 · ${pinnedMyEntry.pos})",
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = AccentLime,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                            Text(
+                                                                text = "${pinnedMyEntry.league} · ${pinnedMyEntry.team}",
+                                                                fontSize = 7.8.sp,
+                                                                color = Color(0xFFD9F99D),
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = pinnedMyEntry.statSummary,
+                                                            modifier = Modifier.weight(1.14f),
+                                                            fontSize = 8.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontFamily = JetBrainsMonoFamily,
+                                                            color = AccentCyan,
+                                                            textAlign = TextAlign.Center,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        Box(
+                                                            modifier = Modifier.weight(0.48f),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(
+                                                                text = "${pinnedMyEntry.ovr}",
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Black,
+                                                                fontFamily = JetBrainsMonoFamily,
+                                                                color = AccentLime
+                                                            )
+                                                        }
+                                                        Text(
+                                                            text = String.format(java.util.Locale.US, "%.1f", pinnedMyEntry.war),
+                                                            modifier = Modifier.weight(0.40f),
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            fontFamily = JetBrainsMonoFamily,
+                                                            color = AccentLime,
+                                                            textAlign = TextAlign.End
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1303,9 +1406,9 @@ fun RecordsScreen(
                                                 modifier = Modifier
                                                     .align(Alignment.CenterEnd)
                                                     .padding(end = 10.dp)
-                                                    .alpha(0.16f)
+                                                    .alpha(0.42f)
                                             ) {
-                                                ClubLogoBadge(teamName = ts.teamName, size = 30.dp)
+                                                ClubLogoBadge(teamName = ts.teamName, size = 30.dp, variant = CrestVariant.CARD_MARK)
                                             }
                                             Row(
                                                 modifier = Modifier
@@ -1319,7 +1422,7 @@ fun RecordsScreen(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                                                 ) {
-                                                    ClubLogoBadge(teamName = ts.teamName, size = 18.dp)
+                                                    ClubLogoBadge(teamName = ts.teamName, size = 18.dp, variant = CrestVariant.CARD_MARK)
                                                     Text(
                                                         text = if (isMe) "${ts.teamName} (내 팀)" else ts.teamName,
                                                         fontSize = 10.5.sp,

@@ -67,7 +67,7 @@ fun MatchSimulationModal(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    ClubLogoBadge(teamName = sim.oppTeam, size = 20.dp)
+                    ClubLogoBadge(teamName = sim.oppTeam, size = 24.dp, variant = CrestVariant.SCOREBOARD)
                     Column(modifier = Modifier.weight(1f, fill = false)) {
                         Text(sim.leagueName, fontSize = 8.sp, lineHeight = 9.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
                         Text(
@@ -80,7 +80,7 @@ fun MatchSimulationModal(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    ClubLogoBadge(teamName = sim.myTeam, size = 20.dp)
+                    ClubLogoBadge(teamName = sim.myTeam, size = 24.dp, variant = CrestVariant.SCOREBOARD)
                 }
                 Surface3D(
                     cornerRadius = 6.dp,
