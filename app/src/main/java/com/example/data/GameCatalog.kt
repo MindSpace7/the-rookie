@@ -157,26 +157,16 @@ object GameCatalog {
         ).distinctBy { it.key }
 
     val FACILITIES_DB: List<FacilityDefinition> = listOf(
-        FacilityDefinition("fac_01", "학교 실내 배팅케이지", 15_000L, 8, "타격/투구 기본", "야간 자율훈련 효율 상승 (경험치 +8%)"),
-        FacilityDefinition("fac_02", "고급 피칭머신 (변화구형)", 35_000L, 12, "선구안/컨택/구종", "150km/h 및 슬라이더 대응 훈련 (경험치 +12%)"),
-        FacilityDefinition("fac_03", "전신 웨이트 트레이닝 랙", 60_000L, 15, "파워/구속/체력", "근력 및 폭발력 강화 (경험치 +15%)"),
-        FacilityDefinition("fac_04", "스포츠 테이핑 & 아이싱실", 90_000L, 18, "기초체력/회복", "피로 누적 감소 및 훈련 집중도 상승 (경험치 +18%)"),
-        FacilityDefinition("fac_05", "스피드 측정 레이더 건", 140_000L, 22, "구속/타구속도", "투구·타격 메커니즘 즉시 피드백 (경험치 +22%)"),
-        FacilityDefinition("fac_06", "고속 카메라 폼 분석실", 220_000L, 26, "제구/타구각도", "초당 1000프레임 릴리스·스윙 궤적 교정 (경험치 +26%)"),
-        FacilityDefinition("fac_07", "전용 인조잔디 내야 필드", 320_000L, 30, "수비/주력", "불규칙 바운드 및 주루 스타트 특화 (경험치 +30%)"),
-        FacilityDefinition("fac_08", "멘탈 케어 & VR 시뮬레이터", 480_000L, 35, "멘탈/클러치", "만루 위기 가상 체험 훈련 (경험치 +35%)"),
-        FacilityDefinition("fac_09", "랩소도(Rapsodo) 트래킹 시스템", 700_000L, 40, "무브먼트/타구각도", "회전수·회전축 정밀 데이터 분석 (경험치 +40%)"),
-        FacilityDefinition("fac_10", "전담 영양사 식단 프로그램", 1_000_000L, 45, "전 능력치", "벌크업과 체지방 관리 최적화 (경험치 +45%)"),
-        FacilityDefinition("fac_11", "산소 캡슐 고압 회복실", 1_500_000L, 52, "투구체력/기초체력", "세포 회복 속도 2배 가속 (경험치 +52%)"),
-        FacilityDefinition("fac_12", "개인 전담 트레이너 고용", 2_200_000L, 60, "전 능력치", "1:1 맞춤형 루틴 관리 (경험치 +60%)"),
-        FacilityDefinition("fac_13", "드라이브라인 플라이오볼 센터", 3_200_000L, 68, "구속/어깨/파워", "가중볼 트레이닝으로 한계 돌파 (경험치 +68%)"),
-        FacilityDefinition("fac_14", "트랙맨(TrackMan) 프로 스튜디오", 4_500_000L, 76, "전 능력치", "메이저리그 구단 표준 3D 레이더 분석 (경험치 +76%)"),
-        FacilityDefinition("fac_15", "생체역학 모션캡처 랩", 6_500_000L, 85, "전 능력치", "관절 각도 및 지면 반력 정밀 교정 (경험치 +85%)"),
-        FacilityDefinition("fac_16", "프라이빗 실내 돔 구장", 9_500_000L, 95, "전 능력치", "날씨와 시간에 구애받지 않는 실전 훈련 (경험치 +95%)"),
-        FacilityDefinition("fac_17", "인공지능 투구·타격 예측 엔진", 14_000_000L, 110, "선구안/구종제구", "상대 투수·타자 패턴 빅데이터 학습 (경험치 +110%)"),
-        FacilityDefinition("fac_18", "미국 애리조나 동계 캠프 빌라", 20_000_000L, 125, "전 능력치", "비시즌 최상위 메이저리거 합동 훈련 (경험치 +125%)"),
-        FacilityDefinition("fac_19", "초정밀 유전자·근섬유 맞춤 랩", 30_000_000L, 145, "전 능력치", "선수 개인 신체 특화 바이오 메디컬 케어 (경험치 +145%)"),
-        FacilityDefinition("fac_20", "월드 클래스 야구 아카데미 본부", 50_000_000L, 175, "전 능력치", "전 세계 최고 시설 통합 소유 (경험치 +175%)")
+        FacilityDefinition("fac_01", "학교 실내 배팅케이지", 15_000L, 10, "타격/투구 기본", "야간 자율훈련 효율 상승 (경험치 +10%)"),
+        FacilityDefinition("fac_02", "고급 피칭머신 (변화구형)", 40_000L, 15, "선구안/컨택/구종", "150km/h 및 변화구 대응 훈련 (경험치 +15%)"),
+        FacilityDefinition("fac_03", "전신 웨이트 트레이닝 랙", 80_000L, 20, "파워/구속/체력", "근력 및 폭발력 강화 (경험치 +20%)"),
+        FacilityDefinition("fac_04", "스피드 측정 레이더 건", 150_000L, 28, "구속/타구속도", "투구·타격 메커니즘 즉시 피드백 (경험치 +28%)"),
+        FacilityDefinition("fac_05", "고속 카메라 폼 분석실", 300_000L, 35, "제구/타구각도", "초당 1000프레임 릴리스·스윙 궤적 교정 (경험치 +35%)"),
+        FacilityDefinition("fac_06", "랩소도(Rapsodo) 트래킹 시스템", 650_000L, 45, "무브먼트/타구각도", "회전수·회전축 정밀 데이터 분석 (경험치 +45%)"),
+        FacilityDefinition("fac_07", "산소 캡슐 고압 회복실", 1_400_000L, 58, "투구체력/기초체력", "세포 회복 및 피로 해소 가속 (경험치 +58%)"),
+        FacilityDefinition("fac_08", "트랙맨(TrackMan) 프로 스튜디오", 3_200_000L, 75, "전 능력치", "프로 구단 표준 3D 레이더 정밀 분석 (경험치 +75%)"),
+        FacilityDefinition("fac_09", "프라이빗 실내 돔 구장", 7_500_000L, 95, "전 능력치", "날씨에 구애받지 않는 실전 훈련 (경험치 +95%)"),
+        FacilityDefinition("fac_10", "월드 클래스 야구 아카데미 본부", 18_000_000L, 125, "전 능력치", "최고급 개인 훈련 인프라 완성 (경험치 +125%)")
     )
 
     val CORE_FACILITIES: List<CoreFacilityDefinition> = listOf(
@@ -184,28 +174,28 @@ object GameCatalog {
             key = "batting",
             name = "타격능력 훈련센터",
             stats = listOf("contact", "power"),
-            desc = "고강도 타격 (HP -20 · 동기 +4 · 컨디 -3)",
-            hpDelta = -20,
+            desc = "고강도 타격 (HP -12 · 동기 +4 · 컨디 -2)",
+            hpDelta = -12,
             motiDelta = 4,
-            condDelta = -3
+            condDelta = -2
         ),
         CoreFacilityDefinition(
             key = "pitching",
             name = "투구능력 피칭랩",
             stats = listOf("velocity", "control"),
-            desc = "전력 피칭 (HP -24 · 동기 +5 · 컨디 -5)",
-            hpDelta = -24,
+            desc = "전력 피칭 (HP -14 · 동기 +5 · 컨디 -3)",
+            hpDelta = -14,
             motiDelta = 5,
-            condDelta = -5
+            condDelta = -3
         ),
         CoreFacilityDefinition(
             key = "defense",
             name = "수비능력 패시브존",
             stats = listOf("range", "speed"),
-            desc = "펑고·주루 (HP -16 · 동기 +3 · 컨디 -2)",
-            hpDelta = -16,
+            desc = "펑고·주루 (HP -10 · 동기 +3 · 컨디 -1)",
+            hpDelta = -10,
             motiDelta = 3,
-            condDelta = -2
+            condDelta = -1
         ),
         CoreFacilityDefinition(
             key = "recovery",
@@ -569,30 +559,46 @@ object GameCatalog {
         InvestmentDefinition(
             key = "agent",
             name = "🤝 슈퍼 에이전트 선임",
-            cost = 500_000L,
-            reqOvr = 0,
-            desc = "계약 협상/조항 수락 확률 및 연봉 한도 +15%"
+            cost = 0L,
+            reqOvr = 30,
+            desc = "협상 수락 확률 및 연봉 한도 +(Lv×8%) 자동 상승",
+            reqFans = 500,
+            stepOvr = 8,
+            stepFans = 1500,
+            maxLevel = 5
         ),
         InvestmentDefinition(
             key = "center",
             name = "🏢 전담 트레이닝 센터",
-            cost = 1_500_000L,
-            reqOvr = 0,
-            desc = "모든 훈련 효율(EXP) +35% 영구 증가"
+            cost = 0L,
+            reqOvr = 35,
+            desc = "모든 훈련 효율(EXP) +(Lv×10%) 영구 자동 증가",
+            reqFans = 1000,
+            stepOvr = 8,
+            stepFans = 2000,
+            maxLevel = 5
         ),
         InvestmentDefinition(
             key = "gear",
             name = "👟 글로벌 용품 스폰서",
             cost = 0L,
-            reqOvr = 62,
-            desc = "OVR 62+ 무료 체결 · 경기당 광고 수입 +30,000원"
+            reqOvr = 45,
+            desc = "경기당 광고 수입 +(Lv×20,000원) 자동 증가",
+            reqFans = 2000,
+            stepOvr = 8,
+            stepFans = 3000,
+            maxLevel = 5
         ),
         InvestmentDefinition(
             key = "physio",
             name = "🩺 전담 메디컬 팀",
-            cost = 800_000L,
-            reqOvr = 0,
-            desc = "휴식 시 체력(HP) 회복량 +10 추가"
+            cost = 0L,
+            reqOvr = 40,
+            desc = "휴식 시 체력(HP) 회복 +(Lv×4) & 부상 방지",
+            reqFans = 1500,
+            stepOvr = 8,
+            stepFans = 2500,
+            maxLevel = 5
         )
     )
 

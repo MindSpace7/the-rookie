@@ -3,11 +3,15 @@ package com.example.ui.modals
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -39,8 +43,23 @@ fun NewsArchiveModal(
     onDismiss: () -> Unit
 ) {
     val articles = newsArchive.ifEmpty { GameCatalog.DEFAULT_NEWS_ARCHIVE }
-    var selectedIdx by remember(articles) { mutableIntStateOf(initialIndex.coerceIn(0, articles.lastIndex)) }
-    val selected = articles.getOrElse(selectedIdx) { articles.first() }
+    var selectedCategory by remember { mutableStateOf("전체") }
+    var searchQuery by remember { mutableStateOf("") }
+    val categories = remember(articles) {
+        listOf("전체") + articles.map { it.category }.filter { it.isNotBlank() }.distinct()
+    }
+    val filteredArticles = remember(articles, selectedCategory, searchQuery) {
+        val q = searchQuery.trim()
+        articles.filter { a ->
+            val catOk = selectedCategory == "전체" || a.category == selectedCategory
+            val qOk = q.isEmpty() || a.title.contains(q, ignoreCase = true) || a.body.contains(q, ignoreCase = true) || a.category.contains(q, ignoreCase = true)
+            catOk && qOk
+        }
+    }
+    var selectedIdx by remember(filteredArticles) {
+        mutableIntStateOf(initialIndex.coerceIn(0, (filteredArticles.size - 1).coerceAtLeast(0)))
+    }
+    val selected = filteredArticles.getOrNull(selectedIdx)
 
     FullScreenModalOverlay(backgroundColor = Color(0xF5050608)) {
         Column(
@@ -48,26 +67,73 @@ fun NewsArchiveModal(
                 .fillMaxSize()
                 .padding(14.dp)
         ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("SPORTS DISPATCH", fontSize = 11.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
-                        Text("구단 & 리그 뉴스룸", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
-                    }
-                    SecondaryDarkButton(
-                        text = "닫기",
-                        modifier = Modifier.testTag("news_modal_close"),
-                        onClick = onDismiss
-                    )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("SPORTS DISPATCH", fontSize = 11.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
+                    Text("구단 & 리그 뉴스룸", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color.White)
                 }
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider(color = BorderColor)
-                Spacer(Modifier.height(10.dp))
+                SecondaryDarkButton(
+                    text = "닫기",
+                    modifier = Modifier.testTag("news_modal_close"),
+                    onClick = onDismiss
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("기사 제목·내용 검색...", fontSize = 12.sp, color = TextMuted) },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = AccentLime,
+                    unfocusedBorderColor = BorderColor,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedContainerColor = BgCard,
+                    unfocusedContainerColor = BgCard
+                ),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("news_search_input")
+            )
+            Spacer(Modifier.height(7.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                categories.forEach { cat ->
+                    val active = selectedCategory == cat
+                    Surface(
+                        color = if (active) AccentLimeDim else BgCard,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, if (active) AccentLime else BorderColor),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { selectedCategory = cat }
+                    ) {
+                        Text(
+                            text = cat,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (active) AccentLime else TextSecondary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider(color = BorderColor)
+            Spacer(Modifier.height(8.dp))
 
-                // Featured / Selected Article Detail
+            // Featured / Selected Article Detail
+            if (selected != null) {
                 SectionBox(borderColor = AccentLime) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -86,53 +152,54 @@ fun NewsArchiveModal(
                         Text(selected.dateStr.ifBlank { "최신" }, fontSize = 11.sp, color = TextSecondary)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(selected.title, fontSize = 16.sp, fontWeight = FontWeight.Black, color = Color.White, lineHeight = 22.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Text(selected.body, fontSize = 13.sp, color = Color(0xFFE5E7EB), lineHeight = 19.sp)
+                    Text(selected.title, fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White, lineHeight = 21.sp)
+                    Spacer(Modifier.height(6.dp))
+                    Text(selected.body, fontSize = 12.5.sp, color = Color(0xFFE5E7EB), lineHeight = 18.sp)
                 }
+                Spacer(Modifier.height(10.dp))
+            }
 
-                Spacer(Modifier.height(12.dp))
-                Text("기사 아카이브 (${articles.size}건)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
-                Spacer(Modifier.height(6.dp))
+            Text("기사 아카이브 (${filteredArticles.size} / ${articles.size}건)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+            Spacer(Modifier.height(6.dp))
 
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    itemsIndexed(articles) { idx, article ->
-                        val isCurrent = idx == selectedIdx
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { selectedIdx = idx },
-                            color = if (isCurrent) Color(0xFF1A2212) else BgCard,
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, if (isCurrent) AccentLime else BorderColor)
-                        ) {
-                            Column(modifier = Modifier.padding(10.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(article.category, fontSize = 10.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
-                                    Text(article.dateStr, fontSize = 10.sp, color = TextSecondary)
-                                }
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    text = article.title,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(filteredArticles) { idx, article ->
+                    val isCurrent = idx == selectedIdx
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { selectedIdx = idx },
+                        color = if (isCurrent) Color(0xFF1A2212) else BgCard,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (isCurrent) AccentLime else BorderColor)
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(article.category, fontSize = 10.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
+                                Text(article.dateStr, fontSize = 10.sp, color = TextSecondary)
                             }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = article.title,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
+                    }
                 }
+            }
         }
     }
-}
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -376,6 +443,64 @@ fun LeagueSystemModal(
                                                     fontFamily = JetBrainsMonoFamily,
                                                     color = if (isTop3) AccentCyan else TextSecondary
                                                 )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        item {
+                            val worldRows = remember(state.worldRankings) {
+                                BaseballEngine.getSortedWorldRankings(state)
+                            }
+                            SectionBox(borderColor = Color(0x5538BDF8)) {
+                                Column(modifier = Modifier.fillMaxWidth().testTag("world_rankings_card")) {
+                                    Text(
+                                        text = "🌍 WBSC 국가별 야구 랭킹 포인트",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = AccentCyan
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "국제대회(U-18, APBC, 아시안게임, WBC) 승패에 따라 국가별 세계 랭킹 포인트가 실시간 변동됩니다.",
+                                        fontSize = 10.sp,
+                                        color = TextSecondary
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        worldRows.forEachIndexed { idx, (country, pts) ->
+                                            val isKr = country == "한국"
+                                            val flag = when (country) {
+                                                "일본" -> "🇯🇵"
+                                                "미국" -> "🇺🇸"
+                                                "한국" -> "🇰🇷"
+                                                else -> "🇹🇼"
+                                            }
+                                            Surface(
+                                                color = if (isKr) Color(0x22B4F51E) else Color(0xFF0C1018),
+                                                shape = RoundedCornerShape(8.dp),
+                                                border = BorderStroke(1.dp, if (isKr) AccentLime else Color(0xFF1E2432)),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                ) {
+                                                    Text("${idx + 1}위", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = TextMuted)
+                                                    Text("$flag $country", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = if (isKr) AccentLime else Color.White)
+                                                    Text(
+                                                        text = GameCatalog.formatNumber(pts.toLong()),
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Black,
+                                                        fontFamily = NumericFontFamily,
+                                                        color = AccentCyan
+                                                    )
+                                                }
                                             }
                                         }
                                     }

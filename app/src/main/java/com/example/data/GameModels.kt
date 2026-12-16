@@ -64,7 +64,48 @@ data class GameState(
     val venue: String = "구장 메인 그라운드",
     val activeBuffId: String? = "sharp_eye",
     val careerArchive: List<SeasonArchiveEntry> = emptyList(),
-    val fanGoalLevel: Int = 1
+    val fanGoalLevel: Int = 1,
+    // Per-training Lv.1~Lv.5 progression (3 completions -> level up)
+    val trainingLevels: Map<String, Int> = emptyMap(),
+    val trainingProgress: Map<String, Int> = emptyMap(),
+    // v25~v27 features (Moshi default-safe)
+    val sponsorMissionName: String = "넥스트스포츠 테크",
+    val sponsorMissionClaimed: Boolean = false,
+    val worldRankings: Map<String, Int> = mapOf(
+        "일본" to 5420,
+        "미국" to 5180,
+        "한국" to 4890,
+        "대만" to 4610
+    ),
+    val pitcherFatigue: Int = 0,
+    val pitcherRestDays: Int = 4,
+    val pitchingRole: String = "SP",
+    val twoWayEnabled: Boolean = false,
+    val pitchingAwards: List<String> = emptyList(),
+    val teamChemistry: Int = 82,
+    val rosterReinforcements: List<String> = listOf("케이시 켈리 (SP)", "오스틴 딘 (1B)", "특급 불펜 보강 완료"),
+    val allStarFanVotes: Int = 485200,
+    val allStarVoteRank: Int = 2,
+    val allStarSelected: Boolean = false,
+    val allStarDerbyResult: String = "미참가",
+    val mentoringSessions: Int = 0,
+    val agentClauseType: String = "기본 연봉 계약",
+    val incentiveActive: Boolean = false,
+    val optOutUnlocked: Boolean = false,
+    val retiredNumberLabel: String? = null,
+    // v28 features (Moshi default-safe)
+    val careerLevel: Int = 1,
+    val careerExp: Int = 0,
+    val careerNextExp: Int = 1200,
+    val publicOpinion: Int = 74,
+    val clubTrust: Int = 78,
+    val lastMediaHeadline: String = "개막 미디어데이 인터뷰 완료",
+    val mediaInterviewCount: Int = 0,
+    val rivalTeam: String = "두산 베어스",
+    val derbyWins: Int = 1,
+    val derbyStreak: Int = 1,
+    val lastDerbyBonus: String = "더비 승리 팬 +220",
+    val investmentLevels: Map<String, Int> = emptyMap()
 )
 
 @JsonClass(generateAdapter = true)
@@ -238,7 +279,11 @@ data class InvestmentDefinition(
     val name: String,
     val cost: Long,
     val reqOvr: Int,
-    val desc: String
+    val desc: String,
+    val reqFans: Int = 0,
+    val stepOvr: Int = 8,
+    val stepFans: Int = 2000,
+    val maxLevel: Int = 5
 )
 
 data class WeatherOption(
@@ -406,6 +451,51 @@ data class TeamStanding(
     val teamName: String,
     val wins: Int = 0,
     val losses: Int = 0
+)
+
+data class LeagueBatterLeader(
+    val rank: Int,
+    val name: String,
+    val team: String,
+    val pos: String,
+    val avg: String,
+    val hr: Int,
+    val rbi: Int,
+    val ops: String,
+    val isMe: Boolean = false,
+    val ab: Int = 0,
+    val hits: Int = 0,
+    val sb: Int = 0,
+    val wrcPlus: Int = 100,
+    val war: Double = 0.0
+)
+
+data class LeaguePitcherLeader(
+    val rank: Int,
+    val name: String,
+    val team: String,
+    val role: String,
+    val wins: Int,
+    val losses: Int,
+    val era: String,
+    val so: Int,
+    val isMe: Boolean = false,
+    val ip: String = "0.0",
+    val whip: String = "1.20",
+    val saves: Int = 0,
+    val k9: String = "7.5",
+    val war: Double = 0.0
+)
+
+data class DraftProspectEntry(
+    val rank: Int,
+    val name: String,
+    val team: String,
+    val pos: String,
+    val ovr: Int,
+    val roundLabel: String,
+    val score: Double,
+    val isMe: Boolean = false
 )
 
 data class LeagueDefinition(

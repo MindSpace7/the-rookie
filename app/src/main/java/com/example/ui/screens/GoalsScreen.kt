@@ -112,6 +112,13 @@ fun GoalsScreen(
         }
     }
 
+    val remainingAllQuestsCount = remember(allQuests, claimedSet) {
+        allQuests.count { it.id !in claimedSet }
+    }
+    val remainingVisibleQuestsCount = remember(visibleQuests, claimedSet) {
+        visibleQuests.count { it.id !in claimedSet }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -121,7 +128,7 @@ fun GoalsScreen(
             tabs = listOf(
                 GoalSubTab.MISSION to "미션",
                 GoalSubTab.TROPHY to "트로피",
-                GoalSubTab.QUEST to "퀘스트 (${roleFilteredCatalog.size})"
+                GoalSubTab.QUEST to "퀘스트 ($remainingAllQuestsCount)"
             ),
             selected = subTab,
             badgeKeys = goalBadges,
@@ -511,7 +518,7 @@ fun GoalsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                FilterChipPill("진행/가능", questFilter == "active") { onSelectQuestFilter("active") }
+                                FilterChipPill("진행/가능 ($remainingVisibleQuestsCount)", questFilter == "active") { onSelectQuestFilter("active") }
                                 FilterChipPill("완료 (${claimedSet.size})", questFilter == "claimed") { onSelectQuestFilter("claimed") }
                             }
                             CompactPillAction(

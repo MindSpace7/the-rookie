@@ -74,7 +74,7 @@ fun MatchSimulationModal(
                 }
             }
 
-            // Adaptive Broadcast Body (2x linescore & win prob/BSO + dual lineup, no live play log)
+            // Adaptive Broadcast Body (2x linescore & win prob/BSO + dual lineup/pitcher + live text broadcast right below pitcher)
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -82,30 +82,40 @@ fun MatchSimulationModal(
                     .padding(horizontal = 10.dp)
             ) {
                 val isPitcherRole = state.player.role == "pitcher"
-                val isCompactBody = maxHeight < 340.dp
+                val isCompactBody = maxHeight < 520.dp
                 if (isCompactBody) {
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         InningLinescoreTable(sim)
                         WinProbabilityAndBsoHud(sim)
                         MatchLineupSplitPanel(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
-                            modifier = Modifier.fillMaxWidth().height(250.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 235.dp)
+                        )
+                        TextBroadcastSection(
+                            sim = sim,
+                            isPitcherRole = isPitcherRole,
+                            modifier = Modifier.fillMaxWidth().height(115.dp)
                         )
                     }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         InningLinescoreTable(sim)
                         WinProbabilityAndBsoHud(sim)
                         MatchLineupSplitPanel(
+                            sim = sim,
+                            isPitcherRole = isPitcherRole,
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 265.dp)
+                        )
+                        TextBroadcastSection(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
                             modifier = Modifier.fillMaxWidth().weight(1f)

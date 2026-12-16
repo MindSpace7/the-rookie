@@ -134,7 +134,16 @@ internal fun SkillsSubContent(
                         Text("수익 향상 보너스: +$incomePct%", fontSize = 11.sp, color = AccentGold, fontWeight = FontWeight.Bold)
                     }
                 }
-                val filtered = if (filterGrade == "ALL") state.skills else state.skills.filter { it.grade == filterGrade }
+                val gradeOrder = mapOf("SS" to 0, "S" to 1, "A" to 2, "B" to 3, "C" to 4)
+                val baseSkills = if (filterGrade == "ALL") state.skills else state.skills.filter { it.grade == filterGrade }
+                val filtered = baseSkills.sortedWith(
+                    compareBy<OwnedSkill>(
+                        { gradeOrder[it.grade] ?: 99 },
+                        { !it.equipped },
+                        { -it.value },
+                        { it.id }
+                    )
+                )
                 items(filtered.chunked(2)) { pair ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { sk ->
@@ -192,19 +201,26 @@ internal fun SkillsSubContent(
             }
 
             SkillSubMode.COMBINE -> {
-                val combinable = state.skills.filter { !it.equipped && it.grade != "SS" }
+                val gradeOrder = mapOf("S" to 0, "A" to 1, "B" to 2, "C" to 3)
+                val combinable = state.skills
+                    .filter { !it.equipped && it.grade != "SS" }
+                    .sortedWith(compareBy<OwnedSkill>({ gradeOrder[it.grade] ?: 99 }, { -it.value }, { it.id }))
                 val selectedCards = combinable.filter { it.uid in selectedCombineUids }
-                val batches = selectedCards.size / 3
-                val remainder = selectedCards.size % 3
+                val gradeBatches = listOf("C", "B", "A", "S").mapNotNull { g ->
+                    val cnt = selectedCards.count { it.grade == g }
+                    if (cnt > 0) "${g}급 ${cnt / 3}회${if (cnt % 3 > 0) "(잔여 ${cnt % 3})" else ""}" else null
+                }
+                val batches = selectedCards.groupBy { it.grade }.values.sumOf { it.size / 3 }
+                val remainder = selectedCards.size - (batches * 3)
                 val canCombine = batches >= 1
 
                 item {
                     SectionBox {
-                        Text("🃏 스킬카드 일괄 조합 (3장 제한 해제)", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Text("🃏 스킬카드 동일 등급 일괄 조합", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "• 장착하지 않은 비-SS 보유카드를 3장 단위로 무제한 선택해 일괄 합성할 수 있습니다.\n" +
-                                "• 동일 등급 3장씩 우선 조합되며, 성공 시 1단계 상위 등급, 실패 시 동일 등급 카드가 획득됩니다.",
+                            text = "• 반드시 같은 등급(C·B·A·S) 카드 3장 단위로만 조합됩니다. (서로 다른 등급 합산 불가)\n" +
+                                "• 성공 시 1단계 상위 등급, 실패 시 동일 등급 카드가 획득되며 잔여 카드는 유지됩니다.",
                             fontSize = 11.sp,
                             color = TextSecondary,
                             lineHeight = 16.sp
@@ -212,7 +228,7 @@ internal fun SkillsSubContent(
                         Spacer(Modifier.height(10.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SecondaryDarkButton(
-                                text = "✨ 미장착 보유카드 전체 선택 (${combinable.size})",
+                                text = "✨ 조합 가능 전체 선택 (${combinable.size})",
                                 modifier = Modifier
                                     .weight(1.45f)
                                     .testTag("select_all_combine_button"),
@@ -233,17 +249,27 @@ internal fun SkillsSubContent(
                             border = BorderStroke(1.dp, BorderColor),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = "선택된 미장착 카드: ${selectedCards.size}장 → 총 ${batches}회 일괄 합성 (잔여 ${remainder}장 유지)",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (canCombine) AccentGold else TextSecondary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                            )
+                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = "선택 ${selectedCards.size}장 → 동일 등급 ${batches}회 합성 (잔여 ${remainder}장 유지)",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (canCombine) AccentGold else TextSecondary
+                                )
+                                if (gradeBatches.isNotEmpty()) {
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        text = gradeBatches.joinToString(" · "),
+                                        fontSize = 10.sp,
+                                        color = AccentCyan,
+                                        fontFamily = NumericFontFamily
+                                    )
+                                }
+                            }
                         }
                         Spacer(Modifier.height(10.dp))
                         PrimaryLimeButton(
-                            text = if (canCombine) "⚡ 선택한 카드 한 번에 일괄 조합 (${batches}회)" else "미장착 카드 3장 이상을 선택하세요",
+                            text = if (canCombine) "⚡ 동일 등급 일괄 조합 (${batches}회)" else "동일 등급 미장착 카드 3장 이상 선택",
                             enabled = canCombine,
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -359,12 +385,7 @@ internal fun ItemsSubContent(
     onBuyEquipment: (String) -> Unit,
     onToggleEquipItem: (String) -> Unit,
     onBuyFacility: (String) -> Unit,
-    onTrainCoreFacility: (String) -> Unit,
-    onUpgradeCoreFacility: (String) -> Unit,
-    onBuyInvestment: (String) -> Unit,
-    onRunFanEvent: (String) -> Unit,
-    onRunRomanceTraining: () -> Unit,
-    onRunPartTimeJob: (String) -> Unit
+    onRunFanEvent: (String) -> Unit
 ) {
     val role = state.player.role
     val totalFacExp = state.ownedFacilities.sumOf { fid ->
@@ -381,7 +402,7 @@ internal fun ItemsSubContent(
                 SecondaryDarkButton("착용 장비", active = mode == ItemSubMode.EQUIP, modifier = Modifier.weight(1f)) {
                     onSelectMode(ItemSubMode.EQUIP)
                 }
-                SecondaryDarkButton("훈련 시설 (20종)", active = mode == ItemSubMode.FACILITY, modifier = Modifier.weight(1f)) {
+                SecondaryDarkButton("훈련 시설 (10종)", active = mode == ItemSubMode.FACILITY, modifier = Modifier.weight(1f)) {
                     onSelectMode(ItemSubMode.FACILITY)
                 }
             }
@@ -458,124 +479,31 @@ internal fun ItemsSubContent(
                 }
             }
         } else {
-            // v9 핵심 4종 훈련시설 (리커버리 포함, Lv.1~5)
-            item {
-                SectionBox(borderColor = Color(0x55B4F51E)) {
-                    Text("핵심 훈련시설 4종 (리커버리 포함 · Lv.1~5)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "시설별 HP·동기·컨디션 변동 및 실패율/대박 배수 적용 (리커버리는 고정 Lv.1)",
-                        fontSize = 10.sp,
-                        color = TextSecondary
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GameCatalog.CORE_FACILITIES.forEach { fac ->
-                            val isRecovery = fac.key == "recovery"
-                            val lv = if (isRecovery) 1 else (state.facilityLevels[fac.key] ?: 1).coerceIn(1, 5)
-                            val baseExp = if (isRecovery) 8 else BaseballEngine.getCoreFacilityBaseExp(lv)
-                            val upCost = BaseballEngine.getCoreFacilityUpgradeCost(lv)
-                            val statLabels = fac.stats.joinToString(", ") { GameCatalog.getStatKoreanName(it) }
-                            Surface(
-                                color = if (isRecovery) Color(0xFF10201A) else BgSub,
-                                shape = RoundedCornerShape(9.dp),
-                                border = BorderStroke(1.dp, if (isRecovery) Color(0x5522C55E) else BorderColor),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(9.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = if (isRecovery) "${fac.name} · 고정 Lv.1" else "${fac.name} · Lv.$lv",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (isRecovery) Color(0xFF86EFAC) else Color.White
-                                        )
-                                        Text(
-                                            text = "기본 EXP +$baseExp",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = AccentLime,
-                                            fontFamily = JetBrainsMonoFamily
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = "${fac.desc} ($statLabels)",
-                                        fontSize = 10.sp,
-                                        color = TextSecondary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.height(6.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        PrimaryLimeButton(
-                                            text = if (isRecovery) "회복 훈련" else "훈련하기",
-                                            modifier = Modifier.weight(1f).testTag("core_fac_train_${fac.key}"),
-                                            onClick = { onTrainCoreFacility(fac.key) }
-                                        )
-                                        if (isRecovery) {
-                                            Surface(
-                                                color = Color(0xFF12231B),
-                                                shape = RoundedCornerShape(10.dp),
-                                                border = BorderStroke(1.dp, Color(0x5522C55E)),
-                                                modifier = Modifier.weight(0.75f).height(40.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Text(
-                                                        text = "HP +${fac.hpDelta}",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = Color(0xFF86EFAC)
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            SecondaryDarkButton(
-                                                text = if (lv >= 5) "최대 Lv.5" else "증축 ${GameCatalog.formatNumber(upCost)}원",
-                                                enabled = lv < 5,
-                                                modifier = Modifier.weight(1.1f).testTag("core_fac_upgrade_${fac.key}"),
-                                                onClick = { onUpgradeCoreFacility(fac.key) }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // v12 스폰서십 & 개인 자산 투자
+            // 팬 인기도 & 오버롤(OVR)에 따라 자동 해금·업그레이드되는 스폰서십 & 개인 자산
             item {
                 val playerOvr = remember(state.stats, state.equippedItems, state.skills, state.player.role) {
                     BaseballEngine.calculateOVR(state)
                 }
                 SectionBox(borderColor = Color(0x5538BDF8)) {
-                    Text("💼 스폰서십 & 개인 자산 투자", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                    Text("💼 스폰서십 & 개인 자산 투자 (자동 승급)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "에이전트·전담 센터·글로벌 스폰서·메디컬 팀을 영구 활성화합니다.",
+                        text = "팬 인기도(${GameCatalog.formatNumber(state.fans)}명)와 OVR($playerOvr) 성장에 따라 단계(Lv.1~5)가 자동 해금·강화됩니다.",
                         fontSize = 10.sp,
                         color = TextSecondary
                     )
                     Spacer(Modifier.height(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         GameCatalog.INVESTMENTS_DB.forEach { def ->
-                            val owned = state.investments[def.key] == true
-                            val meetsOvr = playerOvr >= def.reqOvr
-                            val meetsCost = state.resources.money >= def.cost
-                            val canBuy = !owned && meetsOvr && meetsCost
+                            val lv = BaseballEngine.getInvestmentLevel(state, def.key)
+                            val isMax = lv >= def.maxLevel
+                            val unlocked = lv > 0
+                            val nextOvr = def.reqOvr + lv * def.stepOvr
+                            val nextFans = def.reqFans + lv * def.stepFans
                             Surface(
-                                color = if (owned) Color(0xFF0E1F29) else BgSub,
+                                color = if (unlocked) Color(0xFF0E1F29) else BgSub,
                                 shape = RoundedCornerShape(9.dp),
-                                border = BorderStroke(1.dp, if (owned) AccentCyan else BorderColor),
+                                border = BorderStroke(1.dp, if (isMax) AccentGold else if (unlocked) AccentCyan else BorderColor),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
@@ -586,135 +514,70 @@ internal fun ItemsSubContent(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = def.name,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = if (owned) AccentCyan else Color.White
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = def.name,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (unlocked) AccentCyan else Color.White
+                                            )
+                                            Surface(
+                                                color = if (isMax) Color(0x33FACC15) else if (unlocked) Color(0x3338BDF8) else Color(0x18FFFFFF),
+                                                shape = RoundedCornerShape(4.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (unlocked) "Lv.$lv/${def.maxLevel}" else "미해금",
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    fontFamily = NumericFontFamily,
+                                                    color = if (isMax) AccentGold else if (unlocked) AccentCyan else TextSecondary,
+                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                )
+                                            }
+                                        }
                                         Spacer(Modifier.height(2.dp))
                                         Text(
                                             text = def.desc,
                                             fontSize = 10.sp,
                                             color = TextSecondary
                                         )
-                                        if (!owned && def.reqOvr > 0 && !meetsOvr) {
-                                            Text(
-                                                text = "필요 OVR ${def.reqOvr} (현재 $playerOvr)",
-                                                fontSize = 9.5.sp,
-                                                color = AccentGold,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    if (owned) {
-                                        Surface(
-                                            color = Color(0x3338BDF8),
-                                            shape = RoundedCornerShape(8.dp),
-                                            border = BorderStroke(1.dp, AccentCyan)
-                                        ) {
-                                            Text(
-                                                text = "계약 완료",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = AccentCyan,
-                                                modifier = Modifier
-                                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                                                    .testTag("invest_${def.key}")
-                                            )
-                                        }
-                                    } else {
-                                        val label = if (def.cost <= 0L) "무료 체결" else "${GameCatalog.formatNumber(def.cost)}원"
-                                        PrimaryLimeButton(
-                                            text = label,
-                                            enabled = canBuy,
-                                            modifier = Modifier.testTag("invest_${def.key}"),
-                                            onClick = { onBuyInvestment(def.key) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // v9 야구 관련 아르바이트 (직업 Lv & 능력치 비례 수익)
-            item {
-                val jobs = state.partTimeJobs.ifEmpty { GameCatalog.INITIAL_PART_TIME_JOBS }
-                SectionBox(borderColor = Color(0x55EAB308)) {
-                    Text("야구 관련 아르바이트 (직업 Lv & 능력치 비례 수익)", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = "관련 스탯·직업 레벨·수익 스킬카드가 높을수록 임금이 상승합니다. (경기일 잠금)",
-                        fontSize = 10.sp,
-                        color = TextSecondary
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        jobs.forEach { job ->
-                            val pay = BaseballEngine.getPartTimePay(state, job)
-                            val reqXp = job.level * 100
-                            val statName = GameCatalog.getStatKoreanName(job.reqStat)
-                            val isMatchLocked = state.date.daysToNextMatch <= 0
-                            Surface(
-                                color = BgSub,
-                                shape = RoundedCornerShape(9.dp),
-                                border = BorderStroke(1.dp, BorderColor),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 9.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = job.name,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = Color.White,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
-                                            )
-                                            Surface(
-                                                color = Color(0x28EAB308),
-                                                shape = RoundedCornerShape(4.dp)
-                                            ) {
-                                                Text(
-                                                    text = "Lv.${job.level}",
-                                                    fontSize = 9.sp,
-                                                    color = AccentGold,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                                )
-                                            }
-                                        }
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            text = "수익 ${GameCatalog.formatNumber(pay)}원 · HP ${job.hpDelta} · $statName 비례 (${job.exp}/$reqXp XP)",
+                                            text = if (isMax) {
+                                                "✨ 최고 등급 자동 승급 완료"
+                                            } else {
+                                                "다음 Lv.${lv + 1}: OVR $nextOvr+ & 팬 ${GameCatalog.formatNumber(nextFans)}명+"
+                                            },
                                             fontSize = 9.5.sp,
-                                            color = TextSecondary,
-                                            fontFamily = JetBrainsMonoFamily,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            color = if (isMax) AccentGold else AccentLime,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = NumericFontFamily
                                         )
                                     }
                                     Spacer(Modifier.width(8.dp))
-                                    SecondaryDarkButton(
-                                        text = if (isMatchLocked) "잠금" else "근무",
-                                        active = !isMatchLocked,
-                                        modifier = Modifier.testTag("part_time_job_${job.id}"),
-                                        onClick = { onRunPartTimeJob(job.id) }
-                                    )
+                                    Surface(
+                                        color = if (isMax) Color(0x28FACC15) else if (unlocked) Color(0x3338BDF8) else Color(0x14FFFFFF),
+                                        shape = RoundedCornerShape(8.dp),
+                                        border = BorderStroke(1.dp, if (isMax) AccentGold else if (unlocked) AccentCyan else BorderColor)
+                                    ) {
+                                        Text(
+                                            text = when {
+                                                isMax -> "MAX"
+                                                unlocked -> "Lv.$lv 적용중"
+                                                else -> "조건 대기"
+                                            },
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = NumericFontFamily,
+                                            color = if (isMax) AccentGold else if (unlocked) AccentCyan else TextSecondary,
+                                            modifier = Modifier
+                                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                                .testTag("invest_${def.key}")
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -722,7 +585,7 @@ internal fun ItemsSubContent(
                 }
             }
 
-            // v8 팬 이벤트 & 커플 동반 훈련
+            // 팬 이벤트
             item {
                 SectionBox(borderColor = Color(0x55F472B6)) {
                     Row(
@@ -730,7 +593,7 @@ internal fun ItemsSubContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("팬 이벤트 & 특별 동반 훈련", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFBCFE8))
+                        Text("팬 이벤트", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFFBCFE8))
                         Text(
                             text = "💖 ${GameCatalog.formatNumber(state.fans)}명",
                             fontSize = 10.5.sp,
@@ -754,23 +617,15 @@ internal fun ItemsSubContent(
                             onClick = { onRunFanEvent("meeting") }
                         )
                     }
-                    Spacer(Modifier.height(6.dp))
-                    val hasPartner = state.bonds.any { it.status == "연애중" || it.status == "결혼" }
-                    SecondaryDarkButton(
-                        text = if (hasPartner) "💑 커플 동반 훈련 (+25XP · 컨디션/동기 +20%)" else "💑 커플 동반 훈련 (연애중/결혼 필요)",
-                        active = hasPartner,
-                        modifier = Modifier.fillMaxWidth().testTag("romance_training_button"),
-                        onClick = onRunRomanceTraining
-                    )
                 }
             }
 
             item {
                 SectionBox {
-                    Text("개인 훈련 시설 인프라 (총 20종)", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Text("개인 훈련 시설 인프라 (총 10종)", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = "보유 시설: ${state.ownedFacilities.size} / 20종 · 누적 훈련 경험치 보너스: +$totalFacExp%",
+                        text = "보유 시설: ${state.ownedFacilities.size} / 10종 · 누적 훈련 경험치 보너스: +$totalFacExp%",
                         fontSize = 10.5.sp,
                         color = AccentLime,
                         fontWeight = FontWeight.Bold
@@ -839,168 +694,6 @@ internal fun ItemsSubContent(
                         }
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun BondsSubContent(
-    state: GameState,
-    onInteractBond: (String) -> Unit,
-    onRunRomanceTraining: () -> Unit
-) {
-    fun getBondRank(aff: Int): String = when {
-        aff >= 80 -> "S급"
-        aff >= 55 -> "A급"
-        aff >= 30 -> "B급"
-        else -> "C급"
-    }
-    val hasPartner = state.bonds.any { it.status == "연애중" || it.status == "결혼" }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item {
-            Surface(
-                color = if (hasPartner) Color(0x22FB7185) else Color(0xFF10131C),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, if (hasPartner) Color(0x88FB7185) else BorderColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "💑 커플 동반 훈련 이벤트",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (hasPartner) Color(0xFFFECDD3) else Color.White
-                        )
-                        Text(
-                            text = if (hasPartner) "컨디션·동기 +20% · 주요 능력치 +25 XP" else "이성 인연 호감도 80% 연애 / 100% 결혼 달성 시 해금",
-                            fontSize = 10.sp,
-                            color = TextSecondary
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    SecondaryDarkButton(
-                        text = "동반 훈련",
-                        active = hasPartner,
-                        onClick = onRunRomanceTraining
-                    )
-                }
-            }
-        }
-        item {
-            Text(
-                text = "카드를 터치해 직접 교류하거나 훈련 중 [인연] 이벤트로 친밀도·동기부여를 높이세요.",
-                fontSize = 11.sp,
-                color = TextSecondary
-            )
-        }
-        items(state.bonds.size) { idx ->
-            val b = state.bonds[idx]
-            val isRomantic = b.status == "연애중" || b.status == "결혼"
-            val statusColor = when (b.status) {
-                "결혼" -> AccentGold
-                "연애중" -> Color(0xFFFB7185)
-                "은사" -> AccentCyan
-                "동료" -> AccentLime
-                else -> TextSecondary
-            }
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { onInteractBond(b.id) },
-                color = BgCard,
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, if (isRomantic) Color(0x88FB7185) else BorderColor)
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFF1F2937))
-                    ) {
-                        BondAvatarCanvas(index = idx)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Surface(
-                                    color = statusColor.copy(alpha = 0.16f),
-                                    shape = RoundedCornerShape(4.dp)
-                                ) {
-                                    Text(
-                                        text = if (b.romanceable && !isRomantic) "${b.status} ♥" else b.status,
-                                        fontSize = 9.sp,
-                                        color = statusColor,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                                    )
-                                }
-                                Text(
-                                    text = b.name,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            val isMatchLocked = state.date.daysToNextMatch <= 0
-                            Surface(
-                                color = if (isMatchLocked) Color(0xFF1F2430) else Color(0x26B4F51E),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = if (isMatchLocked) "경기우선 (${b.aff}%)" else "${getBondRank(b.aff)} (${b.aff}%) · 교류+",
-                                    fontSize = 9.5.sp,
-                                    color = if (isMatchLocked) TextSecondary else AccentLime,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        Text("[${b.role}] ${b.bonusDesc}", fontSize = 10.5.sp, color = Color(0xFFD1D5DB), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(5.dp))
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(BgTrack)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth((b.aff.toFloat() / b.maxAff.coerceAtLeast(1)).coerceIn(0f, 1f))
-                                    .background(if (isRomantic) Color(0xFFFB7185) else AccentCyan)
-                            )
-                        }
-                    }
                 }
             }
         }

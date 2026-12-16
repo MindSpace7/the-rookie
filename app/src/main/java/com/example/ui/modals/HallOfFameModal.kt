@@ -177,14 +177,9 @@ fun HallOfFameModal(
                                 color = TextSecondary
                             )
                             Spacer(Modifier.height(4.dp))
-                            val relSummary = if (!state.spouseName.isNullOrBlank()) {
-                                "${state.relationshipStatus} (${state.spouseName.substringBefore(" ")})"
-                            } else {
-                                state.relationshipStatus
-                            }
                             val tierInfo = BaseballEngine.getFandomTierInfo(state.fans)
                             Text(
-                                text = "💖 공식 팬덤: ${GameCatalog.formatNumber(state.fans)}명 (${tierInfo.tierName}) · 💍 $relSummary",
+                                text = "💖 공식 팬덤: ${GameCatalog.formatNumber(state.fans)}명 (${tierInfo.tierName})",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFFF9A8D4)

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.printToString
 import androidx.test.core.app.ApplicationProvider
@@ -84,22 +85,41 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("league_modal_close").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("home_v28_career_media_card"))
+        composeTestRule.onNodeWithTag("home_v28_career_media_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_lazy_column").performScrollToNode(hasTestTag("next_match_card"))
         composeTestRule.onNodeWithTag("next_match_card").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_records").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("records_lazy_column").performScrollToNode(hasTestTag("records_career_timeline_card"))
+        composeTestRule.onNodeWithTag("records_career_timeline_card").assertIsDisplayed()
         composeTestRule.onNodeWithText("순위").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("records_nat_rank_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("records_lazy_column").performScrollToNode(hasTestTag("open_league_modal_button"))
         composeTestRule.onNodeWithTag("open_league_modal_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("records_lazy_column").performScrollToNode(hasTestTag("standings_subtab_row"))
+        composeTestRule.onNodeWithTag("standings_chip_batter").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("standings_chip_pitcher").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("standings_chip_draft").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("records_lazy_column").performScrollToNode(hasTestTag("draft_rankings_card"))
+        composeTestRule.onNodeWithTag("draft_rankings_card").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithText("모의 빅보드", substring = true).fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithTag("records_lazy_column").performScrollToNode(hasTestTag("standings_subtab_row"))
+        composeTestRule.onNodeWithTag("standings_chip_team").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("nav_goals").performClick()
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("퀘스트 (1000)").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_info").performClick()
         composeTestRule.waitForIdle()
+        assertEquals(0, composeTestRule.onAllNodesWithText("교우").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("info_compact_profile_card").assertIsDisplayed()
         composeTestRule.onNodeWithTag("info_stats_lazy_column").performScrollToNode(hasTestTag("info_season_career_grid"))
         composeTestRule.onNodeWithTag("info_season_career_grid").assertIsDisplayed()
@@ -116,9 +136,12 @@ class ExampleRobolectricTest {
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("아이템").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("훈련 시설 (20종)").performClick()
+        composeTestRule.onNodeWithText("훈련 시설 (10종)").performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("core_fac_train_batting").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("invest_agent").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("core_fac_train_batting").fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithText("아르바이트", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithText("커플 동반 훈련", substring = true).fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("items_lazy_column").performScrollToNode(hasTestTag("fan_event_signing"))
         composeTestRule.onNodeWithTag("fan_event_signing").assertIsDisplayed()
 
@@ -135,6 +158,7 @@ class ExampleRobolectricTest {
         composeTestRule.onNodeWithTag("quick_next_match_button").assertIsDisplayed()
         composeTestRule.onNodeWithTag("settings_lazy_column").performScrollToNode(hasTestTag("test_career_modal_button"))
         composeTestRule.onNodeWithTag("test_career_modal_button").assertIsDisplayed()
+        composeTestRule.onNodeWithText("v28.0 · 자동저장 ON").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("nav_home").performClick()
         composeTestRule.waitForIdle()
@@ -169,6 +193,9 @@ class ExampleRobolectricTest {
         assertEquals(true, composeTestRule.onAllNodesWithText("0 - 0").fetchSemanticsNodes().isNotEmpty())
         assertEquals(true, composeTestRule.onAllNodesWithTag("away_pitcher_footer").fetchSemanticsNodes().isNotEmpty())
         assertEquals(true, composeTestRule.onAllNodesWithTag("home_pitcher_footer").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(true, composeTestRule.onAllNodesWithTag("text_broadcast_section").fetchSemanticsNodes().isNotEmpty())
+        composeTestRule.onNodeWithTag("text_broadcast_section").performScrollTo().assertIsDisplayed()
+        assertEquals(true, composeTestRule.onAllNodesWithText("실시간 문자 중계", substring = true).fetchSemanticsNodes().isNotEmpty())
 
         composeTestRule.onNodeWithTag("skip_match_button").performClick()
         waitForTag("match_result_settlement_card")

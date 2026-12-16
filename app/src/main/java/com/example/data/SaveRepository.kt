@@ -317,7 +317,15 @@ class SaveRepository(private val context: Context) {
                 safeLeagueIdx == 7 -> "us_pro"
                 else -> "kr_hs"
             }
-            return state.copy(
+            val defaultWorldRankings = mapOf("일본" to 5420, "미국" to 5180, "한국" to 4890, "대만" to 4610)
+            val normalizedWorldRankings = if (state.worldRankings.isEmpty()) defaultWorldRankings else state.worldRankings
+            val normalizedReinforcements = state.rosterReinforcements.ifEmpty {
+                listOf("케이시 켈리 (SP)", "오스틴 딘 (1B)", "특급 불펜 보강 완료")
+            }
+            val normalizedOwnedFacilities = state.ownedFacilities
+                .filter { it in GameCatalog.FACILITIES_BY_ID }
+                .distinct()
+            val migrated = state.copy(
                 version = "2.0",
                 player = state.player.copy(
                     leagueIdx = safeLeagueIdx,
@@ -326,6 +334,7 @@ class SaveRepository(private val context: Context) {
                     worldLeagueId = normalizedWorldLeagueId
                 ),
                 skills = upgradedSkills,
+                ownedFacilities = normalizedOwnedFacilities,
                 teamStandings = standings,
                 currentTrainings = trainings,
                 newsArchive = archive,
@@ -351,8 +360,35 @@ class SaveRepository(private val context: Context) {
                 venue = normalizedVenue,
                 activeBuffId = normalizedBuffId,
                 careerArchive = state.careerArchive,
-                fanGoalLevel = state.fanGoalLevel.coerceAtLeast(1)
+                fanGoalLevel = state.fanGoalLevel.coerceAtLeast(1),
+                trainingLevels = state.trainingLevels.mapValues { (_, v) -> v.coerceIn(1, 5) },
+                trainingProgress = state.trainingProgress.mapValues { (_, v) -> v.coerceIn(0, 2) },
+                sponsorMissionName = state.sponsorMissionName.ifBlank { "넥스트스포츠 테크" },
+                worldRankings = normalizedWorldRankings,
+                pitcherFatigue = state.pitcherFatigue.coerceIn(0, 100),
+                pitcherRestDays = state.pitcherRestDays.coerceAtLeast(0),
+                pitchingRole = state.pitchingRole.ifBlank { "SP" },
+                teamChemistry = state.teamChemistry.coerceIn(40, 100),
+                rosterReinforcements = normalizedReinforcements,
+                allStarFanVotes = state.allStarFanVotes.coerceAtLeast(0),
+                allStarVoteRank = state.allStarVoteRank.coerceAtLeast(1),
+                allStarDerbyResult = state.allStarDerbyResult.ifBlank { "미참가" },
+                mentoringSessions = state.mentoringSessions.coerceAtLeast(0),
+                agentClauseType = state.agentClauseType.ifBlank { "기본 연봉 계약" },
+                careerLevel = state.careerLevel.coerceAtLeast(1),
+                careerExp = state.careerExp.coerceAtLeast(0),
+                careerNextExp = state.careerNextExp.coerceAtLeast(1200),
+                publicOpinion = state.publicOpinion.coerceIn(0, 100),
+                clubTrust = state.clubTrust.coerceIn(0, 100),
+                lastMediaHeadline = state.lastMediaHeadline.ifBlank { "개막 미디어데이 인터뷰 완료" },
+                mediaInterviewCount = state.mediaInterviewCount.coerceAtLeast(0),
+                rivalTeam = state.rivalTeam.ifBlank { "두산 베어스" },
+                derbyWins = state.derbyWins.coerceAtLeast(0),
+                derbyStreak = state.derbyStreak.coerceAtLeast(0),
+                lastDerbyBonus = state.lastDerbyBonus.ifBlank { "라이벌전 준비 완료" },
+                investmentLevels = state.investmentLevels.mapValues { (_, v) -> v.coerceIn(0, 5) }
             )
+            return BaseballEngine.syncAutoInvestments(migrated).first
         }
     }
 }

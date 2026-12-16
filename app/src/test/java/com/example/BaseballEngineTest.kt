@@ -18,7 +18,7 @@ class BaseballEngineTest {
     @Test
     fun catalogsHaveExpectedCountsAndV2IconsAndPositions() {
         assertEquals(500, GameCatalog.SKILL_CARDS_DB.size)
-        assertEquals(20, GameCatalog.FACILITIES_DB.size)
+        assertEquals(10, GameCatalog.FACILITIES_DB.size)
         assertEquals(1000, GameCatalog.QUESTS_DB.size)
         assertEquals(8, GameCatalog.INITIAL_BONDS.size)
 
@@ -396,13 +396,16 @@ class BaseballEngineTest {
             val outcome = BaseballEngine.executeTraining(prepared, 0, Random(seed))
             seenMultipliers += outcome.multiplier
             val hpSpent = 100 - outcome.newState.resources.hp
-            assertTrue("Stamina cost must be in 18..30, was $hpSpent", hpSpent in 18..30)
+            assertTrue("Stamina cost must be in 10..16, was $hpSpent", hpSpent in 10..16)
             seenCosts += hpSpent
             assertTrue("Multiplier must be in 0..5, was ${outcome.multiplier}", outcome.multiplier in 0..5)
             if (outcome.multiplier == 0) {
-                assertEquals(42, outcome.newState.resources.motivation)
-                assertEquals(45, outcome.newState.resources.condition)
-                assertEquals(prepared.statExp["contact"], outcome.newState.statExp["contact"])
+                assertEquals(47, outcome.newState.resources.motivation)
+                assertEquals(48, outcome.newState.resources.condition)
+                assertTrue(
+                    "Training failure should still apply basic achievement EXP",
+                    (outcome.newState.statExp["contact"] ?: 0) > (prepared.statExp["contact"] ?: 0)
+                )
                 sawFailMotDrop = true
             }
             if (outcome.multiplier >= 3) {
@@ -653,6 +656,21 @@ class BaseballEngineTest {
         assertTrue(afterBatch.skills.any { it.uid == "ss_1" })
         assertTrue(afterBatch.skills.any { it.uid == "c_4" })
         assertEquals("스킬 합성", afterBatch.newsArchive.first().category)
+
+        // Strictly same-grade only: 2C + 2B + 2A should NOT combine cross-grade
+        val aTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "A" }
+        val mixedTwoEach = listOf(
+            BaseballEngine.toOwnedSkill(cTemplate, "mc1"),
+            BaseballEngine.toOwnedSkill(cTemplate, "mc2"),
+            BaseballEngine.toOwnedSkill(bTemplate, "mb1"),
+            BaseballEngine.toOwnedSkill(bTemplate, "mb2"),
+            BaseballEngine.toOwnedSkill(aTemplate, "ma1"),
+            BaseballEngine.toOwnedSkill(aTemplate, "ma2")
+        )
+        val mixedState = base.copy(skills = mixedTwoEach)
+        val (afterMixed, mixedMsg) = BaseballEngine.executeSkillCombine(mixedState, mixedTwoEach.map { it.uid }, rng)
+        assertEquals(6, afterMixed.skills.size)
+        assertTrue(mixedMsg.contains("같은 등급"))
     }
 
     @Test
@@ -719,7 +737,7 @@ class BaseballEngineTest {
         assertTrue(upMsg.contains("Lv.2"))
 
         val outcome = BaseballEngine.runCoreFacilityTraining(upgraded, "batting", rng)
-        assertTrue(outcome.newState.resources.hp in 75..82)
+        assertTrue(outcome.newState.resources.hp in 84..92)
         assertTrue(outcome.multiplier in 0..5)
         assertEquals(upgraded.seasonStats.trains + 1, outcome.newState.seasonStats.trains)
     }
@@ -1058,45 +1076,41 @@ class BaseballEngineTest {
     }
 
     @Test
-    fun investmentsDeductCostAndApplyPermanentBuffs() {
+    fun investmentsAutoUpgradeByFansAndOvrAndScalePermanentBuffs() {
         val raw = BaseballEngine.createDefaultState(random = Random(42))
-        val base = raw.copy(
-            resources = raw.resources.copy(money = 5_000_000L, dia = 10, hp = 40, maxHp = 100)
+        val lowState = raw.copy(
+            fans = 0,
+            stats = raw.stats.mapValues { 35 },
+            equippedItems = emptyMap(),
+            skills = emptyList(),
+            investmentLevels = emptyMap(),
+            investments = emptyMap(),
+            resources = raw.resources.copy(hp = 40, maxHp = 100)
         )
-        val expBefore = BaseballEngine.getTrainingExpMultiplierPct(base)
+        val (syncedLow, _) = BaseballEngine.syncAutoInvestments(lowState)
+        assertEquals(0, BaseballEngine.getInvestmentLevel(syncedLow, "center"))
+        assertEquals(0, BaseballEngine.getInvestmentLevel(syncedLow, "gear"))
 
-        val (afterCenter, _) = BaseballEngine.buyInvestment(base, "center")
-        assertEquals(true, afterCenter.investments["center"])
-        assertEquals(3_500_000L, afterCenter.resources.money)
-        assertEquals(expBefore + 35, BaseballEngine.getTrainingExpMultiplierPct(afterCenter))
+        // Raise OVR & Fans to unlock Lv.1 center (reqOvr=48, reqFans=300) and Lv.1 physio (reqOvr=45, reqFans=200)
+        val midStats = lowState.stats.mapValues { 55 }
+        val (midState, _) = BaseballEngine.syncAutoInvestments(lowState.copy(stats = midStats, fans = 500))
+        val expMid = BaseballEngine.getTrainingExpMultiplierPct(midState)
+        val expLow = BaseballEngine.getTrainingExpMultiplierPct(syncedLow)
+        assertEquals(1, BaseballEngine.getInvestmentLevel(midState, "center"))
+        assertEquals(1, BaseballEngine.getInvestmentLevel(midState, "physio"))
+        assertTrue(expMid > expLow)
 
-        // Duplicate purchase should not deduct again
-        val (afterDup, _) = BaseballEngine.buyInvestment(afterCenter, "center")
-        assertEquals(3_500_000L, afterDup.resources.money)
+        // Physio Lv.1+ increases rest recovery HP compared to Lv.0
+        val restNoPhysio = BaseballEngine.restAndRecover(syncedLow, Random(7)).newState.resources.hp
+        val restWithPhysio = BaseballEngine.restAndRecover(midState, Random(7)).newState.resources.hp
+        assertTrue(restWithPhysio > restNoPhysio)
 
-        // Physio increases recovery HP by +10
-        val (afterPhysio, _) = BaseballEngine.buyInvestment(afterCenter, "physio")
-        val restNoPhysio = BaseballEngine.restAndRecover(afterCenter, Random(7)).newState.resources.hp
-        val restWithPhysio = BaseballEngine.restAndRecover(afterPhysio, Random(7)).newState.resources.hp
-        assertEquals(10, restWithPhysio - restNoPhysio)
-
-        // Gear sponsor requires OVR 62+
-        val (_, gearFailMsg) = BaseballEngine.buyInvestment(afterPhysio, "gear")
-        assertTrue(gearFailMsg.contains("OVR"))
-
-        val highOvrStats = afterPhysio.stats.mapValues { 70 }
-        val highOvr = afterPhysio.copy(stats = highOvrStats, equippedItems = emptyMap())
-        val (afterGear, _) = BaseballEngine.buyInvestment(highOvr, "gear")
-        assertEquals(true, afterGear.investments["gear"])
-        assertEquals(highOvr.resources.money, afterGear.resources.money) // free sponsor
-
-        // Match pay includes +30,000 gear sponsor bonus
-        val sim = BaseballEngine.createInitialMatchSim(afterGear, Random(11)).copy(
-            myScore = 4, oppScore = 2, finished = true
-        )
-        val (finNoGear, _) = BaseballEngine.finalizeMatch(highOvr, sim, Random(11))
-        val (finWithGear, _) = BaseballEngine.finalizeMatch(afterGear, sim, Random(11))
-        assertEquals(30_000L, finWithGear.resources.money - finNoGear.resources.money)
+        // High OVR + Fans unlocks gear & higher levels automatically at zero money cost
+        val highStats = lowState.stats.mapValues { 82 }
+        val (highState, _) = BaseballEngine.syncAutoInvestments(midState.copy(stats = highStats, fans = 60_000))
+        assertTrue(BaseballEngine.getInvestmentLevel(highState, "gear") >= 1)
+        assertTrue(BaseballEngine.getInvestmentLevel(highState, "center") >= 2)
+        assertEquals(midState.resources.money, highState.resources.money)
     }
 
     @Test
@@ -1550,8 +1564,221 @@ class BaseballEngineTest {
         assertEquals("kr_pro", migrated.player.worldLeagueId)
         assertTrue(migrated.player.team in GameCatalog.LEAGUES[4].teams)
     }
+
+    @Test
+    fun perTrainingLevelAdvancesEvery3CompletionsUpToLv5() {
+        val rng = Random(301)
+        val base = BaseballEngine.createDefaultState(role = "batter", random = rng)
+        val statTr = com.example.data.TrainingOption(
+            title = "티배팅 & 스윙 궤적 교정",
+            desc = "컨택, 파워, 타구각도가 증가",
+            stats = listOf("contact", "power", "launchAngle"),
+            hpDelta = -10,
+            lv = 1,
+            prog = 0
+        )
+        val key = BaseballEngine.getTrainingKey(statTr)
+        assertEquals(0, BaseballEngine.getTrainingLevelBonusPct(1))
+        assertEquals(15, BaseballEngine.getTrainingLevelBonusPct(2))
+        assertEquals(30, BaseballEngine.getTrainingLevelBonusPct(3))
+        assertEquals(45, BaseballEngine.getTrainingLevelBonusPct(4))
+        assertEquals(60, BaseballEngine.getTrainingLevelBonusPct(5))
+
+        var s = base.copy(
+            date = base.date.copy(daysToNextMatch = 6),
+            resources = base.resources.copy(hp = 100),
+            currentTrainings = listOf(statTr, statTr, statTr, statTr)
+        )
+
+        // 1st -> prog 1, lv 1
+        s = BaseballEngine.executeTraining(s, 0, rng).newState
+        assertEquals(1, s.trainingLevels[key])
+        assertEquals(1, s.trainingProgress[key])
+
+        // 2nd -> prog 2, lv 1
+        s = s.copy(
+            date = s.date.copy(daysToNextMatch = 6),
+            resources = s.resources.copy(hp = 100),
+            currentTrainings = listOf(statTr, statTr, statTr, statTr)
+        )
+        s = BaseballEngine.executeTraining(s, 0, rng).newState
+        assertEquals(1, s.trainingLevels[key])
+        assertEquals(2, s.trainingProgress[key])
+
+        // 3rd -> lv 2, prog 0
+        s = s.copy(
+            date = s.date.copy(daysToNextMatch = 6),
+            resources = s.resources.copy(hp = 100),
+            currentTrainings = listOf(statTr, statTr, statTr, statTr)
+        )
+        val out3 = BaseballEngine.executeTraining(s, 0, rng)
+        s = out3.newState
+        assertEquals(2, s.trainingLevels[key])
+        assertEquals(0, s.trainingProgress[key])
+        assertTrue(out3.toast.contains("Lv.2"))
+
+        // 9 more completions -> lv 5 (3 + 3 + 3 = 9), then stays capped at 5
+        repeat(10) {
+            s = s.copy(
+                date = s.date.copy(daysToNextMatch = 6),
+                resources = s.resources.copy(hp = 100),
+                currentTrainings = listOf(statTr, statTr, statTr, statTr)
+            )
+            s = BaseballEngine.executeTraining(s, 0, rng).newState
+        }
+        assertEquals(5, s.trainingLevels[key])
+        assertEquals(0, s.trainingProgress[key])
+    }
+
+    @Test
+    fun v25ToV27RankingsSponsorAndCareerActionsWorkCorrectly() {
+        val base = BaseballEngine.createDefaultState(role = "batter", random = Random(401)).copy(
+            stats = BaseballEngine.createDefaultState(role = "batter", random = Random(401)).stats.mapValues { 74 },
+            seasonStats = com.example.data.PlayerSeasonStats(
+                games = 12,
+                pa = 48,
+                ab = 40,
+                hits = 14,
+                doubles = 3,
+                hr = 3,
+                rbi = 9,
+                bb = 6,
+                wins = 3,
+                ipOuts = 60,
+                er = 6,
+                soPit = 22
+            )
+        )
+
+        val batLeaders = BaseballEngine.buildLeagueBattingLeaders(base)
+        assertTrue(batLeaders.any { it.isMe })
+        assertEquals(1, batLeaders.first().rank)
+
+        val pitLeaders = BaseballEngine.buildLeaguePitchingLeaders(base.copy(player = base.player.copy(role = "pitcher")))
+        assertTrue(pitLeaders.any { it.isMe })
+        assertEquals(1, pitLeaders.first().rank)
+
+        val draftBoard = BaseballEngine.buildDraftRankings(base)
+        assertTrue(draftBoard.any { it.isMe })
+        assertTrue(draftBoard.first().ovr >= 65)
+
+        val (sponsored, sponsorMsg) = BaseballEngine.claimSponsorMission(base)
+        assertTrue(sponsored.sponsorMissionClaimed)
+        assertTrue(sponsored.fans >= base.fans + 1200)
+        assertTrue(sponsorMsg.isNotBlank())
+        assertTrue(sponsored.newsArchive.any { it.category == "스폰서십" })
+
+        val (allStarState, _) = BaseballEngine.runAllStarFanEvent(sponsored)
+        assertTrue(allStarState.allStarSelected)
+        assertTrue(allStarState.allStarFanVotes >= 45_000)
+
+        val (mentored, _) = BaseballEngine.runMentoringSession(allStarState.copy(resources = allStarState.resources.copy(hp = 50, condition = 40, motivation = 40), slumpScore = 3))
+        assertEquals(0, mentored.slumpScore)
+        assertEquals(100, mentored.resources.condition)
+        assertEquals(100, mentored.resources.motivation)
+        assertEquals(1, mentored.mentoringSessions)
+
+        val (futuresState, _) = BaseballEngine.toggleFuturesCallup(mentored)
+        assertTrue(futuresState.isFuturesLeague)
+
+        val (reinforced, _) = BaseballEngine.reinforceRosterAndChemistry(futuresState)
+        assertEquals(88, reinforced.teamChemistry)
+        assertEquals(4, reinforced.rosterReinforcements.size)
+
+        val (incState, _) = BaseballEngine.negotiateAgentClause(reinforced, "INCENTIVE")
+        assertTrue(incState.incentiveActive)
+        assertEquals(reinforced.player.salary + 30_000_000L, incState.player.salary)
+
+        val (optState, _) = BaseballEngine.negotiateAgentClause(incState, "OPTOUT")
+        assertTrue(optState.optOutUnlocked)
+
+        val (rested, _) = BaseballEngine.restPitchingRotation(optState.copy(pitcherFatigue = 50, pitcherRestDays = 0))
+        assertEquals(25, rested.pitcherFatigue)
+        assertEquals(2, rested.pitcherRestDays)
+
+        val (cycled, _) = BaseballEngine.cyclePitchingRole(rested)
+        assertEquals("RP", cycled.pitchingRole)
+
+        val (twoWay, _) = BaseballEngine.toggleTwoWayMode(cycled)
+        assertTrue(twoWay.twoWayEnabled)
+
+        val (awards, _) = BaseballEngine.claimPitchingTitles(twoWay)
+        assertTrue(awards.pitchingAwards.isNotEmpty())
+
+        val (retired, _) = BaseballEngine.designateRetiredNumber(awards)
+        assertNotNull(retired.retiredNumberLabel)
+        assertTrue(retired.hofScore >= awards.hofScore + 100)
+
+        val highlight = BaseballEngine.buildSeasonHighlightText(retired)
+        assertTrue(highlight.contains("THE ROOKIE"))
+
+        val world = BaseballEngine.getSortedWorldRankings(retired)
+        assertEquals(4, world.size)
+    }
+
+    @Test
+    fun v28CareerExpMediaDerbyRehabAndExpandedLeadersWorkCorrectly() {
+        val rng = Random(2828)
+        val base = BaseballEngine.createDefaultState(role = "batter", random = rng).copy(
+            stats = BaseballEngine.createDefaultState(role = "batter", random = rng).stats.mapValues { 72 },
+            resources = BaseballEngine.createDefaultState(role = "batter", random = rng).resources.copy(hp = 90),
+            seasonStats = com.example.data.PlayerSeasonStats(
+                games = 12,
+                pa = 48,
+                ab = 40,
+                hits = 15,
+                doubles = 3,
+                hr = 4,
+                sb = 5,
+                rbi = 12,
+                bb = 6,
+                wins = 4,
+                ipOuts = 66,
+                er = 6,
+                ha = 14,
+                bbPit = 5,
+                soPit = 26
+            )
+        )
+
+        // Hardcore EXP scaling (0.15x) & level progression
+        val (expGained, _) = BaseballEngine.gainHardcoreExp(base, 2000)
+        assertTrue(expGained.careerLevel >= 2 || expGained.careerExp > base.careerExp)
+
+        // Media interview updates publicOpinion, clubTrust, fans & news
+        val (afterHumble, humbleMsg) = BaseballEngine.conductMediaInterview(expGained, "HUMBLE")
+        assertEquals(expGained.mediaInterviewCount + 1, afterHumble.mediaInterviewCount)
+        assertTrue(afterHumble.clubTrust > expGained.clubTrust)
+        assertTrue(humbleMsg.contains("인터뷰"))
+
+        val (afterBold, _) = BaseballEngine.conductMediaInterview(afterHumble, "BOLD")
+        assertTrue(afterBold.fans > afterHumble.fans)
+
+        // Rivalry derby & rehab
+        val (afterDerby, derbyMsg) = BaseballEngine.playRivalryDerby(afterBold, rng)
+        assertTrue(derbyMsg.contains("라이벌"))
+        assertTrue(afterDerby.newsArchive.any { it.category == "라이벌전" })
+
+        val injured = afterDerby.copy(injuryWeeks = 3, resources = afterDerby.resources.copy(hp = 40))
+        val (rehabbed, rehabMsg) = BaseballEngine.rehabInjurySession(injured)
+        assertEquals(2, rehabbed.injuryWeeks)
+        assertTrue(rehabbed.resources.hp >= 48)
+        assertTrue(rehabMsg.contains("재활"))
+
+        // Expanded batter & pitcher ranking metrics
+        val batLeaders = BaseballEngine.buildLeagueBattingLeaders(base)
+        val meBat = batLeaders.first { it.isMe }
+        assertEquals(40, meBat.ab)
+        assertEquals(15, meBat.hits)
+        assertEquals(5, meBat.sb)
+        assertTrue(meBat.wrcPlus > 100)
+        assertTrue(meBat.war > 0.0)
+
+        val pitLeaders = BaseballEngine.buildLeaguePitchingLeaders(base.copy(player = base.player.copy(role = "pitcher")))
+        val mePit = pitLeaders.first { it.isMe }
+        assertTrue(mePit.ip.isNotBlank())
+        assertTrue(mePit.whip.isNotBlank())
+        assertTrue(mePit.k9.isNotBlank())
+        assertTrue(mePit.war > 0.0)
+    }
 }
-
-
-
-

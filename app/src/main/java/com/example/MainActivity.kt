@@ -187,7 +187,12 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onSelectSubTab = viewModel::switchRecordSubTab,
                             onSelectScope = viewModel::setRecordScope,
                             onOpenLeagueModal = viewModel::openLeagueModal,
-                            onOpenHallOfFame = viewModel::openHallOfFameModal
+                            onOpenHallOfFame = viewModel::openHallOfFameModal,
+                            standingsSubTab = uiState.standingsSubTab,
+                            onSelectStandingsSubTab = viewModel::setStandingsSubTab,
+                            onClaimPitchingTitles = viewModel::claimPitchingTitles,
+                            onDesignateRetiredNumber = viewModel::designateRetiredNumber,
+                            onToast = viewModel::showToast
                         )
                         MainTab.GOALS -> GoalsScreen(
                             state = state,
@@ -212,7 +217,12 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onOpenInfo = { viewModel.switchMainTab(MainTab.INFO) },
                             onOpenNews = viewModel::openNewsModal,
                             onOpenLeague = viewModel::openLeagueModal,
-                            onToast = viewModel::showToast
+                            onToast = viewModel::showToast,
+                            onClaimSponsorMission = viewModel::claimSponsorMission,
+                            onRunAllStarEvent = viewModel::runAllStarFanEvent,
+                            onConductMediaInterview = viewModel::conductMediaInterview,
+                            onPlayRivalryDerby = viewModel::playRivalryDerby,
+                            onRehabInjury = viewModel::rehabInjurySession
                         )
                         MainTab.INFO -> InfoScreen(
                             state = state,
@@ -235,13 +245,14 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onBuyEquipment = viewModel::buyEquipment,
                             onToggleEquipItem = viewModel::toggleEquipItem,
                             onBuyFacility = viewModel::buyFacility,
-                            onTrainCoreFacility = viewModel::runCoreFacilityTraining,
-                            onUpgradeCoreFacility = viewModel::upgradeCoreFacility,
-                            onBuyInvestment = viewModel::buyInvestment,
                             onRunFanEvent = viewModel::runFanEvent,
-                            onRunRomanceTraining = viewModel::runRomanceTrainingEvent,
-                            onRunPartTimeJob = viewModel::runPartTimeJob,
-                            onInteractBond = viewModel::interactWithBond
+                            onRunMentoring = viewModel::runMentoringSession,
+                            onToggleFuturesCallup = viewModel::toggleFuturesCallup,
+                            onReinforceRoster = viewModel::reinforceRosterAndChemistry,
+                            onNegotiateClause = viewModel::negotiateAgentClause,
+                            onRestRotation = viewModel::restPitchingRotation,
+                            onCyclePitchingRole = viewModel::cyclePitchingRole,
+                            onToggleTwoWay = viewModel::toggleTwoWayMode
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             state = state,

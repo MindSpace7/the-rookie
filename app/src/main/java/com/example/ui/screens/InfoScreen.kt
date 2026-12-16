@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,13 +57,14 @@ fun InfoScreen(
     onBuyEquipment: (String) -> Unit,
     onToggleEquipItem: (String) -> Unit,
     onBuyFacility: (String) -> Unit,
-    onTrainCoreFacility: (String) -> Unit,
-    onUpgradeCoreFacility: (String) -> Unit,
-    onBuyInvestment: (String) -> Unit,
     onRunFanEvent: (String) -> Unit,
-    onRunRomanceTraining: () -> Unit,
-    onRunPartTimeJob: (String) -> Unit,
-    onInteractBond: (String) -> Unit
+    onRunMentoring: () -> Unit = {},
+    onToggleFuturesCallup: () -> Unit = {},
+    onReinforceRoster: () -> Unit = {},
+    onNegotiateClause: (String) -> Unit = {},
+    onRestRotation: () -> Unit = {},
+    onCyclePitchingRole: () -> Unit = {},
+    onToggleTwoWay: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -73,15 +75,23 @@ fun InfoScreen(
             tabs = listOf(
                 InfoSubTab.STATS to "능력치",
                 InfoSubTab.SKILLS to "스킬",
-                InfoSubTab.ITEMS to "아이템",
-                InfoSubTab.BONDS to "교우"
+                InfoSubTab.ITEMS to "아이템"
             ),
             selected = subTab,
             onSelect = onSelectSubTab
         )
 
         when (subTab) {
-            InfoSubTab.STATS -> StatsSubContent(state = state)
+            InfoSubTab.STATS -> StatsSubContent(
+                state = state,
+                onRunMentoring = onRunMentoring,
+                onToggleFuturesCallup = onToggleFuturesCallup,
+                onReinforceRoster = onReinforceRoster,
+                onNegotiateClause = onNegotiateClause,
+                onRestRotation = onRestRotation,
+                onCyclePitchingRole = onCyclePitchingRole,
+                onToggleTwoWay = onToggleTwoWay
+            )
             InfoSubTab.SKILLS -> SkillsSubContent(
                 state = state,
                 mode = skillSubMode,
@@ -104,17 +114,7 @@ fun InfoScreen(
                 onBuyEquipment = onBuyEquipment,
                 onToggleEquipItem = onToggleEquipItem,
                 onBuyFacility = onBuyFacility,
-                onTrainCoreFacility = onTrainCoreFacility,
-                onUpgradeCoreFacility = onUpgradeCoreFacility,
-                onBuyInvestment = onBuyInvestment,
-                onRunFanEvent = onRunFanEvent,
-                onRunRomanceTraining = onRunRomanceTraining,
-                onRunPartTimeJob = onRunPartTimeJob
-            )
-            InfoSubTab.BONDS -> BondsSubContent(
-                state = state,
-                onInteractBond = onInteractBond,
-                onRunRomanceTraining = onRunRomanceTraining
+                onRunFanEvent = onRunFanEvent
             )
         }
     }
@@ -122,7 +122,14 @@ fun InfoScreen(
 
 @Composable
 private fun StatsSubContent(
-    state: GameState
+    state: GameState,
+    onRunMentoring: () -> Unit,
+    onToggleFuturesCallup: () -> Unit,
+    onReinforceRoster: () -> Unit,
+    onNegotiateClause: (String) -> Unit,
+    onRestRotation: () -> Unit,
+    onCyclePitchingRole: () -> Unit,
+    onToggleTwoWay: () -> Unit
 ) {
     val p = state.player
     val effStatsMap = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
@@ -255,11 +262,6 @@ private fun StatsSubContent(
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    val relLabel = if (!state.spouseName.isNullOrBlank()) {
-                        "${state.relationshipStatus} (${state.spouseName.substringBefore(" ")})"
-                    } else {
-                        state.relationshipStatus
-                    }
                     Surface(
                         color = Color(0xFF13101D),
                         shape = RoundedCornerShape(7.dp),
@@ -282,10 +284,41 @@ private fun StatsSubContent(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "💍 $relLabel",
+                                text = "커리어 Lv.${state.careerLevel}",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = if (state.relationshipStatus == "싱글") AccentCyan else Color(0xFFFB7185)
+                                fontFamily = JetBrainsMonoFamily,
+                                color = AccentLime
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        color = BgSub,
+                        shape = RoundedCornerShape(7.dp),
+                        border = BorderStroke(1.dp, BorderColor),
+                        modifier = Modifier.fillMaxWidth().testTag("info_v28_reputation_card")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "여론 ${state.publicOpinion} · 구단신뢰 ${state.clubTrust}",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = JetBrainsMonoFamily,
+                                color = AccentCyan
+                            )
+                            Text(
+                                text = "라이벌 ${state.rivalTeam} (${state.derbyWins}승) · ${if (state.injuryWeeks > 0) "재활 ${state.injuryWeeks}주" else "건강 양호"}",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (state.injuryWeeks > 0) AccentRed else TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -548,6 +581,183 @@ private fun StatsSubContent(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5. v27 코칭스태프 & 베테랑 멘토링
+        item {
+            SectionBox(borderColor = AccentLime.copy(alpha = 0.4f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("🎓 코칭스태프 & 베테랑 멘토링", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
+                        Text(
+                            text = "누적 ${state.mentoringSessions}회 · 슬럼프 해제, HP+15, 컨디션·동기 100% 및 핵심 능력 +1",
+                            fontSize = 10.sp,
+                            color = TextSecondary
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        onClick = onRunMentoring,
+                        color = AccentLime,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("mentoring_session_button")
+                    ) {
+                        Text(
+                            text = "1:1 멘토링",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Black,
+                            color = BgMain,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // 6. v26 2군 퓨처스 콜업 전환 · 구단 전력 보강 & 팀 케미스트리
+        item {
+            SectionBox(borderColor = AccentGold.copy(alpha = 0.45f)) {
+                Text("🤝 로스터 콜업 · 구단 전력 보강 & 팀 케미스트리", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
+                Spacer(Modifier.height(4.dp))
+                val boostPct = ((state.teamChemistry - 70).coerceAtLeast(0) * 0.7).roundToInt().coerceAtMost(25)
+                Text(
+                    text = "팀 케미스트리 ${state.teamChemistry}점 (단기전 전력 +$boostPct%) · 보강: ${if (state.rosterReinforcements.isEmpty()) "없음" else state.rosterReinforcements.joinToString(", ")}",
+                    fontSize = 10.sp,
+                    color = TextSecondary
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        onClick = onToggleFuturesCallup,
+                        color = Color(0xFF1B152B),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color(0xFF7C3AED)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("toggle_futures_button")
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = if (state.isFuturesLeague) "🚀 1군 콜업 승격" else "📉 2군(퓨처스) 조정",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFDDD6FE),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    Surface(
+                        onClick = onReinforceRoster,
+                        color = Color(0xFF1F1A10),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, AccentGold),
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("reinforce_roster_button")
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                text = "💎 구단 전력 보강",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = AccentGold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. v25~v27 에이전트 옵션 협상 & 투수 로테이션/이도류 관리
+        item {
+            SectionBox(borderColor = AccentCyan.copy(alpha = 0.45f)) {
+                Text("💼 에이전트 옵션 & 투수 로테이션/이도류 관리", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "계약 조항: ${state.agentClauseType} | 보직: ${state.pitchingRole} · 피로도 ${state.pitcherFatigue}% (휴식 ${state.pitcherRestDays}일) · 이도류 ${if (state.twoWayEnabled) "ON" else "OFF"}",
+                    fontSize = 10.sp,
+                    color = TextSecondary
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        onClick = { onNegotiateClause("INCENTIVE") },
+                        color = Color(0xFF122418),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, AccentLime.copy(alpha = 0.6f)),
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_incentive_button")
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                            Text("💰 인센티브 (+3천만)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime, maxLines = 1)
+                        }
+                    }
+                    Surface(
+                        onClick = { onNegotiateClause("OPTOUT") },
+                        color = Color(0xFF101D2A),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, AccentCyan.copy(alpha = 0.6f)),
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("agent_optout_button")
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                            Text("🌏 옵트아웃 (+400팬)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        onClick = onRestRotation,
+                        color = BgSub,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, BorderColor),
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("rest_rotation_button")
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                            Text("🩺 로테이션 휴식", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                        }
+                    }
+                    Surface(
+                        onClick = onCyclePitchingRole,
+                        color = BgSub,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, BorderColor),
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("cycle_pitch_role_button")
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                            Text("보직: ${state.pitchingRole}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = AccentGold, maxLines = 1)
+                        }
+                    }
+                    Surface(
+                        onClick = onToggleTwoWay,
+                        color = if (state.twoWayEnabled) Color(0xFF1A2812) else BgSub,
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, if (state.twoWayEnabled) AccentLime else BorderColor),
+                        modifier = Modifier.weight(1f).minimumInteractiveComponentSize().testTag("toggle_twoway_button")
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
+                            Text("⚡ 이도류 ${if (state.twoWayEnabled) "ON" else "OFF"}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = if (state.twoWayEnabled) AccentLime else TextSecondary, maxLines = 1)
                         }
                     }
                 }

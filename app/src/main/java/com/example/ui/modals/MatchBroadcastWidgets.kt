@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -384,7 +386,7 @@ private fun MiniDiamondGraphic(bases: List<Boolean>) {
 internal fun MatchLineupSplitPanel(
     sim: MatchSimState,
     isPitcherRole: Boolean = false,
-    modifier: Modifier = Modifier.fillMaxSize()
+    modifier: Modifier = Modifier.fillMaxWidth()
 ) {
     val oppPitcherShort = sim.oppPitcherName.substringAfterLast(" ").ifBlank { sim.oppPitcherName }
     val myPitcherRelieved = if (isPitcherRole) {
@@ -392,7 +394,9 @@ internal fun MatchLineupSplitPanel(
     } else {
         sim.myStaffPitches > 95
     }
-    val myActivePitcherName = if (myPitcherRelieved) "불펜 계투" else sim.myPitcherName
+    val bullpenPool = listOf("김택연", "박영현", "정해영")
+    val relieverName = bullpenPool[(sim.inning + sim.myStaffPitches / 10).coerceAtLeast(0) % bullpenPool.size]
+    val myActivePitcherName = if (myPitcherRelieved) "$relieverName (불펜)" else sim.myPitcherName
     val myActivePitchCount = if (isPitcherRole && !myPitcherRelieved) {
         sim.hero.pitches
     } else if (isPitcherRole && myPitcherRelieved) {
@@ -409,7 +413,7 @@ internal fun MatchLineupSplitPanel(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -574,6 +578,123 @@ private fun LineupColumn(
                     maxLines = 1,
                     softWrap = false
                 )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun TextBroadcastSection(
+    sim: MatchSimState,
+    isPitcherRole: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val activeCommentary = when {
+        sim.finished -> sim.lastPlayBanner
+        !sim.isBottom && isPitcherRole -> sim.pitcherLog
+        sim.isBottom && !isPitcherRole -> sim.batterLog
+        else -> sim.lastPlayBanner
+    }.ifBlank { "경기 상황 중계 대기 중" }
+
+    val halfInningText = "${sim.inning}회${if (sim.isBottom) "말" else "초"}"
+    val statusBadge = if (sim.finished) {
+        "경기 종료"
+    } else if (sim.isBottom) {
+        "$halfInningText · ${sim.myTeam} 공격"
+    } else {
+        "$halfInningText · ${sim.oppTeam} 공격"
+    }
+
+    Surface(
+        color = Color(0xFF090D16),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, Color(0xFF1E293B)),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("text_broadcast_section")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "📡 실시간 문자 중계",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = AccentCyan,
+                    maxLines = 1
+                )
+                Surface(
+                    color = Color(0xFF131B2E),
+                    shape = RoundedCornerShape(4.dp),
+                    border = BorderStroke(1.dp, Color(0xFF23304A))
+                ) {
+                    Text(
+                        text = statusBadge,
+                        fontSize = 8.5.sp,
+                        fontFamily = NumericFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        color = if (sim.finished) AccentLime else AccentGold,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+            Spacer(Modifier.height(3.dp))
+            Surface(
+                color = Color(0xFF111827),
+                shape = RoundedCornerShape(5.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "▶ $activeCommentary",
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                    fontFamily = NumericFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = AccentLime,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .testTag("text_broadcast_log_list"),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                items(sim.logs.asReversed()) { entry ->
+                    val (bgColor, textColor, weight) = when (entry.kind) {
+                        "score-event" -> Triple(Color(0x18FACC15), AccentGold, FontWeight.ExtraBold)
+                        "hero-event" -> Triple(Color(0x1438BDF8), AccentCyan, FontWeight.Bold)
+                        else -> Triple(Color.Transparent, Color(0xFFCBD5E1), FontWeight.Normal)
+                    }
+                    Surface(
+                        color = bgColor,
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = entry.text,
+                            fontSize = 9.5.sp,
+                            lineHeight = 13.sp,
+                            fontFamily = NumericFontFamily,
+                            fontWeight = weight,
+                            color = textColor,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.5.dp)
+                        )
+                    }
+                }
             }
         }
     }

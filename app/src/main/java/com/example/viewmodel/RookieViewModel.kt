@@ -19,7 +19,7 @@ import java.io.OutputStream
 enum class MainTab { RECORDS, GOALS, HOME, INFO, SETTINGS }
 enum class RecordSubTab { PERSONAL, GAMES, STANDINGS, AWARDS }
 enum class GoalSubTab { MISSION, TROPHY, QUEST }
-enum class InfoSubTab { STATS, SKILLS, ITEMS, BONDS }
+enum class InfoSubTab { STATS, SKILLS, ITEMS }
 enum class SkillSubMode { INVENTORY, GACHA, COMBINE }
 enum class ItemSubMode { EQUIP, FACILITY }
 
@@ -31,6 +31,7 @@ data class RookieV1UiState(
     val goalSubTab: GoalSubTab = GoalSubTab.MISSION,
     val infoSubTab: InfoSubTab = InfoSubTab.STATS,
     val recordScope: String = "season",
+    val standingsSubTab: String = "team",
     val questFilter: String = "active",
     val skillSubMode: SkillSubMode = SkillSubMode.INVENTORY,
     val skillFilterGrade: String = "ALL",
@@ -122,6 +123,11 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     fun setRecordScope(scope: String) {
         soundEngine.playClick()
         _uiState.update { it.copy(recordScope = scope) }
+    }
+
+    fun setStandingsSubTab(subTab: String) {
+        soundEngine.playClick()
+        _uiState.update { it.copy(standingsSubTab = subTab) }
     }
 
     fun setQuestFilter(filter: String) {
@@ -668,15 +674,21 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectAllCombinableCards() {
         soundEngine.playClick()
-        val allIds = _uiState.value.gameState.skills
+        val combinable = _uiState.value.gameState.skills
             .filter { !it.equipped && it.grade != "SS" }
-            .map { it.uid }
+        val allIds = combinable.map { it.uid }
         _uiState.update { it.copy(selectedCombineUids = allIds) }
         if (allIds.isEmpty()) {
             showToast("조합 가능한 미장착 카드가 없습니다.")
         } else {
-            val batches = allIds.size / 3
-            showToast("미장착 보유카드 ${allIds.size}장 전체 선택 완료! (${batches}회 일괄 조합 가능)")
+            val batches = combinable.groupBy { it.grade }.values.sumOf { it.size / 3 }
+            showToast(
+                if (batches > 0) {
+                    "미장착 보유카드 ${allIds.size}장 선택 (동일 등급 ${batches}회 일괄 조합 가능)"
+                } else {
+                    "미장착 카드 ${allIds.size}장 선택 (같은 등급 3장 모이면 조합 가능)"
+                }
+            )
         }
     }
 
@@ -962,6 +974,48 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         showToast("👔 ${next.player.team} 구단주 겸 감독 부임 완료! 2회차를 시작합니다.")
         persist(next)
     }
+
+    // ---- v25 ~ v27 신규 시스템 액션 ----
+
+    private fun applyV25EngineAction(
+        playLevelUp: Boolean = false,
+        action: (GameState) -> Pair<GameState, String>
+    ) {
+        val current = _uiState.value.gameState
+        val (next, msg) = action(current)
+        if (playLevelUp && next != current) soundEngine.playLevelUp() else soundEngine.playClick()
+        _uiState.update { it.copy(gameState = next) }
+        showToast(msg)
+        if (next != current) persist(next)
+    }
+
+    fun claimSponsorMission() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.claimSponsorMission(it) }
+
+    fun restPitchingRotation() = applyV25EngineAction { BaseballEngine.restPitchingRotation(it) }
+
+    fun toggleTwoWayMode() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.toggleTwoWayMode(it) }
+
+    fun cyclePitchingRole() = applyV25EngineAction { BaseballEngine.cyclePitchingRole(it) }
+
+    fun claimPitchingTitles() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.claimPitchingTitles(it) }
+
+    fun toggleFuturesCallup() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.toggleFuturesCallup(it) }
+
+    fun reinforceRosterAndChemistry() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.reinforceRosterAndChemistry(it) }
+
+    fun runAllStarFanEvent() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.runAllStarFanEvent(it) }
+
+    fun runMentoringSession() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.runMentoringSession(it) }
+
+    fun negotiateAgentClause(mode: String) = applyV25EngineAction(playLevelUp = true) { BaseballEngine.negotiateAgentClause(it, mode) }
+
+    fun designateRetiredNumber() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.designateRetiredNumber(it) }
+
+    fun conductMediaInterview(stance: String) = applyV25EngineAction(playLevelUp = true) { BaseballEngine.conductMediaInterview(it, stance) }
+
+    fun playRivalryDerby() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.playRivalryDerby(it) }
+
+    fun rehabInjurySession() = applyV25EngineAction(playLevelUp = true) { BaseballEngine.rehabInjurySession(it) }
 
     fun saveCurrentToSlot() {
         val current = _uiState.value.gameState
