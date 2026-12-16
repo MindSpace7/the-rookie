@@ -430,7 +430,7 @@ fun SectionBox(
         bottomColor = Color(0xFF0E121B),
         borderColor = borderColor,
         lipColor = Color(0xFF05070B),
-        lipDepth = 4.dp,
+        lipDepth = 3.dp,
         elevation = 7.dp,
         metallicStitch = true
     ) {
@@ -446,7 +446,7 @@ fun SectionBox(
                     center = Offset(size.width * 0.14f, 0f)
                 )
             }
-            Column(modifier = Modifier.fillMaxWidth().padding(14.dp), content = content)
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), content = content)
         }
     }
 }
@@ -468,8 +468,8 @@ fun <T> SubTabsBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEach { (key, label) ->

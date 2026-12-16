@@ -231,4 +231,92 @@ class CharacterCreationAndV26Test {
         assertEquals(20, otherPosRanking.size)
         assertTrue(otherPosRanking.none { it.isMe })
     }
+
+    @Test
+    fun poorSeasonStatsRankLowInDraftWhileEliteStatsRankTop() {
+        val poorBatState = BaseballEngine.createDefaultState(role = "batter", random = Random(41))
+            .let { st ->
+                st.copy(
+                    stats = st.stats.mapValues { 45 },
+                    seasonStats = st.seasonStats.copy(games = 12, ab = 48, hits = 7, hr = 0, rbi = 2, bb = 1) // .146 AVG
+                )
+            }
+        val poorBatDraft = BaseballEngine.buildDraftRankings(poorBatState)
+        val mePoorBat = poorBatDraft.first { it.isMe }
+        assertTrue("Poor batting stats (.146) should not rank top 10, got ${mePoorBat.rank}", mePoorBat.rank > 10)
+
+        val eliteBatState = poorBatState.copy(
+            stats = poorBatState.stats.mapValues { 78 },
+            seasonStats = poorBatState.seasonStats.copy(games = 14, ab = 48, hits = 22, hr = 6, rbi = 19, bb = 8) // .458 AVG, 6 HR
+        )
+        val eliteBatDraft = BaseballEngine.buildDraftRankings(eliteBatState)
+        val meEliteBat = eliteBatDraft.first { it.isMe }
+        assertTrue("Elite batting stats should rank top 3, got ${meEliteBat.rank}", meEliteBat.rank <= 3)
+
+        val poorPitState = BaseballEngine.createDefaultState(role = "pitcher", pos = "우완 오버", random = Random(42))
+            .let { st ->
+                st.copy(
+                    stats = st.stats.mapValues { 45 },
+                    seasonStats = st.seasonStats.copy(games = 6, ipOuts = 60, er = 18, ha = 34, bbPit = 16, wins = 0, losses = 4, soPit = 9) // ERA 8.10
+                )
+            }
+        val poorPitDraft = BaseballEngine.buildDraftRankings(poorPitState)
+        val mePoorPit = poorPitDraft.first { it.isMe }
+        assertTrue("Poor pitching stats (ERA 8.10) should not rank top 10, got ${mePoorPit.rank}", mePoorPit.rank > 10)
+    }
+
+    @Test
+    fun leagueLeaderboardsDefaultSortAndSupportMultiColumnSorting() {
+        val batState = BaseballEngine.createDefaultState(role = "batter", random = Random(51))
+            .let { st ->
+                st.copy(seasonStats = st.seasonStats.copy(games = 20, ab = 80, hits = 28, hr = 5, rbi = 18, runs = 16, sb = 7, bb = 9))
+            }
+        val byAvg = BaseballEngine.buildLeagueBattingLeaders(batState) // default AVG desc
+        assertEquals((1..byAvg.size).toList(), byAvg.map { it.rank })
+        for (i in 0 until byAvg.size - 1) {
+            assertTrue(byAvg[i].avg.toDouble() >= byAvg[i + 1].avg.toDouble())
+        }
+
+        val byHrDesc = BaseballEngine.buildLeagueBattingLeaders(batState, sortBy = "hr", ascending = false)
+        assertEquals((1..byHrDesc.size).toList(), byHrDesc.map { it.rank })
+        for (i in 0 until byHrDesc.size - 1) {
+            assertTrue(byHrDesc[i].hr >= byHrDesc[i + 1].hr)
+        }
+
+        val byRbiAsc = BaseballEngine.buildLeagueBattingLeaders(batState, sortBy = "rbi", ascending = true)
+        for (i in 0 until byRbiAsc.size - 1) {
+            assertTrue(byRbiAsc[i].rbi <= byRbiAsc[i + 1].rbi)
+        }
+
+        val pitState = BaseballEngine.createDefaultState(role = "pitcher", pos = "우완 오버", random = Random(52))
+            .let { st ->
+                st.copy(seasonStats = st.seasonStats.copy(games = 12, ipOuts = 90, er = 12, wins = 4, losses = 1, saves = 1, holds = 2, soPit = 35, runsAllowed = 13, hbpPit = 2))
+            }
+        val byEra = BaseballEngine.buildLeaguePitchingLeaders(pitState) // default ERA asc
+        assertEquals((1..byEra.size).toList(), byEra.map { it.rank })
+        for (i in 0 until byEra.size - 1) {
+            assertTrue(byEra[i].era.toDouble() <= byEra[i + 1].era.toDouble())
+        }
+
+        val bySoDesc = BaseballEngine.buildLeaguePitchingLeaders(pitState, sortBy = "so", ascending = false)
+        for (i in 0 until bySoDesc.size - 1) {
+            assertTrue(bySoDesc[i].so >= bySoDesc[i + 1].so)
+        }
+    }
+
+    @Test
+    fun handednessCatalogAndPlatoonLogicSupportSwitchAndLeftBat() {
+        assertTrue("우투좌타" in GameCatalog.BATTING_THROWING_PITCHER)
+        assertTrue("우투양타" in GameCatalog.BATTING_THROWING_PITCHER)
+        assertTrue("우투양타" in GameCatalog.BATTING_THROWING_BATTER)
+        assertTrue("우투좌타" in GameCatalog.BATTING_THROWING_BATTER)
+
+        val eff = mapOf("contact" to 60, "vsRHP" to 60, "vsLHP" to 60)
+        val switchVsL = com.example.engine.MatchEngine.computePlatoonAdjustedVsScore(eff, "우투양타", oppPitcherIsLefty = true)
+        val switchVsR = com.example.engine.MatchEngine.computePlatoonAdjustedVsScore(eff, "우투양타", oppPitcherIsLefty = false)
+        val leftBatVsR = com.example.engine.MatchEngine.computePlatoonAdjustedVsScore(eff, "우투좌타", oppPitcherIsLefty = false)
+        val leftBatVsL = com.example.engine.MatchEngine.computePlatoonAdjustedVsScore(eff, "우투좌타", oppPitcherIsLefty = true)
+        assertTrue("Switch hitter should always keep positive bonus", switchVsL > 60.0 && switchVsR > 60.0)
+        assertTrue("우투좌타 should perform better vs RHP than vs LHP", leftBatVsR > leftBatVsL)
+    }
 }

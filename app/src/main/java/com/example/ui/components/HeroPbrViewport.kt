@@ -450,20 +450,20 @@ fun HeroPbrViewport(
                     // Side HUD negative-space vignette + top/bottom contrast scrim
                     drawRect(
                         brush = Brush.horizontalGradient(
-                            0.0f to Color(0xC804070D),
-                            0.24f to Color(0x78050912),
-                            0.36f to Color.Transparent,
-                            0.64f to Color.Transparent,
-                            0.76f to Color(0x78050912),
-                            1.0f to Color(0xC804070D)
+                            0.0f to Color(0xDB04070D),
+                            0.25f to Color(0x94050912),
+                            0.38f to Color.Transparent,
+                            0.62f to Color.Transparent,
+                            0.75f to Color(0x94050912),
+                            1.0f to Color(0xDB04070D)
                         )
                     )
                     drawRect(
                         brush = Brush.verticalGradient(
-                            0.0f to Color(0xA603060B),
-                            0.14f to Color.Transparent,
-                            0.74f to Color.Transparent,
-                            1.0f to Color(0xD804070D)
+                            0.0f to Color(0xBD03060B),
+                            0.16f to Color.Transparent,
+                            0.72f to Color.Transparent,
+                            1.0f to Color(0xEB04070D)
                         )
                     )
 
@@ -512,9 +512,10 @@ fun HeroPbrViewport(
                     )
                 }
 
-                val chestAnchor = if (pitcherMode) cropFrame.pointPx(0.602f, 0.510f) else cropFrame.pointPx(0.452f, 0.650f)
-                val chestBadgeDp = with(density) { (cropFrame.imgHeightPx * 0.086f).toDp() }
-                    .coerceIn(17.dp, 27.dp)
+                // Sleeve emblem anchored on upper arm between biceps & triceps
+                val chestAnchor = if (pitcherMode) cropFrame.pointPx(0.735f, 0.595f) else cropFrame.pointPx(0.472f, 0.675f)
+                val chestBadgeDp = with(density) { (cropFrame.imgHeightPx * 0.080f).toDp() }
+                    .coerceIn(16.dp, 25.dp)
                 val chestBadgeHalfPx = with(density) { (chestBadgeDp * 0.5f).toPx() }
 
                 Box(
@@ -527,11 +528,11 @@ fun HeroPbrViewport(
                         }
                         .graphicsLayer {
                             if (!pitcherMode) {
-                                rotationY = -14f
-                                rotationZ = -2f
+                                rotationY = -12f
+                                rotationZ = -8f
                             } else {
-                                rotationY = 12f
-                                rotationZ = 2f
+                                rotationY = 20f
+                                rotationZ = 14f
                             }
                         }
                         .testTag("hero_chest_crest")
@@ -542,56 +543,6 @@ fun HeroPbrViewport(
                         showBanner = false,
                         variant = CrestVariant.CARD_MARK,
                         role = role
-                    )
-                }
-
-                val numAnchor = if (pitcherMode) cropFrame.pointPx(0.392f, 0.525f) else cropFrame.pointPx(0.448f, 0.775f)
-                val numText = jerseyNumber.toString()
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                x = (numAnchor.x - 14f).roundToInt(),
-                                y = (numAnchor.y - 12f).roundToInt()
-                            )
-                        }
-                        .graphicsLayer {
-                            if (!pitcherMode) {
-                                rotationY = -14f
-                            } else {
-                                rotationY = -10f
-                            }
-                        }
-                        .testTag("hero_jersey_number")
-                ) {
-                    Text(
-                        text = numText,
-                        style = TextStyle(
-                            color = Color(0xCC03050A),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = SportsSerifFontFamily
-                        ),
-                        modifier = Modifier.offset(1.2.dp, 1.2.dp)
-                    )
-                    Text(
-                        text = numText,
-                        style = TextStyle(
-                            color = clubSecondary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = SportsSerifFontFamily
-                        ),
-                        modifier = Modifier.offset(0.5.dp, 0.5.dp)
-                    )
-                    Text(
-                        text = numText,
-                        style = TextStyle(
-                            color = clubPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = SportsSerifFontFamily
-                        )
                     )
                 }
             }

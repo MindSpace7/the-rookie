@@ -181,8 +181,8 @@ private fun StatsSubContent(
         modifier = Modifier
             .fillMaxSize()
             .testTag("info_stats_lazy_column"),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         // 1. v18 재구성된 컴팩트 기본정보 카드 (profile-compact-card)
         item {
@@ -255,8 +255,8 @@ private fun StatsSubContent(
                         }
                         val ovrBadge = getSubdividedStatGrade(ovr)
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("종합 OVR", fontSize = 9.5.sp, color = TextMuted)
-                            Spacer(Modifier.height(2.dp))
+                            Text("종합 OVR", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color(0xFFE5EAF5))
+                            Spacer(Modifier.height(1.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -294,7 +294,7 @@ private fun StatsSubContent(
                         }
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(5.dp))
 
                     val metaRows = listOf(
                         listOf(
@@ -310,8 +310,8 @@ private fun StatsSubContent(
                     )
                     metaRows.forEachIndexed { rIdx, rowItems ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = if (rIdx == 0) 6.dp else 0.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier.fillMaxWidth().padding(bottom = if (rIdx == 0) 3.dp else 0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             rowItems.forEachIndexed { cIdx, (label, value) ->
                                 val isHighlight = rIdx == 1 && cIdx == 2
@@ -333,7 +333,7 @@ private fun StatsSubContent(
                                             else Modifier
                                         )
                                 ) {
-                                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+                                    Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
                                         Text(
                                             text = label,
                                             fontSize = 9.sp,
@@ -341,7 +341,7 @@ private fun StatsSubContent(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Spacer(Modifier.height(2.dp))
+                                        Spacer(Modifier.height(1.dp))
                                         Text(
                                             text = if (isHighlight) "$value ▸" else value,
                                             fontSize = 10.5.sp,
@@ -356,7 +356,7 @@ private fun StatsSubContent(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(4.dp))
                     Surface3D(
                         cornerRadius = 9.dp,
                         topColor = Color(0xFF2D162E),
@@ -369,7 +369,7 @@ private fun StatsSubContent(
                         modifier = Modifier.fillMaxWidth().testTag("info_fandom_tier_card")
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -393,7 +393,7 @@ private fun StatsSubContent(
                         }
                     }
 
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Surface3D(
                         cornerRadius = 9.dp,
                         topColor = Color(0xFF142438),
@@ -406,7 +406,7 @@ private fun StatsSubContent(
                         modifier = Modifier.fillMaxWidth().testTag("info_v28_reputation_card")
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -454,11 +454,11 @@ private fun StatsSubContent(
                     Text("🔬 세부 능력치 (8항목 정밀 수치)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                     Text("실시간 반영", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8))
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 subItems.chunked(2).forEachIndexed { idx, pair ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = if (idx < 3) 6.dp else 0.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth().padding(bottom = if (idx < 3) 3.dp else 0.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         pair.forEach { (label, value) ->
                             val animRatio by animateFloatAsState(
@@ -479,12 +479,12 @@ private fun StatsSubContent(
                                         color = if (value >= 70) Color(0xFF38BDF8) else Color(0xFF7DD3FC)
                                     )
                                 }
-                                Spacer(Modifier.height(3.dp))
+                                Spacer(Modifier.height(1.5.dp))
                                 ProgressBar3D(
                                     progress = animRatio,
                                     fillColors = listOf(Color(0xFF0284C7), Color(0xFF38BDF8)),
-                                    height = 7.dp,
-                                    cornerRadius = 4.dp,
+                                    height = 6.dp,
+                                    cornerRadius = 3.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -533,8 +533,8 @@ private fun StatsSubContent(
         } else {
             item {
                 SectionBox(borderColor = AccentIndigo.copy(alpha = 0.55f)) {
-                    Text("구종", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = AccentIndigo)
-                    Spacer(Modifier.height(10.dp))
+                    Text("구종", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentIndigo)
+                    Spacer(Modifier.height(4.dp))
                     state.pitches.forEach { pt ->
                         Surface3D(
                             cornerRadius = 10.dp,
@@ -542,12 +542,12 @@ private fun StatsSubContent(
                             bottomColor = Color(0xFF101320),
                             borderColor = AccentIndigo.copy(alpha = 0.55f),
                             lipColor = Color(0xFF060810),
-                            lipDepth = 3.dp,
+                            lipDepth = 2.5.dp,
                             elevation = 4.dp,
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 3.dp)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -629,12 +629,12 @@ private fun StatGroupBox(
             Text(title, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = accentColor)
             if (rightNote.isNotEmpty()) Text(rightNote, fontSize = 10.sp, color = TextSecondary)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(2.dp))
         // Compact yearly growth color legend row: baseline is always previous year (yearStartStats)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accentColor))
@@ -645,8 +645,8 @@ private fun StatGroupBox(
                 Text("올해", fontSize = 9.sp, color = CurrentYearGrowthColor, fontWeight = FontWeight.Bold)
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        Spacer(Modifier.height(3.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.5.dp)) {
             defs.forEach { def ->
                 val baseVal = (state.stats[def.key] ?: 20).coerceIn(1, 100)
                 val eff = effStatsMap[def.key] ?: baseVal
@@ -682,16 +682,16 @@ private fun StatGroupBox(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
-                        modifier = Modifier.width(104.dp),
+                        modifier = Modifier.width(100.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 34.dp, height = 22.dp)
+                                .size(width = 32.dp, height = 19.dp)
                                 .background(gradeBadge.bgColor, RoundedCornerShape(5.dp))
                                 .border(1.5.dp, gradeBadge.color, RoundedCornerShape(5.dp)),
                             contentAlignment = Alignment.Center
@@ -699,8 +699,8 @@ private fun StatGroupBox(
                             Text(
                                 text = gradeBadge.grade,
                                 style = TextStyle(
-                                    fontSize = 10.5.sp,
-                                    lineHeight = 10.5.sp,
+                                    fontSize = 10.sp,
+                                    lineHeight = 10.sp,
                                     fontWeight = FontWeight.Black,
                                     fontFamily = JetBrainsMonoFamily,
                                     color = gradeBadge.color,
@@ -724,14 +724,14 @@ private fun StatGroupBox(
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         YearlySegmentedBar3D(
                             baseRatio = animOriginRatio,
                             yearlySegments = segments,
                             bonusRatio = (equipBonus / 100f).coerceAtLeast(0f),
                             baseColors = barGradient,
-                            height = 11.dp,
+                            height = 10.dp,
                             cornerRadius = 5.dp,
                             modifier = Modifier.weight(0.76f)
                         )

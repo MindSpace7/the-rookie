@@ -203,7 +203,7 @@ fun SettingsScreen(
                             "현재 OVR $curOvr · 세계 최상위 리그 소속"
                         },
                         fontSize = 9.5.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Black,
                         color = if (nextTrack != null && curOvr >= nextTrack.reqOvr) AccentLime else AccentGold
                     )
                 }

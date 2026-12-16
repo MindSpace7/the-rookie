@@ -35,8 +35,8 @@ val YearlyGrowthPalette = listOf(
 val CurrentYearGrowthColor = Color(0xFFB4F51E)
 
 val TextPrimary = Color(0xFFF5F7FA)
-val TextSecondary = Color(0xFF8E95A5)
-val TextMuted = Color(0xFF525866)
+val TextSecondary = Color(0xFFC4CCD9)
+val TextMuted = Color(0xFF919CB0)
 
 // 3D Depth & Bevel Tokens
 val Surface3DTop = Color(0xFF212738)

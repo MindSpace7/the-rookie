@@ -730,7 +730,8 @@ object MatchEngine {
         val launchAngle = eff["launchAngle"] ?: pow
         val spd = eff["speed"] ?: 20
         val reaction = eff["reaction"] ?: con
-        val vsRight = eff["vsRHP"] ?: con
+        val oppPitcherIsLefty = resolveOppPitcherIsLefty(m.oppTeam, m.oppPitcherPitches, m.inning, m.homeBatterIdx, random)
+        val vsMatchup = computePlatoonAdjustedVsScore(eff, p.battingThrowing, oppPitcherIsLefty)
         val rng = eff["range"] ?: 20
         val hnd = eff["handling"] ?: 20
         val vel = eff["velocity"] ?: 20
@@ -793,9 +794,10 @@ object MatchEngine {
             random = random
         )
 
-        val batCore = con * 0.34 + pow * 0.24 + eye * 0.18 + patience * 0.08 + reaction * 0.08 + vsRight * 0.08
+        val batCore = con * 0.34 + pow * 0.24 + eye * 0.18 + patience * 0.08 + reaction * 0.08 + vsMatchup * 0.08
         val oppPitCore = m.oppPitcherVel * 0.50 + m.oppPitcherCtrl * 0.50
-        val myPitCore = vel * 0.30 + ctrl * 0.26 + kStat * 0.18 + mov * 0.14 + breaking * 0.12
+        val pitcherHandBonus = computePitcherHandednessEdge(p.battingThrowing)
+        val myPitCore = vel * 0.30 + ctrl * 0.26 + kStat * 0.18 + mov * 0.14 + breaking * 0.12 + pitcherHandBonus
 
         val skillBias = if (p.role == "batter" && !isPitchingHalf) {
             ((batCore - oppPitCore) * 0.0036).coerceIn(-0.12, 0.13) + formBonus
@@ -1262,7 +1264,8 @@ object MatchEngine {
                     oppTeamOvr = m.oppTeamOvr,
                     formBonus = formBonus,
                     tiredPenalty = tiredPenalty,
-                    delivery = lastDelivery
+                    delivery = lastDelivery,
+                    battingThrowing = p.battingThrowing
                 )
                 val kProb = probs.kProb
                 val bbProb = probs.bbProb
@@ -1520,13 +1523,16 @@ object MatchEngine {
                 val hasRisp = m.bases[1] || m.bases[2]
 
                 val reaction = eff["reaction"] ?: (eff["contact"] ?: 20)
+                val oppIsLefty = resolveOppPitcherIsLefty(m.oppTeam, m.oppPitcherPitches, m.inning, m.homeBatterIdx, random)
                 val probs = computeBatterMatchupProbs(
                     eff = eff,
                     oppPitcherVel = m.oppPitcherVel,
                     oppPitcherCtrl = m.oppPitcherCtrl,
                     formBonus = formBonus,
                     hasRisp = hasRisp,
-                    delivery = lastDelivery
+                    delivery = lastDelivery,
+                    battingThrowing = p.battingThrowing,
+                    oppPitcherIsLefty = oppIsLefty
                 )
                 val bbProb = probs.bbProb
                 val hrProb = probs.hrProb
@@ -2413,13 +2419,52 @@ object MatchEngine {
     fun computeFormBonus(condition: Int, motivation: Int): Double =
         ((condition - 50) * 0.0020 + (motivation - 50) * 0.0018).coerceIn(-0.14, 0.19)
 
+    fun resolveOppPitcherIsLefty(
+        oppTeam: String,
+        oppPitchCount: Int,
+        inning: Int,
+        batterIdx: Int,
+        random: Random = Random.Default
+    ): Boolean {
+        val hash = (oppTeam.hashCode() * 31 + inning * 17 + (oppPitchCount / 30) * 7 + batterIdx) and 0x7fffffff
+        // 약 28% 확률로 좌완 투수 상대 (구원 등판 구간에는 변동)
+        return ((hash + random.nextInt(100)) % 100) < 28
+    }
+
+    fun computePlatoonAdjustedVsScore(
+        eff: Map<String, Int>,
+        battingThrowing: String,
+        oppPitcherIsLefty: Boolean
+    ): Double {
+        val con = eff["contact"] ?: 20
+        val vsR = (eff["vsRHP"] ?: con).toDouble()
+        val vsL = (eff["vsLHP"] ?: con).toDouble()
+        return when (battingThrowing) {
+            // 스위치히터(우투양타): 상대 투수 손에 맞춰 유리한 타석 선택 -> 좌/우 중 높은 능력치 + 스위치 보정
+            "우투양타" -> max(vsR, vsL) + 4.0
+            // 좌타(우투좌타/좌투좌타): 우완 상대 유리(+3), 좌완 상대 불리(-2)
+            "우투좌타", "좌투좌타" -> if (oppPitcherIsLefty) vsL - 2.0 else vsR + 3.0
+            // 우타(우투우타): 좌완 상대 유리(+3), 우완 상대 기본(+0)
+            else -> if (oppPitcherIsLefty) vsL + 3.0 else vsR
+        }
+    }
+
+    fun computePitcherHandednessEdge(battingThrowing: String): Double = when (battingThrowing) {
+        "좌투좌타" -> 2.0 // 좌완 희소성·디셉션 보정
+        "우투양타" -> 1.5 // 투타 겸업 밸런스 유연성
+        "우투좌타" -> 1.0 // 우투·좌타 체형 밸런스
+        else -> 0.5
+    }
+
     fun computeBatterMatchupProbs(
         eff: Map<String, Int>,
         oppPitcherVel: Int,
         oppPitcherCtrl: Int,
         formBonus: Double = 0.0,
         hasRisp: Boolean = false,
-        delivery: PitchDelivery? = null
+        delivery: PitchDelivery? = null,
+        battingThrowing: String = "우투우타",
+        oppPitcherIsLefty: Boolean = false
     ): BatterMatchupProbs {
         val con = eff["contact"] ?: 20
         val pow = eff["power"] ?: 20
@@ -2429,9 +2474,9 @@ object MatchEngine {
         val launch = eff["launchAngle"] ?: pow
         val clutch = eff["clutch"] ?: 20
         val reaction = eff["reaction"] ?: con
-        val vsRhp = eff["vsRHP"] ?: con
+        val vsPlatoon = computePlatoonAdjustedVsScore(eff, battingThrowing, oppPitcherIsLefty)
         val rispBonus = if (hasRisp) ((clutch - 45.0) * 0.08).coerceIn(-1.5, 4.5) else 0.0
-        val myBatScore = con * 0.33 + pow * 0.24 + eye * 0.16 + patience * 0.06 + reaction * 0.06 + vsRhp * 0.06 + clutch * 0.09 + rispBonus
+        val myBatScore = con * 0.33 + pow * 0.24 + eye * 0.16 + patience * 0.06 + reaction * 0.06 + vsPlatoon * 0.06 + clutch * 0.09 + rispBonus
         val oppPitScore = oppPitcherVel * 0.50 + oppPitcherCtrl * 0.50
         val delta = myBatScore - oppPitScore
 
@@ -2485,7 +2530,8 @@ object MatchEngine {
         oppTeamOvr: Int,
         formBonus: Double = 0.0,
         tiredPenalty: Double = 0.0,
-        delivery: PitchDelivery? = null
+        delivery: PitchDelivery? = null,
+        battingThrowing: String = "우투우타"
     ): PitcherMatchupProbs {
         val vel = eff["velocity"] ?: 20
         val ctrl = eff["control"] ?: 20
@@ -2496,7 +2542,8 @@ object MatchEngine {
         val gbStat = eff["gbRate"] ?: mov
         val hrSup = eff["hrSuppress"] ?: 20
         val hitSup = eff["hitSuppress"] ?: ((mov + ctrl) / 2)
-        val myPitScore = vel * 0.28 + ctrl * 0.24 + kStat * 0.17 + mov * 0.13 + breaking * 0.08 + pitchCtrl * 0.05 + gbStat * 0.05
+        val handEdge = computePitcherHandednessEdge(battingThrowing)
+        val myPitScore = vel * 0.28 + ctrl * 0.24 + kStat * 0.17 + mov * 0.13 + breaking * 0.08 + pitchCtrl * 0.05 + gbStat * 0.05 + handEdge
         val oppBatScore = oppTeamOvr.toDouble()
         val delta = myPitScore - oppBatScore
 

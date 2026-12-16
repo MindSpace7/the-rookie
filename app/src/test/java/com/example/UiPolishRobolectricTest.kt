@@ -48,7 +48,7 @@ class UiPolishRobolectricTest {
         assertEquals(0, composeTestRule.onAllNodesWithTag("hero_pbr_pitcher").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("hero_cap_crest").assertIsDisplayed()
         composeTestRule.onNodeWithTag("hero_chest_crest").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("hero_jersey_number").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("hero_jersey_number").fetchSemanticsNodes().size)
 
         // 1. Home viewport badges & national ranking popup (Top 20 + My Character)
         composeTestRule.onNodeWithTag("home_league_pill").assertIsDisplayed()
@@ -110,6 +110,25 @@ class UiPolishRobolectricTest {
         assertEquals(0, composeTestRule.onAllNodesWithTag("hero_pbr_batter").fetchSemanticsNodes().size)
         composeTestRule.onNodeWithTag("hero_cap_crest").assertIsDisplayed()
         composeTestRule.onNodeWithTag("hero_chest_crest").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("hero_jersey_number").assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("hero_jersey_number").fetchSemanticsNodes().size)
+
+        // 5. Records screen: sortable batter & pitcher leaderboard headers
+        composeTestRule.onNodeWithTag("nav_records").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("순위").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("standings_chip_batter").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("sort_bat_avg").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sort_bat_rbi").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("sort_bat_hr").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("standings_chip_pitcher").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("sort_pit_era").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("sort_pit_so").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
     }
 }

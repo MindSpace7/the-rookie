@@ -163,12 +163,12 @@ fun GoalsScreen(
             metallicStitch = claimableCount > 0,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 5.dp)
+                .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -244,8 +244,8 @@ fun GoalsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("goals_lazy_column"),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             // 이달의 미션 & 시즌 목표 (및 현재 서브탭 메인 목록) 최상단 배치
             when (subTab) {
@@ -415,10 +415,10 @@ fun GoalsScreen(
                     glowColor = AccentSky,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 4.dp)
+                        .padding(vertical = 1.dp)
                         .testTag("goals_milestones_card")
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -438,8 +438,8 @@ fun GoalsScreen(
                                 fontFamily = JetBrainsMonoFamily
                             )
                         }
-                        Spacer(Modifier.height(5.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Spacer(Modifier.height(3.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             milestones.forEach { (label, done, progress) ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -449,7 +449,7 @@ fun GoalsScreen(
                                     Text(
                                         text = "${if (done) "✅" else "⬜"} $label",
                                         fontSize = 10.sp,
-                                        fontWeight = if (done) FontWeight.Bold else FontWeight.Medium,
+                                        fontWeight = if (label.contains("OVR")) FontWeight.Black else if (done) FontWeight.Bold else FontWeight.Medium,
                                         color = if (done) AccentLime else Color(0xFFE5E7EB),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -459,7 +459,7 @@ fun GoalsScreen(
                                     Text(
                                         text = if (done) "달성!" else progress,
                                         fontSize = 9.5.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = if (progress.contains("OVR")) FontWeight.Black else FontWeight.Bold,
                                         color = if (done) AccentLime else TextSecondary,
                                         fontFamily = JetBrainsMonoFamily
                                     )
@@ -517,12 +517,12 @@ fun GoalsScreen(
                     metallicStitch = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 4.dp)
+                        .padding(bottom = 1.dp)
                         .testTag("goals_career_countdown_card")
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -594,12 +594,12 @@ fun GoalsScreen(
                     glowColor = AccentIndigo,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 4.dp)
+                        .padding(bottom = 1.dp)
                         .testTag("goals_one_time_missions_achievements_card")
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -617,7 +617,7 @@ fun GoalsScreen(
                         roleAchievements.chunked(2).forEach { pair ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 pair.forEach { ach ->
                                     val unlocked = ach.id in state.unlockedAchievementIds
@@ -643,7 +643,7 @@ fun GoalsScreen(
                                             .testTag("hardcore_ach_${ach.id}"),
                                         onClick = { onUnlockHardcoreAchievement(ach.id) }
                                     ) {
-                                        Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)) {
+                                        Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
                                             Text(
                                                 text = "${if (unlocked) "✅" else if (ready) "🎁" else "🔒"} ${ach.title}",
                                                 fontSize = 9.5.sp,
@@ -699,7 +699,7 @@ private fun CompactGoalRow(
         perspectiveTiltX = if (highlight) -0.8f else 0f,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.5.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -752,7 +752,7 @@ private fun CompactGoalRow(
                     onClick = onAction
                 )
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
             ProgressBar3D(
                 progress = pct / 100f,
                 fillColors = if (highlight) listOf(Color(0xFFFDE68A), AccentGold) else listOf(tagColor.copy(alpha = 0.75f), tagColor),

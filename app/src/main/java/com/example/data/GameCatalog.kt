@@ -538,7 +538,7 @@ object GameCatalog {
     )
 
     val BATTING_THROWING_BATTER = listOf("우투우타", "우투좌타", "좌투좌타", "우투양타")
-    val BATTING_THROWING_PITCHER = listOf("우투우타", "우투좌타", "좌투좌타")
+    val BATTING_THROWING_PITCHER = listOf("우투우타", "우투좌타", "좌투좌타", "우투양타")
 
     val PITCHER_TRAIT_POOL: List<RoleTraitDefinition> = listOf(
         RoleTraitDefinition("p_drk", "pitcher", "닥터K", "SS", "탈삼진 +5 · 구위 +3 · 제구 +1", mapOf("kRate" to 5, "movement" to 3, "control" to 1)),

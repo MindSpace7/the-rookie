@@ -190,6 +190,7 @@ fun RetirementModal(
                                     "• HOF 헌액 점수: ${hofScore}pt / 300pt\n" +
                                     "• 에이징 커브: 38세 이후 매년 신체 능력이 하락하지만, 50세 이상이라도 리그 평균 OVR($reqAvgOvr)+ 유지 시 현역 연장 협상이 가능합니다.",
                                 fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = Color(0xFFE2E8F0),
                                 lineHeight = 19.sp
                             )
@@ -254,6 +255,7 @@ fun RetirementModal(
                                 Text(
                                     text = "에이징 커브로 인해 현재 OVR($ovr)이 ${league.name} 평균($reqAvgOvr)에 미치지 못해 구단이 명예 은퇴식을 제안했습니다.",
                                     fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = TextSecondary,
                                     lineHeight = 18.sp
                                 )

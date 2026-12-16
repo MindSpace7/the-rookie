@@ -1,7 +1,5 @@
 package com.example.ui.modals
 
-import android.app.Activity
-import android.view.WindowManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -44,14 +42,6 @@ fun MatchSimulationModal(
     onSkipToEnd: () -> Unit,
     onClose: () -> Unit
 ) {
-    val context = LocalContext.current
-    DisposableEffect(Unit) {
-        val window = (context as? Activity)?.window
-        window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
     FullScreenModalOverlay(backgroundColor = Color(0xF5050608)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Compact Header
@@ -268,11 +258,21 @@ fun CreatePlayerModal(
     ) -> Unit,
     onDeleteCharacterClick: () -> Unit = {}
 ) {
-    fun rollHeightWeight(r: String, rng: kotlin.random.Random): Pair<Int, Int> {
-        val h = if (r == "pitcher") rng.nextInt(176, 198) else rng.nextInt(170, 194)
-        val bmiTarget = 20.4 + rng.nextDouble() * 7.0
-        val w = (bmiTarget * (h / 100.0) * (h / 100.0)).roundToInt().coerceIn(62, 108)
-        return h to w
+    fun rollBodyOptions(r: String, rng: kotlin.random.Random): List<Pair<Int, Int>> {
+        val templates = if (r == "pitcher") {
+            listOf(
+                rng.nextInt(188, 197) to rng.nextInt(88, 100), // 장신·거구/힘형
+                rng.nextInt(174, 181) to rng.nextInt(65, 74),  // 경량·기교형
+                rng.nextInt(180, 187) to rng.nextInt(76, 84)   // 균형형
+            )
+        } else {
+            listOf(
+                rng.nextInt(186, 194) to rng.nextInt(87, 98),  // 거포 체형
+                rng.nextInt(171, 178) to rng.nextInt(64, 72),  // 호리호리·스피드형
+                rng.nextInt(178, 185) to rng.nextInt(75, 83)   // 5툴 균형형
+            )
+        }
+        return templates.map { (h, w) -> h.coerceIn(168, 202) to w.coerceIn(60, 108) }
     }
 
     var name by remember { mutableStateOf("이제한") }
@@ -282,18 +282,21 @@ fun CreatePlayerModal(
     var battingThrowing by remember { mutableStateOf("우투우타") }
 
     var originSeed by remember { mutableIntStateOf(kotlin.random.Random.nextInt(1, 99999)) }
-    var schoolRerollsLeft by remember { mutableIntStateOf(3) }
+    var schoolRerollsLeft by remember { mutableIntStateOf(5) }
+    var schoolOptions by remember {
+        mutableStateOf(GameCatalog.SCHOOLS.shuffled(kotlin.random.Random(originSeed)).take(3).map { it.first })
+    }
     var school by remember {
-        mutableStateOf(GameCatalog.SCHOOLS.random().first)
+        mutableStateOf(schoolOptions.first())
     }
-    var height by remember {
-        mutableIntStateOf(rollHeightWeight("batter", kotlin.random.Random(originSeed)).first)
+    var bodyOptions by remember {
+        mutableStateOf(rollBodyOptions("batter", kotlin.random.Random(originSeed)))
     }
-    var weight by remember {
-        mutableIntStateOf(rollHeightWeight("batter", kotlin.random.Random(originSeed)).second)
-    }
+    var selectedBodyIdx by remember { mutableIntStateOf(0) }
+    val height = bodyOptions.getOrElse(selectedBodyIdx) { bodyOptions.first() }.first
+    val weight = bodyOptions.getOrElse(selectedBodyIdx) { bodyOptions.first() }.second
 
-    var traitRerollsLeft by remember { mutableIntStateOf(3) }
+    var traitRerollsLeft by remember { mutableIntStateOf(5) }
     var traitChoices by remember {
         mutableStateOf(GameCatalog.getTraitPoolForRole("batter").shuffled().take(3))
     }
@@ -312,15 +315,16 @@ fun CreatePlayerModal(
     val posList = if (role == "batter") GameCatalog.BATTER_POSITIONS else GameCatalog.PITCHER_POSITIONS
     val btList = if (role == "batter") GameCatalog.BATTING_THROWING_BATTER else GameCatalog.BATTING_THROWING_PITCHER
 
-    val rolledStats = remember(role, selectedTrait.id, school, height, weight, statSeed) {
-        val rng = kotlin.random.Random(statSeed * 997 + role.hashCode() * 31 + selectedTrait.id.hashCode() + school.hashCode())
+    val rolledStats = remember(role, selectedTrait.id, school, height, weight, battingThrowing, statSeed) {
+        val rng = kotlin.random.Random(statSeed * 997 + role.hashCode() * 31 + selectedTrait.id.hashCode() + school.hashCode() + battingThrowing.hashCode())
         BaseballEngine.rollRealisticDraftStats(
             role = role,
             trait = selectedTrait.id,
             random = rng,
             school = school,
             height = height,
-            weight = weight
+            weight = weight,
+            battingThrowing = battingThrowing
         )
     }
     val draftOvr = remember(rolledStats, role) {
@@ -514,7 +518,7 @@ fun CreatePlayerModal(
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("초기 OVR", fontSize = 8.sp, color = TextMuted, textAlign = TextAlign.Center)
+                                    Text("초기 OVR", fontSize = 8.5.sp, fontWeight = FontWeight.Black, color = TextPrimary, textAlign = TextAlign.Center)
                                     Text("$draftOvr", fontSize = 20.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily, color = AccentLime, textAlign = TextAlign.Center)
                                 }
                             }
@@ -734,191 +738,212 @@ fun CreatePlayerModal(
                         }
                     }
 
-                    // 2. 포지션 유형 / 세부 포지션 / 투타
-                    CompactCreateSection {
-                        Text("2. 포지션 & 투타 유형", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                        Spacer(Modifier.height(3.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            CompactOptionChip(
-                                text = "⚾ 야수",
-                                active = role == "batter",
-                                modifier = Modifier.weight(1f).testTag("create_role_batter")
-                            ) {
-                                if (role != "batter") {
-                                    role = "batter"
-                                    pos = GameCatalog.BATTER_POSITIONS.first().first
-                                    battingThrowing = "우투우타"
-                                    val newTraits = GameCatalog.getTraitPoolForRole("batter").shuffled().take(3)
-                                    traitChoices = newTraits
-                                    selectedTraitId = newTraits.first().id
-                                    traitRerollsLeft = 3
-                                }
-                            }
-                            CompactOptionChip(
-                                text = "🔥 투수",
-                                active = role == "pitcher",
-                                modifier = Modifier.weight(1f).testTag("create_role_pitcher")
-                            ) {
-                                if (role != "pitcher") {
-                                    role = "pitcher"
-                                    pos = GameCatalog.PITCHER_POSITIONS.first().first
-                                    battingThrowing = "우투우타"
-                                    val newTraits = GameCatalog.getTraitPoolForRole("pitcher").shuffled().take(3)
-                                    traitChoices = newTraits
-                                    selectedTraitId = newTraits.first().id
-                                    traitRerollsLeft = 3
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        posList.chunked(3).forEach { row ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                row.forEach { (code, label) ->
-                                    CompactOptionChip(
-                                        text = label,
-                                        active = pos == code,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        pos = code
-                                        if (role == "pitcher") {
-                                            battingThrowing = if (code.startsWith("좌완")) "좌투좌타" else "우투우타"
-                                        }
+                    // 2. 포지션 유형 / 세부 포지션 / 투타 (좌우 넓이 최소화)
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CompactCreateSection(
+                            modifier = Modifier.fillMaxWidth(0.84f).widthIn(max = 310.dp),
+                            horizontalPadding = 5.dp
+                        ) {
+                            Text("2. 포지션 & 투타 유형", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Spacer(Modifier.height(2.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                CompactOptionChip(
+                                    text = "⚾ 야수",
+                                    active = role == "batter",
+                                    modifier = Modifier.weight(1f).testTag("create_role_batter")
+                                ) {
+                                    if (role != "batter") {
+                                        role = "batter"
+                                        pos = GameCatalog.BATTER_POSITIONS.first().first
+                                        bodyOptions = rollBodyOptions("batter", kotlin.random.Random(originSeed))
+                                        val newTraits = GameCatalog.getTraitPoolForRole("batter").shuffled().take(3)
+                                        traitChoices = newTraits
+                                        selectedTraitId = newTraits.first().id
+                                        traitRerollsLeft = 5
                                     }
                                 }
-                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
-                            }
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            btList.forEach { bt ->
                                 CompactOptionChip(
-                                    text = bt,
-                                    active = battingThrowing == bt,
-                                    modifier = Modifier.weight(1f)
+                                    text = "🔥 투수",
+                                    active = role == "pitcher",
+                                    modifier = Modifier.weight(1f).testTag("create_role_pitcher")
                                 ) {
-                                    battingThrowing = bt
+                                    if (role != "pitcher") {
+                                        role = "pitcher"
+                                        pos = GameCatalog.PITCHER_POSITIONS.first().first
+                                        if (battingThrowing !in GameCatalog.BATTING_THROWING_PITCHER) {
+                                            battingThrowing = "우투우타"
+                                        }
+                                        bodyOptions = rollBodyOptions("pitcher", kotlin.random.Random(originSeed))
+                                        val newTraits = GameCatalog.getTraitPoolForRole("pitcher").shuffled().take(3)
+                                        traitChoices = newTraits
+                                        selectedTraitId = newTraits.first().id
+                                        traitRerollsLeft = 5
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            posList.chunked(3).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    row.forEach { (code, label) ->
+                                        CompactOptionChip(
+                                            text = label,
+                                            active = pos == code,
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            pos = code
+                                            if (role == "pitcher") {
+                                                battingThrowing = when {
+                                                    code.startsWith("좌완") -> "좌투좌타"
+                                                    battingThrowing == "좌투좌타" -> "우투우타"
+                                                    else -> battingThrowing
+                                                }
+                                            }
+                                        }
+                                    }
+                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().testTag("create_batting_throwing_row"),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                btList.forEach { bt ->
+                                    CompactOptionChip(
+                                        text = bt,
+                                        active = battingThrowing == bt,
+                                        modifier = Modifier.weight(1f).testTag("create_bt_$bt")
+                                    ) {
+                                        battingThrowing = bt
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // 3. 투수·야수 전용 특성 (괄호 제거 + 작은 다시뽑기 3회)
-                    CompactCreateSection(borderColor = GradeSS.copy(alpha = 0.6f)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    // 3. 투수·야수 전용 특성 (좌우 넓이 최소화 + 다시뽑기 5회)
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CompactCreateSection(
+                            borderColor = GradeSS.copy(alpha = 0.6f),
+                            modifier = Modifier.fillMaxWidth(0.84f).widthIn(max = 310.dp),
+                            horizontalPadding = 5.dp
                         ) {
-                            Text(
-                                text = if (role == "pitcher") "3. 투수 전용 특성" else "3. 야수 전용 특성",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = AccentGold
-                            )
-                            CompactRerollButton(
-                                text = "🎲 다시뽑기 $traitRerollsLeft/3",
-                                enabled = traitRerollsLeft > 0,
-                                modifier = Modifier.testTag("create_trait_reroll_btn")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                if (traitRerollsLeft > 0) {
-                                    traitRerollsLeft -= 1
-                                    val pool = GameCatalog.getTraitPoolForRole(role)
-                                    val fresh = pool.filter { it.id !in traitChoices.map { c -> c.id } }.shuffled()
-                                    val nextTraits = if (fresh.size >= 3) fresh.take(3) else pool.shuffled().take(3)
-                                    traitChoices = nextTraits
-                                    selectedTraitId = nextTraits.first().id
+                                Text(
+                                    text = if (role == "pitcher") "3. 투수 전용 특성" else "3. 야수 전용 특성",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = AccentGold
+                                )
+                                CompactRerollButton(
+                                    text = "🎲 다시뽑기 $traitRerollsLeft/5",
+                                    enabled = traitRerollsLeft > 0,
+                                    modifier = Modifier.testTag("create_trait_reroll_btn")
+                                ) {
+                                    if (traitRerollsLeft > 0) {
+                                        traitRerollsLeft -= 1
+                                        val pool = GameCatalog.getTraitPoolForRole(role)
+                                        val fresh = pool.filter { it.id !in traitChoices.map { c -> c.id } }.shuffled()
+                                        val nextTraits = if (fresh.size >= 3) fresh.take(3) else pool.shuffled().take(3)
+                                        traitChoices = nextTraits
+                                        selectedTraitId = nextTraits.first().id
+                                    }
                                 }
                             }
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.testTag("create_trait_choice_list")) {
-                            traitChoices.forEach { tr ->
-                                val picked = tr.id == selectedTrait.id
-                                val gColor = when (tr.grade) {
-                                    "SS" -> GradeSS
-                                    "S" -> GradeS
-                                    else -> AccentCyan
-                                }
-                                Surface3D(
-                                    onClick = { selectedTraitId = tr.id },
-                                    cornerRadius = 7.dp,
-                                    topColor = if (picked) Color(0xFF2B2814) else Color(0xFF171D2A),
-                                    bottomColor = if (picked) Color(0xFF141208) else Color(0xFF0C1018),
-                                    borderColor = if (picked) gColor else BorderColor,
-                                    lipDepth = 1.dp,
-                                    elevation = if (picked) 3.dp else 1.dp,
-                                    glowColor = if (picked) gColor else null,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("create_trait_option_${tr.id}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                            Spacer(Modifier.height(2.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.testTag("create_trait_choice_list")) {
+                                traitChoices.forEach { tr ->
+                                    val picked = tr.id == selectedTrait.id
+                                    val gColor = when (tr.grade) {
+                                        "SS" -> GradeSS
+                                        "S" -> GradeS
+                                        else -> AccentCyan
+                                    }
+                                    Surface3D(
+                                        onClick = { selectedTraitId = tr.id },
+                                        cornerRadius = 6.dp,
+                                        topColor = if (picked) Color(0xFF2B2814) else Color(0xFF171D2A),
+                                        bottomColor = if (picked) Color(0xFF141208) else Color(0xFF0C1018),
+                                        borderColor = if (picked) gColor else BorderColor,
+                                        lipDepth = 1.dp,
+                                        elevation = if (picked) 3.dp else 1.dp,
+                                        glowColor = if (picked) gColor else null,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("create_trait_option_${tr.id}")
                                     ) {
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp, vertical = 3.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            GradeBadge(tr.grade)
-                                            Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                GradeBadge(tr.grade)
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = tr.name,
+                                                        fontSize = 10.sp,
+                                                        lineHeight = 11.5.sp,
+                                                        fontWeight = FontWeight.Black,
+                                                        color = if (picked) Color.White else TextPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = tr.effect,
+                                                        fontSize = 8.2.sp,
+                                                        lineHeight = 9.5.sp,
+                                                        color = if (picked) gColor else TextSecondary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .background(
+                                                        if (picked) AccentLime.copy(alpha = 0.16f) else Color.Transparent,
+                                                        RoundedCornerShape(4.dp)
+                                                    )
+                                                    .padding(horizontal = 3.dp, vertical = 1.5.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
                                                 Text(
-                                                    text = tr.name,
-                                                    fontSize = 10.5.sp,
-                                                    lineHeight = 12.sp,
-                                                    fontWeight = FontWeight.Black,
-                                                    color = if (picked) Color.White else TextPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                Text(
-                                                    text = tr.effect,
-                                                    fontSize = 8.5.sp,
-                                                    lineHeight = 10.sp,
-                                                    color = if (picked) gColor else TextSecondary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    text = if (picked) "✔선택" else "선택",
+                                                    fontSize = 8.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (picked) AccentLime else TextMuted,
+                                                    textAlign = TextAlign.Center
                                                 )
                                             }
                                         }
-                                        Box(
-                                            modifier = Modifier
-                                                .background(
-                                                    if (picked) AccentLime.copy(alpha = 0.16f) else Color.Transparent,
-                                                    RoundedCornerShape(4.dp)
-                                                )
-                                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = if (picked) "✔선택" else "선택",
-                                                fontSize = 8.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = if (picked) AccentLime else TextMuted,
-                                                textAlign = TextAlign.Center
-                                            )
-                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    // 4. 출신 학교 & 신체 정보 (다시뽑기 3회, 작은 버튼)
+                    // 4. 출신 학교 & 신체 정보 (각 3가지 추천 중 1개 선택 · 다시뽑기 5회)
                     CompactCreateSection(borderColor = AccentCyan.copy(alpha = 0.65f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("4. 출신 학교 & 신체 정보", fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
+                            Text("4. 출신 학교 & 신체 정보 (3추천 · 택1)", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
                             CompactRerollButton(
-                                text = "🎲 다시뽑기 $schoolRerollsLeft/3",
+                                text = "🎲 다시뽑기 $schoolRerollsLeft/5",
                                 enabled = schoolRerollsLeft > 0,
                                 modifier = Modifier.testTag("create_school_body_reroll_btn")
                             ) {
@@ -926,70 +951,123 @@ fun CreatePlayerModal(
                                     schoolRerollsLeft -= 1
                                     originSeed += 137
                                     val rng = kotlin.random.Random(originSeed)
-                                    val otherSchools = GameCatalog.SCHOOLS.filter { it.first != school }
-                                    school = (if (otherSchools.isNotEmpty()) otherSchools else GameCatalog.SCHOOLS).random(rng).first
-                                    val (nh, nw) = rollHeightWeight(role, rng)
-                                    height = nh
-                                    weight = nw
+                                    val newSchools = GameCatalog.SCHOOLS.shuffled(rng).take(3).map { it.first }
+                                    schoolOptions = newSchools
+                                    school = newSchools.first()
+                                    bodyOptions = rollBodyOptions(role, rng)
+                                    selectedBodyIdx = 0
                                 }
                             }
                         }
                         Spacer(Modifier.height(3.dp))
+                        Text("출신 학교 추천 (3곳 중 1곳 선택)", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                        Spacer(Modifier.height(2.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().testTag("create_school_options_row"),
                             horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Surface3D(
-                                cornerRadius = 6.dp,
-                                topColor = Color(0xFF132536),
-                                bottomColor = Color(0xFF0A141E),
-                                borderColor = AccentCyan.copy(alpha = 0.55f),
-                                lipDepth = 1.dp,
-                                elevation = 1.dp,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text("🏫 $schoolLabel", fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.Black, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(schoolBonus.archetype, fontSize = 8.sp, lineHeight = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(schoolBonus.effectLabel, fontSize = 8.sp, lineHeight = 9.5.sp, color = AccentLime, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            schoolOptions.forEach { schCode ->
+                                val picked = schCode == school
+                                val sBonus = GameCatalog.getSchoolBonus(schCode)
+                                val sName = GameCatalog.SCHOOLS.firstOrNull { it.first == schCode }?.second ?: schCode
+                                Surface3D(
+                                    onClick = { school = schCode },
+                                    cornerRadius = 6.dp,
+                                    topColor = if (picked) Color(0xFF153247) else Color(0xFF141B26),
+                                    bottomColor = if (picked) Color(0xFF0A1924) else Color(0xFF0A0F16),
+                                    borderColor = if (picked) AccentCyan else BorderColor,
+                                    lipDepth = 1.dp,
+                                    elevation = if (picked) 3.dp else 1.dp,
+                                    modifier = Modifier.weight(1f).testTag("create_school_opt_$schCode")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
+                                        Text(
+                                            text = if (picked) "✔$sName" else sName,
+                                            fontSize = 9.sp,
+                                            lineHeight = 10.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = if (picked) AccentCyan else Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = sBonus.archetype,
+                                            fontSize = 7.5.sp,
+                                            lineHeight = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = sBonus.effectLabel,
+                                            fontSize = 7.2.sp,
+                                            lineHeight = 8.5.sp,
+                                            color = AccentLime,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
-                            Surface3D(
-                                cornerRadius = 6.dp,
-                                topColor = Color(0xFF1B2718),
-                                bottomColor = Color(0xFF0E150C),
-                                borderColor = AccentLime.copy(alpha = 0.55f),
-                                lipDepth = 1.dp,
-                                elevation = 1.dp,
-                                modifier = Modifier.weight(1.1f)
-                            ) {
-                                Column(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                    Text(
-                                        text = "📏 ${height}cm · ${weight}kg (${bodyProfile.bodyType})",
-                                        fontSize = 9.5.sp,
-                                        lineHeight = 11.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "육성: ${bodyProfile.growthStyle}",
-                                        fontSize = 8.5.sp,
-                                        lineHeight = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = AccentLime,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = bodyProfile.bonusLabel,
-                                        fontSize = 8.sp,
-                                        lineHeight = 9.5.sp,
-                                        color = TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text("신체 정보 추천 (3안 중 1안 선택)", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = TextSecondary)
+                        Spacer(Modifier.height(2.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().testTag("create_body_options_row"),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            bodyOptions.forEachIndexed { idx, (bh, bw) ->
+                                val picked = idx == selectedBodyIdx
+                                val prof = GameCatalog.resolveBodyGrowthProfile(bh, bw, role)
+                                Surface3D(
+                                    onClick = { selectedBodyIdx = idx },
+                                    cornerRadius = 6.dp,
+                                    topColor = if (picked) Color(0xFF1F3017) else Color(0xFF141B26),
+                                    bottomColor = if (picked) Color(0xFF0F190B) else Color(0xFF0A0F16),
+                                    borderColor = if (picked) AccentLime else BorderColor,
+                                    lipDepth = 1.dp,
+                                    elevation = if (picked) 3.dp else 1.dp,
+                                    modifier = Modifier.weight(1f).testTag("create_body_opt_$idx")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
+                                        Text(
+                                            text = if (picked) "✔${bh}/${bw}" else "${bh}/${bw}",
+                                            fontSize = 9.sp,
+                                            lineHeight = 10.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = if (picked) AccentLime else Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = prof.growthStyle,
+                                            fontSize = 7.5.sp,
+                                            lineHeight = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = if (picked) Color.White else AccentCyan,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = prof.bonusLabel,
+                                            fontSize = 7.2.sp,
+                                            lineHeight = 8.5.sp,
+                                            color = TextSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1017,7 +1095,7 @@ fun CreatePlayerModal(
                                 ) {
                                     Text(
                                         text = "예상 OVR $draftOvr",
-                                        fontSize = 9.sp,
+                                        fontSize = 9.5.sp,
                                         fontWeight = FontWeight.Black,
                                         color = AccentLime,
                                         fontFamily = JetBrainsMonoFamily,
@@ -1120,6 +1198,8 @@ fun CreatePlayerModal(
 @Composable
 private fun CompactCreateSection(
     borderColor: Color = BorderColor,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    horizontalPadding: androidx.compose.ui.unit.Dp = 7.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface3D(
@@ -1130,10 +1210,10 @@ private fun CompactCreateSection(
         lipColor = Color(0xFF05070B),
         lipDepth = 1.5.dp,
         elevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding, vertical = 4.dp),
             content = content
         )
     }
@@ -1156,15 +1236,15 @@ private fun CompactOptionChip(
         lipDepth = 1.dp,
         elevation = 1.dp,
         onClick = if (enabled) onClick else null,
-        modifier = modifier.height(26.dp)
+        modifier = modifier.height(25.dp)
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 2.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = text,
-                fontSize = 9.5.sp,
+                fontSize = 9.sp,
                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                 color = if (active) AccentLime else if (enabled) Color(0xFFE5EAF5) else TextMuted,
                 textAlign = TextAlign.Center,

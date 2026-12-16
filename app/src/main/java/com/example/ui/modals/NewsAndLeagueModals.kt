@@ -921,7 +921,7 @@ fun AllStarFanVotePopupDialog(
                 ) {
                     Text("순위", Modifier.weight(0.45f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
                     Text("선수 (소속 · 포지션)", Modifier.weight(1.9f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                    Text("OVR", Modifier.weight(0.55f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text("OVR", Modifier.weight(0.55f), fontSize = 10.sp, color = TextPrimary, fontWeight = FontWeight.Black, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Text("득표수", Modifier.weight(0.95f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
 
@@ -1174,7 +1174,7 @@ fun NationalRankingPopupDialog(
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
-                    Text("OVR", Modifier.weight(0.48f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Text("OVR", Modifier.weight(0.48f), fontSize = 9.sp, color = TextPrimary, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                     Text("WAR", Modifier.weight(0.40f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
                 }
                 Spacer(Modifier.height(2.dp))

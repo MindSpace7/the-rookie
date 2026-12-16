@@ -60,11 +60,11 @@ internal fun SkillsSubContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("skills_lazy_column"),
-        contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SecondaryDarkButton("보관함 (${state.skills.size})", active = mode == SkillSubMode.INVENTORY, modifier = Modifier.weight(1f)) {
                     onSelectMode(SkillSubMode.INVENTORY)
                 }
@@ -152,7 +152,7 @@ internal fun SkillsSubContent(
                     )
                 )
                 items(filtered.chunked(3)) { rowSkills ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         rowSkills.forEach { sk ->
                             SkillVisualCard(
                                 skill = sk,
@@ -297,7 +297,7 @@ internal fun SkillsSubContent(
                 }
 
                 items(combinable.chunked(3)) { rowSkills ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         rowSkills.forEach { sk ->
                             val isSel = sk.uid in selectedCombineUids
                             SkillVisualCard(
@@ -387,18 +387,18 @@ private fun SkillVisualCard(
         metallicStitch = equipped || displayGrade == "레전드" || displayGrade == "플래티넘",
         perspectiveTiltX = if (equipped) -1.2f else -0.4f
     ) {
-        Column(modifier = Modifier.padding(4.5.dp)) {
+        Column(modifier = Modifier.padding(2.5.dp)) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 104.dp)
+                    .heightIn(min = 92.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .background(skillBannerBrush(displayGrade))
             ) {
                 // 가운데 배경 이모티콘 (반투명)
                 Text(
                     text = cardEmoji,
-                    fontSize = 40.sp,
+                    fontSize = 36.sp,
                     modifier = Modifier
                         .align(Alignment.Center)
                         .alpha(0.20f)
@@ -407,9 +407,9 @@ private fun SkillVisualCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 104.dp)
+                        .heightIn(min = 92.dp)
                         .background(Color(0x6E06080D))
-                        .padding(horizontal = 4.dp, vertical = 5.dp),
+                        .padding(horizontal = 3.dp, vertical = 3.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -498,7 +498,7 @@ private fun SkillVisualCard(
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.5.dp))
             Surface3D(
                 onClick = onAction,
                 cornerRadius = 7.dp,
@@ -515,7 +515,7 @@ private fun SkillVisualCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 5.dp),
+                        .padding(vertical = 3.5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -548,11 +548,11 @@ internal fun ItemsSubContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().testTag("items_lazy_column"),
-        contentPadding = PaddingValues(start = 12.dp, top = 10.dp, end = 12.dp, bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 SecondaryDarkButton("착용 장비", active = mode == ItemSubMode.EQUIP, modifier = Modifier.weight(1f)) {
                     onSelectMode(ItemSubMode.EQUIP)
                 }
@@ -569,7 +569,7 @@ internal fun ItemsSubContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("equip_slot_tabs_row"),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     GameCatalog.EQUIPMENT_SLOTS.forEach { slotName ->
                         val isSelected = selectedEquipSlot == slotName
@@ -602,7 +602,7 @@ internal fun ItemsSubContent(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 2.dp, vertical = 5.dp),
+                                    .padding(horizontal = 2.dp, vertical = 4.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
@@ -655,7 +655,7 @@ internal fun ItemsSubContent(
             }
             val slotEquip = GameCatalog.EQUIPMENT_DB.filter { it.slot == selectedEquipSlot }
             items(slotEquip.chunked(3)) { rowItems ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     rowItems.forEach { eq ->
                         val owned = eq.id in state.ownedItems
                         val equipped = state.equippedItems[eq.slot] == eq.id
@@ -679,17 +679,17 @@ internal fun ItemsSubContent(
                             glowColor = gradeGlow,
                             metallicStitch = equipped || displayGrade in listOf("레전드", "플래티넘")
                         ) {
-                            Column(modifier = Modifier.padding(4.5.dp)) {
+                            Column(modifier = Modifier.padding(2.5.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 100.dp)
+                                        .heightIn(min = 88.dp)
                                         .clip(RoundedCornerShape(7.dp))
                                         .background(skillBannerBrush(displayGrade))
                                 ) {
                                     Text(
                                         text = equipEmojiFor(eq.slot),
-                                        fontSize = 38.sp,
+                                        fontSize = 34.sp,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .alpha(0.20f)
@@ -697,9 +697,9 @@ internal fun ItemsSubContent(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 100.dp)
+                                            .heightIn(min = 88.dp)
                                             .background(Color(0x6606080D))
-                                            .padding(horizontal = 4.dp, vertical = 5.dp),
+                                            .padding(horizontal = 3.dp, vertical = 3.dp),
                                         verticalArrangement = Arrangement.SpaceBetween,
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
@@ -753,7 +753,7 @@ internal fun ItemsSubContent(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(2.5.dp))
                                 val isSecondary = owned && equipped
                                 val btnLabel = when {
                                     !owned -> "🪙${GameCatalog.formatNumber(eq.price)}"
@@ -776,7 +776,7 @@ internal fun ItemsSubContent(
                                         .minimumInteractiveComponentSize()
                                 ) {
                                     Box(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -808,11 +808,12 @@ internal fun ItemsSubContent(
                     Text(
                         text = "팬 인기도(${GameCatalog.formatNumber(state.fans)}명)와 OVR($playerOvr) 성장에 따라 단계(Lv.1~20)가 자동 해금·강화됩니다.",
                         fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
                         color = TextSecondary,
                         lineHeight = 13.sp
                     )
-                    Spacer(Modifier.height(5.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Spacer(Modifier.height(3.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         GameCatalog.INVESTMENTS_DB.forEach { def ->
                             val lv = BaseballEngine.getInvestmentLevel(state, def.key)
                             val isMax = lv >= def.maxLevel
@@ -832,7 +833,7 @@ internal fun ItemsSubContent(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 9.dp, vertical = 5.5.dp),
+                                        .padding(horizontal = 7.dp, vertical = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -884,7 +885,7 @@ internal fun ItemsSubContent(
                                             },
                                             fontSize = 9.sp,
                                             color = if (isMax) AccentGold else AccentLime,
-                                            fontWeight = FontWeight.Bold,
+                                            fontWeight = FontWeight.Black,
                                             fontFamily = NumericFontFamily,
                                             lineHeight = 11.5.sp
                                         )
@@ -940,7 +941,7 @@ internal fun ItemsSubContent(
             }
             val indexedFacs = GameCatalog.FACILITIES_DB.mapIndexed { idx, fac -> idx to fac }
             items(indexedFacs.chunked(3)) { rowItems ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     rowItems.forEach { (idx, fac) ->
                         val owned = fac.id in state.ownedFacilities
                         val isActiveTop = activeFac?.id == fac.id
@@ -962,17 +963,17 @@ internal fun ItemsSubContent(
                             elevation = if (isActiveTop) 5.dp else 3.dp,
                             metallicStitch = isActiveTop
                         ) {
-                            Column(modifier = Modifier.padding(4.5.dp)) {
+                            Column(modifier = Modifier.padding(2.5.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(82.dp)
+                                        .height(74.dp)
                                         .clip(RoundedCornerShape(7.dp))
                                         .background(skillBannerBrush(tierGrade))
                                 ) {
                                     Text(
                                         text = facilityEmojiFor(idx),
-                                        fontSize = 36.sp,
+                                        fontSize = 32.sp,
                                         modifier = Modifier
                                             .align(Alignment.Center)
                                             .alpha(0.24f)
@@ -981,7 +982,7 @@ internal fun ItemsSubContent(
                                         modifier = Modifier
                                             .fillMaxSize()
                                             .background(Color(0x5A06080D))
-                                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                                            .padding(horizontal = 3.dp, vertical = 3.dp),
                                         verticalArrangement = Arrangement.SpaceBetween,
                                         horizontalAlignment = Alignment.CenterHorizontally
                                     ) {
@@ -1045,7 +1046,7 @@ internal fun ItemsSubContent(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(2.5.dp))
                                 val btnEnabled = !owned
                                 val btnLabel = when {
                                     isActiveTop -> "적용중"
@@ -1066,7 +1067,7 @@ internal fun ItemsSubContent(
                                         .minimumInteractiveComponentSize()
                                 ) {
                                     Box(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.5.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(

@@ -44,7 +44,8 @@ object BaseballEngine {
         random: Random = Random.Default,
         school: String = "",
         height: Int = if (role == "pitcher") 184 else 179,
-        weight: Int = if (role == "pitcher") 82 else 77
+        weight: Int = if (role == "pitcher") 82 else 77,
+        battingThrowing: String = "우투우타"
     ): Map<String, Int> {
         val isPitcher = role == "pitcher"
         val battingKeys = setOf("contact", "power", "patience", "eye", "launchAngle", "speed")
@@ -87,9 +88,31 @@ object BaseballEngine {
                     else -> 1
                 }
             }
+            val btBonus = when (battingThrowing) {
+                "우투양타" -> when (key) {
+                    "vsLHP", "vsRHP" -> 2
+                    "eye", "reaction" -> 1
+                    else -> 0
+                }
+                "우투좌타" -> when (key) {
+                    "vsRHP" -> 2
+                    "contact", "speed" -> 1
+                    else -> 0
+                }
+                "좌투좌타" -> when (key) {
+                    "vsRHP", "kRate" -> 2
+                    "movement" -> 1
+                    else -> 0
+                }
+                else -> when (key) {
+                    "vsLHP" -> 2
+                    "power", "velocity" -> 1
+                    else -> 0
+                }
+            }
             val schAdd = schoolBonus?.statBonuses?.get(key) ?: 0
             val bodyAdd = bodyProfile.statBonuses[key] ?: 0
-            out[key] = (base + traitBonus + schAdd + bodyAdd).coerceIn(22, 52)
+            out[key] = (base + traitBonus + btBonus + schAdd + bodyAdd).coerceIn(22, 52)
         }
         return out
     }
@@ -180,6 +203,26 @@ object BaseballEngine {
             }
             bodyProfile.statBonuses.forEach { (k, v) ->
                 stats[k] = ((stats[k] ?: 32) + v).coerceIn(1, 100)
+            }
+            when (finalBT) {
+                "우투양타" -> {
+                    stats["vsLHP"] = ((stats["vsLHP"] ?: 32) + 2).coerceIn(1, 100)
+                    stats["vsRHP"] = ((stats["vsRHP"] ?: 32) + 2).coerceIn(1, 100)
+                    stats["eye"] = ((stats["eye"] ?: 32) + 1).coerceIn(1, 100)
+                }
+                "우투좌타" -> {
+                    stats["vsRHP"] = ((stats["vsRHP"] ?: 32) + 2).coerceIn(1, 100)
+                    stats["contact"] = ((stats["contact"] ?: 32) + 1).coerceIn(1, 100)
+                    stats["speed"] = ((stats["speed"] ?: 32) + 1).coerceIn(1, 100)
+                }
+                "좌투좌타" -> {
+                    stats["vsRHP"] = ((stats["vsRHP"] ?: 32) + 2).coerceIn(1, 100)
+                    stats["kRate"] = ((stats["kRate"] ?: 32) + 2).coerceIn(1, 100)
+                }
+                else -> {
+                    stats["vsLHP"] = ((stats["vsLHP"] ?: 32) + 2).coerceIn(1, 100)
+                    stats["power"] = ((stats["power"] ?: 32) + 1).coerceIn(1, 100)
+                }
             }
         }
 
@@ -3061,7 +3104,11 @@ object BaseballEngine {
 
     // --- v25 ~ v27 신규 시스템: 개인/드래프트 순위 · 스폰서 · 투수로테이션 · 케미 · 올스타 · 멘토링 · 에이전트 · 영구결번 ---
 
-    fun buildLeagueBattingLeaders(state: GameState): List<LeagueBatterLeader> {
+    fun buildLeagueBattingLeaders(
+        state: GameState,
+        sortBy: String = "avg",
+        ascending: Boolean = false
+    ): List<LeagueBatterLeader> {
         val track = GameCatalog.resolveWorldLeagueTrack(state)
         val teams = track.teams.ifEmpty { GameCatalog.LEAGUES[0].teams }
         val surnames = listOf("김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍")
@@ -3077,7 +3124,7 @@ object BaseballEngine {
             else -> 0.015
         }
 
-        val rawList = mutableListOf<Pair<Double, LeagueBatterLeader>>()
+        val rawList = mutableListOf<LeagueBatterLeader>()
         // 내 리그의 모든 구단 타자들을 빠짐없이 생성하여 구분 표시
         teams.forEachIndexed { tIdx, team ->
             val battersPerTeam = if (team == state.player.team && (state.player.role == "batter" || state.twoWayEnabled)) 2 else 3
@@ -3096,7 +3143,7 @@ object BaseballEngine {
                 val wrcPlus = ((opsNum / 0.740) * 100.0).roundToInt().coerceIn(65, 215)
                 val war = ((wrcPlus - 90) * 0.045 + hr * 0.14 + sb * 0.04).coerceAtLeast(0.1)
                 rawList.add(
-                    opsNum to LeagueBatterLeader(
+                    LeagueBatterLeader(
                         rank = 0,
                         name = nm,
                         team = team,
@@ -3124,7 +3171,7 @@ object BaseballEngine {
             val myWrcPlus = if (s.ab > 0) ((myOpsNum / 0.740) * 100.0).roundToInt().coerceIn(50, 240) else 80
             val myWar = ((myWrcPlus - 90) * 0.042 + s.hr * 0.18 + s.sb * 0.05 + s.games * 0.02).coerceAtLeast(0.1)
             rawList.add(
-                (myOpsNum * 1.0 + myAvgNum * 0.1) to LeagueBatterLeader(
+                LeagueBatterLeader(
                     rank = 0,
                     name = "${state.player.name} (나)",
                     team = state.player.team,
@@ -3144,12 +3191,42 @@ object BaseballEngine {
             )
         }
 
-        return rawList
-            .sortedByDescending { it.first }
-            .mapIndexed { idx, (_, item) -> item.copy(rank = idx + 1) }
+        fun batterMetric(entry: LeagueBatterLeader): Double = when (sortBy) {
+            "rbi" -> entry.rbi.toDouble()
+            "runs" -> entry.runs.toDouble()
+            "hr" -> entry.hr.toDouble()
+            "hits" -> entry.hits.toDouble()
+            "sb" -> entry.sb.toDouble()
+            "ops" -> entry.ops.toDoubleOrNull() ?: 0.0
+            else -> entry.avg.toDoubleOrNull() ?: 0.0
+        }
+
+        val sorted = if (ascending) {
+            rawList.sortedWith(
+                compareBy<LeagueBatterLeader> { batterMetric(it) }
+                    .thenBy { it.ops.toDoubleOrNull() ?: 0.0 }
+            )
+        } else {
+            rawList.sortedWith(
+                compareByDescending<LeagueBatterLeader> { batterMetric(it) }
+                    .thenByDescending { it.ops.toDoubleOrNull() ?: 0.0 }
+            )
+        }
+        return sorted.mapIndexed { idx, item -> item.copy(rank = idx + 1) }
     }
 
-    fun buildLeaguePitchingLeaders(state: GameState): List<LeaguePitcherLeader> {
+    private fun parseIpStringToOuts(ip: String): Int {
+        val parts = ip.split(".")
+        val innings = parts.getOrNull(0)?.toIntOrNull() ?: 0
+        val outs = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 2) ?: 0
+        return innings * 3 + outs
+    }
+
+    fun buildLeaguePitchingLeaders(
+        state: GameState,
+        sortBy: String = "era",
+        ascending: Boolean = true
+    ): List<LeaguePitcherLeader> {
         val track = GameCatalog.resolveWorldLeagueTrack(state)
         val teams = track.teams.ifEmpty { GameCatalog.LEAGUES[0].teams }
         val surnames = listOf("류", "안", "원", "곽", "문", "박", "정", "손", "조", "김", "노", "유", "고", "양", "소", "배", "하", "장", "이", "최")
@@ -3158,7 +3235,7 @@ object BaseballEngine {
         val roles = listOf("SP", "RP", "CL")
         val gamesScale = max(12, state.seasonStats.games).coerceAtMost(144)
 
-        val rawList = mutableListOf<Pair<Double, LeaguePitcherLeader>>()
+        val rawList = mutableListOf<LeaguePitcherLeader>()
         // 내 리그의 모든 구단 투수들을 선발/중계/마무리 구분하여 모두 생성
         teams.forEachIndexed { tIdx, team ->
             val pitchersPerTeam = if (team == state.player.team && (state.player.role == "pitcher" || state.twoWayEnabled)) 2 else 3
@@ -3181,7 +3258,7 @@ object BaseballEngine {
                 val k9Val = if (ipOuts > 0) (so * 27.0) / ipOuts else 7.5
                 val war = ((4.50 - eraVal) * 1.4 + wins * 0.16 + saves * 0.08 + holds * 0.04).coerceAtLeast(0.1)
                 rawList.add(
-                    eraVal to LeaguePitcherLeader(
+                    LeaguePitcherLeader(
                         rank = 0,
                         name = nm,
                         team = team,
@@ -3214,7 +3291,7 @@ object BaseballEngine {
             val myRunsAllowed = if (s.runsAllowed > 0) s.runsAllowed else s.er
             val mySaGu = s.hbpPit
             rawList.add(
-                (if (s.ipOuts > 0) myEraVal else 99.0) to LeaguePitcherLeader(
+                LeaguePitcherLeader(
                     rank = 0,
                     name = "${state.player.name} (나)",
                     team = state.player.team,
@@ -3236,25 +3313,76 @@ object BaseballEngine {
             )
         }
 
-        return rawList
-            .sortedBy { it.first }
-            .mapIndexed { idx, (_, item) -> item.copy(rank = idx + 1) }
+        fun pitcherMetric(entry: LeaguePitcherLeader): Double = when (sortBy) {
+            "wl" -> entry.wins * 100.0 - entry.losses
+            "saves" -> entry.saves.toDouble()
+            "holds" -> entry.holds.toDouble()
+            "ip" -> parseIpStringToOuts(entry.ip).toDouble()
+            "so" -> entry.so.toDouble()
+            "runs" -> entry.runsAllowed.toDouble()
+            "sagu" -> entry.saGu.toDouble()
+            else -> {
+                val outs = parseIpStringToOuts(entry.ip)
+                if (outs == 0) {
+                    if (ascending) 999.0 else -1.0
+                } else {
+                    entry.era.toDoubleOrNull() ?: 99.0
+                }
+            }
+        }
+
+        val sorted = if (ascending) {
+            rawList.sortedWith(
+                compareBy<LeaguePitcherLeader> { pitcherMetric(it) }
+                    .thenBy { parseIpStringToOuts(it.ip).let { outs -> if (outs == 0) 999.0 else it.era.toDoubleOrNull() ?: 99.0 } }
+            )
+        } else {
+            rawList.sortedWith(
+                compareByDescending<LeaguePitcherLeader> { pitcherMetric(it) }
+                    .thenBy { parseIpStringToOuts(it.ip).let { outs -> if (outs == 0) 999.0 else it.era.toDoubleOrNull() ?: 99.0 } }
+            )
+        }
+        return sorted.mapIndexed { idx, item -> item.copy(rank = idx + 1) }
     }
 
     fun buildDraftRankings(state: GameState): List<DraftProspectEntry> {
         val ovr = calculateOVR(state)
         val s = state.seasonStats
         // 드래프트 순위는 오직 현재 시즌 성적(current season stats)만으로 산출 (OVR 미포함)
-        val myStatScore = if (s.games <= 0 && s.ab <= 0 && s.ipOuts <= 0) {
+        // 표본 보정 + 효율(AVG/OPS, ERA/WHIP) 게이트를 적용해 저조한 성적(저타율/고방어율)이 단순 누적치로 상위권에 오르는 현상 방지
+        val myStatScore = if (s.games <= 0 && (state.player.role == "batter" && s.ab <= 0 || state.player.role == "pitcher" && s.ipOuts <= 0)) {
             0.0
         } else if (state.player.role == "batter") {
-            val avg = if (s.ab > 0) s.hits.toDouble() / s.ab else 0.0
-            val ops = calculatePlayerOPS(state)
-            (avg * 45.0 + ops * 25.0 + s.hits * 1.4 + s.hr * 5.2 + s.rbi * 1.1 + s.runs * 0.9 + s.sb * 1.0)
+            if (s.ab <= 0) {
+                0.0
+            } else {
+                val avg = s.hits.toDouble() / s.ab
+                val ops = calculatePlayerOPS(state)
+                val sampleFactor = min(1.0, max(s.ab / 45.0, s.games / 12.0))
+                val avgComp = ((avg - 0.230) * 145.0).coerceIn(-18.0, 42.0)
+                val opsComp = ((ops - 0.650) * 62.0).coerceIn(-18.0, 44.0)
+                val effGate = ((ops - 0.550) / 0.250).coerceIn(0.05, 1.0)
+                val prodBonus = min(14.0, s.hr * 1.35 + (s.hr.toDouble() / max(1, s.games)) * 12.0) +
+                    min(8.0, (s.rbi + s.runs) * 0.14) +
+                    min(4.0, s.sb * 0.25)
+                ((avgComp + opsComp + prodBonus * effGate) * sampleFactor).coerceIn(0.0, 82.0)
+            }
         } else {
-            val era = if (s.ipOuts > 0) (s.er * 27.0) / s.ipOuts else 9.00
-            val ip = s.ipOuts / 3.0
-            (max(0.0, 5.50 - era) * 11.0 + s.wins * 6.5 + s.saves * 3.5 + s.holds * 2.5 + ip * 0.9 + s.soPit * 1.3)
+            if (s.ipOuts <= 0) {
+                0.0
+            } else {
+                val era = (s.er * 27.0) / s.ipOuts
+                val ip = s.ipOuts / 3.0
+                val sampleFactor = min(1.0, max(ip / 24.0, s.games / 5.0))
+                val eraScore = ((3.80 - era) * 14.5).coerceIn(-25.0, 42.0)
+                val whip = (s.ha + s.bbPit).toDouble() / max(0.33, ip)
+                val whipScore = ((1.35 - whip) * 18.0).coerceIn(-12.0, 14.0)
+                val k9 = (s.soPit * 9.0) / max(0.33, ip)
+                val kScore = min(14.0, max(0.0, k9 - 5.0) * 1.45 + s.soPit * 0.06)
+                val winCredit = min(16.0, max(0.0, s.wins * 1.7 + s.saves * 1.0 + s.holds * 0.7 - s.losses * 1.2))
+                val eraGate = if (era <= 3.50) 1.0 else ((5.50 - era) / 2.00).coerceIn(0.0, 1.0)
+                ((eraScore + whipScore + (kScore + winCredit) * eraGate) * sampleFactor).coerceIn(0.0, 82.0)
+            }
         }
 
         val myIsPitcher = state.player.role == "pitcher"

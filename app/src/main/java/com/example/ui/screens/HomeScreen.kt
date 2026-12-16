@@ -19,9 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,7 +113,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(BgMain)
             .testTag("home_lazy_column"),
-        contentPadding = PaddingValues(bottom = 20.dp)
+        contentPadding = PaddingValues(bottom = 8.dp)
     ) {
         // 1. 상단 3D 룸 & 캐릭터 + 좌측 비겹침 스택 + 레이더 차트 + 미니 성적
         item {
@@ -174,16 +177,22 @@ fun HomeScreen(
                             Text(
                                 text = "${d.month}/${d.day} (${dowNames.getOrElse(d.dow) { "일" }}) ${d.timeSlot}",
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                style = TextStyle(
+                                    shadow = Shadow(color = Color(0xEE000000), offset = Offset(1f, 1.5f), blurRadius = 4f)
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (p.leagueIdx <= 2 && track.id == "kr_hs") "드래프트 D-${d.draftDday}" else "${d.year}시즌",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFD1D5DB),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFE5EAF5),
+                                style = TextStyle(
+                                    shadow = Shadow(color = Color(0xEE000000), offset = Offset(1f, 1.5f), blurRadius = 4f)
+                                ),
                                 maxLines = 1,
                                 softWrap = false
                             )
@@ -520,16 +529,22 @@ fun HomeScreen(
                             )
                             Text(
                                 text = "${p.jerseyNumber}",
-                                fontSize = 15.5.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Black,
                                 fontFamily = SportsSerifFontFamily,
-                                color = AccentGold
+                                color = AccentGold,
+                                style = TextStyle(
+                                    shadow = Shadow(color = Color(0xEE000000), offset = Offset(1f, 1.5f), blurRadius = 4f)
+                                )
                             )
                             Text(
                                 text = p.name,
-                                fontSize = 15.5.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White,
+                                style = TextStyle(
+                                    shadow = Shadow(color = Color(0xEE000000), offset = Offset(1f, 1.5f), blurRadius = 4f)
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -617,10 +632,10 @@ fun HomeScreen(
                 metallicStitch = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
                     .testTag("home_status_strip")
             ) {
-                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -633,7 +648,7 @@ fun HomeScreen(
                             Text(
                                 text = "🔋 선수 컨디션 리포트 (OVR $ovr)",
                                 fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Black,
                                 color = Color.White
                             )
                             Surface3D(
@@ -695,20 +710,20 @@ fun HomeScreen(
             Surface3D(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 6.dp)
+                    .padding(start = 6.dp, end = 6.dp, bottom = 2.dp)
                     .testTag("matchday_status_banner"),
                 cornerRadius = 10.dp,
                 topColor = if (isMatchToday) Color(0xFF2C240E) else Color(0xFF11261A),
                 bottomColor = if (isMatchToday) Color(0xFF181408) else Color(0xFF0A160F),
                 borderColor = if (isMatchToday) AccentGold else Color(0x6622C55E),
                 lipColor = Color(0xFF05070B),
-                lipDepth = 3.dp,
+                lipDepth = 2.5.dp,
                 elevation = 4.dp
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                        .padding(horizontal = 8.dp, vertical = 3.5.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -782,9 +797,9 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 7.dp)
+                    .padding(start = 6.dp, end = 6.dp, bottom = 2.dp)
                     .testTag("home_v13_status_badges"),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val rosterLabel = when {
@@ -811,9 +826,9 @@ fun HomeScreen(
                     Text(
                         text = rosterLabel,
                         fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = if (state.mode == "MANAGER") FontWeight.Black else FontWeight.ExtraBold,
                         color = rosterColor,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
                 Surface3D(
@@ -830,7 +845,7 @@ fun HomeScreen(
                         fontSize = 9.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (state.injuryWeeks > 0) Color(0xFFFCA5A5) else AccentSky,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
                 if (state.mode == "PLAYER" && p.age >= 38) {
@@ -862,8 +877,8 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, bottom = 7.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(start = 6.dp, end = 6.dp, bottom = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface3D(
@@ -876,14 +891,14 @@ fun HomeScreen(
                     bottomColor = if (isMatchToday) Color(0xFF151C09) else Color(0xFF10131C),
                     borderColor = if (isMatchToday) AccentLime else BorderColor,
                     lipColor = if (isMatchToday) Color(0xFF476407) else Color(0xFF05070B),
-                    lipDepth = 3.dp,
+                    lipDepth = 2.5.dp,
                     elevation = 5.dp,
                     onClick = onMatchClick
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -929,7 +944,7 @@ fun HomeScreen(
                     onClick = onOpenNews
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
                         Text("NEWS", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = TextSecondary)
@@ -954,12 +969,12 @@ fun HomeScreen(
                     bottomColor = Color(0xFF151022),
                     borderColor = Color(0xFF4C3380),
                     lipColor = Color(0xFF090612),
-                    lipDepth = 3.dp,
+                    lipDepth = 2.5.dp,
                     elevation = 4.dp,
                     onClick = onRerollClick
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -1013,16 +1028,16 @@ fun HomeScreen(
             Surface3D(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
-                    .heightIn(min = 54.dp)
+                    .padding(horizontal = 6.dp, vertical = 1.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("train_card_$index"),
-                cornerRadius = 11.dp,
+                cornerRadius = 10.dp,
                 topColor = cardTopCol,
                 bottomColor = cardBotCol,
                 borderColor = cardBorderCol,
                 lipColor = Color(0xFF05070B),
-                lipDepth = 3.dp,
-                elevation = 5.dp,
+                lipDepth = 2.5.dp,
+                elevation = 4.dp,
                 metallicStitch = tr.isEvent,
                 perspectiveTiltX = -0.8f,
                 onClick = { onTrainClick(index) }
@@ -1030,7 +1045,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 9.dp, vertical = 6.5.dp),
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1164,7 +1179,7 @@ fun HomeScreen(
                     glowColor = AccentRed,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                         .minimumInteractiveComponentSize()
                         .testTag("home_rehab_button"),
                     onClick = onRehabInjury
@@ -1172,7 +1187,7 @@ fun HomeScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1188,13 +1203,24 @@ fun HomeScreen(
 @Composable
 private fun MiniStatCell(label: String, value: String, highlight: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label, fontSize = 9.sp, color = TextSecondary)
+        Text(
+            text = label,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFFD8E0EE),
+            style = TextStyle(
+                shadow = Shadow(color = Color(0xDD000000), offset = Offset(0.5f, 1f), blurRadius = 3f)
+            )
+        )
         Text(
             text = value,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Black,
             color = if (highlight) AccentLime else Color.White,
-            fontFamily = JetBrainsMonoFamily
+            fontFamily = JetBrainsMonoFamily,
+            style = TextStyle(
+                shadow = Shadow(color = Color(0xEE000000), offset = Offset(1f, 1.5f), blurRadius = 4f)
+            )
         )
     }
 }

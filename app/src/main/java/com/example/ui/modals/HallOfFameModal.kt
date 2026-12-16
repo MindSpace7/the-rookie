@@ -83,7 +83,7 @@ fun HallOfFameModal(
                             ) {
                                 Column {
                                     Text("#${p.jerseyNumber} ${p.name} · ${p.team} (${p.pos})", fontSize = 15.sp, fontWeight = FontWeight.Black, color = Color.White)
-                                    Text("현재 OVR $ovr · ${p.fameRank}", fontSize = 11.sp, color = TextSecondary)
+                                    Text("현재 OVR $ovr · ${p.fameRank}", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = AccentLime)
                                 }
                                 Surface3D(
                                     cornerRadius = 9.dp,

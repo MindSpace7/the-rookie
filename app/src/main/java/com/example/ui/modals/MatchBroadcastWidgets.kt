@@ -973,7 +973,7 @@ private fun MatchSpeedButton(
 ) {
     Surface3D(
         onClick = if (enabled) onClick else null,
-        modifier = modifier.height(30.dp),
+        modifier = modifier.height(33.dp),
         cornerRadius = 7.dp,
         topColor = if (active) Color(0xFF293814) else Color(0xFF2A3042),
         bottomColor = if (active) Color(0xFF151D0A) else Color(0xFF161A25),
@@ -990,8 +990,8 @@ private fun MatchSpeedButton(
         ) {
             Text(
                 text = text,
-                fontSize = 9.5.sp,
-                lineHeight = 11.sp,
+                fontSize = 10.sp,
+                lineHeight = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = NumericFontFamily,
                 color = if (!enabled) TextMuted else if (active) AccentLime else Color.White,

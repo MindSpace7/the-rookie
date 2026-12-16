@@ -62,16 +62,16 @@ fun SkillGachaModal(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp)
+                .padding(4.dp)
         ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("PREMIUM SKILL SCOUT", fontSize = 11.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
-                        Text("🎰 프리미엄 스킬카드 스카우트", fontSize = 17.sp, fontWeight = FontWeight.Black, color = Color.White)
+                        Text("PREMIUM SKILL SCOUT", fontSize = 10.sp, color = AccentGold, fontWeight = FontWeight.ExtraBold)
+                        Text("🎰 프리미엄 스킬카드 스카우트", fontSize = 15.5.sp, fontWeight = FontWeight.Black, color = Color.White)
                     }
                     SecondaryDarkButton(
                         text = "닫기",
@@ -80,30 +80,30 @@ fun SkillGachaModal(
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
                 HorizontalDivider(color = BorderColor)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Surface3D(
-                    cornerRadius = 11.dp,
+                    cornerRadius = 9.dp,
                     topColor = Color(0xFF1F2636),
                     bottomColor = Color(0xFF10141E),
                     borderColor = AccentGold.copy(alpha = 0.55f),
                     lipColor = Color(0xFF05070B),
-                    lipDepth = 3.dp,
-                    elevation = 4.dp,
+                    lipDepth = 2.dp,
+                    elevation = 3.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = "보유 자금: 🪙 ${GameCatalog.formatNumber(money)}원",
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = AccentGold,
                             fontFamily = JetBrainsMonoFamily
@@ -111,12 +111,13 @@ fun SkillGachaModal(
                         Text(
                             text = "1회 10,000 / 10회 95,000",
                             fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = TextSecondary
                         )
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
 
                 Surface3D(
                     cornerRadius = 13.dp,
@@ -176,13 +177,13 @@ fun SkillGachaModal(
                             } else {
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    contentPadding = PaddingValues(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     item {
                                         Text(
                                             text = "🎉 총 ${cards.size}장 스카우트 완료! (미장착 보관함에 저장됨)",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = AccentLime
                                         )
@@ -190,7 +191,7 @@ fun SkillGachaModal(
                                     items(cards.chunked(2)) { pair ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             pair.forEach { card ->
                                                 val displayGrade = GameCatalog.normalizeSkillGrade(card.grade)
@@ -204,28 +205,28 @@ fun SkillGachaModal(
                                                 val isHigh = displayGrade == "레전드" || displayGrade == "플래티넘"
                                                 Surface3D(
                                                     modifier = Modifier.weight(1f),
-                                                    cornerRadius = 11.dp,
+                                                    cornerRadius = 9.dp,
                                                     topColor = if (isHigh) Color(0xFF282214) else Color(0xFF1D2230),
                                                     bottomColor = if (isHigh) Color(0xFF141108) else Color(0xFF0E121B),
                                                     borderColor = glowCol,
                                                     lipColor = Color(0xFF05070B),
-                                                    lipDepth = if (isHigh) 4.dp else 3.dp,
-                                                    elevation = if (isHigh) 7.dp else 4.dp,
+                                                    lipDepth = if (isHigh) 3.dp else 2.dp,
+                                                    elevation = if (isHigh) 6.dp else 3.dp,
                                                     glowColor = if (isHigh || displayGrade == "골드") glowCol else null,
                                                     perspectiveTiltX = if (isHigh) -2.2f else 0f
                                                 ) {
-                                                    Column(modifier = Modifier.padding(6.dp)) {
+                                                    Column(modifier = Modifier.padding(4.dp)) {
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(34.dp)
-                                                                .clip(RoundedCornerShape(7.dp))
+                                                                .height(30.dp)
+                                                                .clip(RoundedCornerShape(6.dp))
                                                         ) {
                                                             SkillCardArtCanvas(grade = displayGrade, iconType = card.icon)
                                                             Box(
                                                                 modifier = Modifier
                                                                     .align(Alignment.TopStart)
-                                                                    .padding(3.dp)
+                                                                    .padding(2.dp)
                                                             ) {
                                                                 GradeBadge(displayGrade)
                                                             }
@@ -238,21 +239,21 @@ fun SkillGachaModal(
                                                                 elevation = 2.dp,
                                                                 modifier = Modifier
                                                                     .align(Alignment.BottomEnd)
-                                                                    .padding(3.dp)
+                                                                    .padding(2.dp)
                                                             ) {
                                                                 Text(
                                                                     text = getSkillStatPillText(card),
                                                                     fontSize = 8.5.sp,
                                                                     fontWeight = FontWeight.ExtraBold,
                                                                     color = AccentLime,
-                                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                                                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
                                                                 )
                                                             }
                                                         }
-                                                        Spacer(Modifier.height(4.dp))
+                                                        Spacer(Modifier.height(3.dp))
                                                         Text(
                                                             text = card.name,
-                                                            fontSize = 11.5.sp,
+                                                            fontSize = 11.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             color = Color.White,
                                                             maxLines = 1,
@@ -260,7 +261,7 @@ fun SkillGachaModal(
                                                         )
                                                         Text(
                                                             text = card.condition,
-                                                            fontSize = 9.5.sp,
+                                                            fontSize = 9.sp,
                                                             color = TextSecondary,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -277,10 +278,10 @@ fun SkillGachaModal(
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     SecondaryDarkButton(
                         text = "🎲 1장 뽑기 (10,000)",

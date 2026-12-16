@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -71,6 +72,10 @@ fun RecordsScreen(
         BaseballEngine.resolvePlayerNationalPosition(state)
     }
     var natPosFilter by remember(myNatPos) { mutableStateOf(myNatPos) }
+    var batterSortKey by remember { mutableStateOf("avg") }
+    var batterSortAsc by remember { mutableStateOf(false) }
+    var pitcherSortKey by remember { mutableStateOf("era") }
+    var pitcherSortAsc by remember { mutableStateOf(true) }
     LaunchedEffect(subTab) {
         listState.scrollToItem(0)
     }
@@ -95,8 +100,8 @@ fun RecordsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("records_lazy_column"),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             when (subTab) {
                 RecordSubTab.PERSONAL -> {
@@ -137,7 +142,7 @@ fun RecordsScreen(
                                         FilterChipPill("통산", recordScope == "career") { onSelectScope("career") }
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(4.dp))
                                 SaberGrid3(
                                     listOf(
                                         Triple("타율 (AVG)", fmt(avg, 3), true),
@@ -154,7 +159,7 @@ fun RecordsScreen(
                         item {
                             SectionBox {
                                 Text("세이버메트릭스 (Sabermetrics)", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(4.dp))
                                 SaberGrid3(
                                     listOf(
                                         Triple("OPS", fmt(ops, 3), true),
@@ -198,7 +203,7 @@ fun RecordsScreen(
                                         FilterChipPill("통산", recordScope == "career") { onSelectScope("career") }
                                     }
                                 }
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(4.dp))
                                 SaberGrid3(
                                     listOf(
                                         Triple("평균자책 (ERA)", fmt(era, 2), true),
@@ -215,7 +220,7 @@ fun RecordsScreen(
                         item {
                             SectionBox {
                                 Text("투수 세이버메트릭스 (Sabermetrics)", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                Spacer(Modifier.height(10.dp))
+                                Spacer(Modifier.height(4.dp))
                                 SaberGrid3(
                                     listOf(
                                         Triple("FIP", fmt(fip, 2), true),
@@ -296,11 +301,11 @@ fun RecordsScreen(
                                         )
                                     }
                                 }
-                                Spacer(Modifier.height(9.dp))
+                                Spacer(Modifier.height(4.dp))
                                 cells.chunked(4).forEachIndexed { rowIdx, chunk ->
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = if (rowIdx == 0) 6.dp else 0.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = if (rowIdx == 0) 3.dp else 0.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         chunk.forEachIndexed { colIdx, (label, value) ->
                                             val tileAccent = when {
@@ -321,7 +326,7 @@ fun RecordsScreen(
                                                 modifier = Modifier.weight(1f)
                                             ) {
                                                 Column(
-                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 5.dp),
                                                     horizontalAlignment = Alignment.CenterHorizontally
                                                 ) {
                                                     Text(
@@ -331,7 +336,7 @@ fun RecordsScreen(
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
                                                     )
-                                                    Spacer(Modifier.height(2.dp))
+                                                    Spacer(Modifier.height(1.dp))
                                                     Text(
                                                         text = value,
                                                         fontSize = 11.5.sp,
@@ -361,7 +366,7 @@ fun RecordsScreen(
                                 Text("📚 연도별 커리어 기록실", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                                 Text("시즌별 누적", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
                             }
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(4.dp))
                             if (state.careerArchive.isEmpty()) {
                                 Text(
                                     text = "아직 마감된 시즌 기록이 없습니다. 시즌을 완주하면 연도별 성적이 영구 보관됩니다.",
@@ -369,7 +374,7 @@ fun RecordsScreen(
                                     color = TextSecondary
                                 )
                             } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     state.careerArchive.reversed().forEach { rec ->
                                         Surface3D(
                                             cornerRadius = 9.dp,
@@ -384,7 +389,7 @@ fun RecordsScreen(
                                             Column(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                                                    .padding(horizontal = 8.dp, vertical = 5.dp)
                                             ) {
                                                 Text(
                                                     text = "${rec.year}년 (${rec.age}세) · ${rec.teamName} [${rec.leagueName}]",
@@ -508,8 +513,8 @@ fun RecordsScreen(
                     when (standingsSubTab) {
                         "batter" -> {
                             item {
-                                val leaders = remember(state.seasonStats, state.player.team, state.player.name, state.player.role) {
-                                    BaseballEngine.buildLeagueBattingLeaders(state)
+                                val leaders = remember(state.seasonStats, state.player.team, state.player.name, state.player.role, batterSortKey, batterSortAsc) {
+                                    BaseballEngine.buildLeagueBattingLeaders(state, batterSortKey, batterSortAsc)
                                 }
                                 SectionBox(borderColor = AccentGold.copy(alpha = 0.45f)) {
                                     Row(
@@ -518,22 +523,30 @@ fun RecordsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text("⚾ ${track.shortName} 타자 순위", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentGold)
-                                        Text("총 ${leaders.size}명 · 전체 구단", fontSize = 9.sp, color = TextSecondary)
+                                        Text("총 ${leaders.size}명 · 항목 클릭 정렬", fontSize = 9.sp, color = TextSecondary)
                                     }
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(4.dp))
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text("#", Modifier.weight(0.36f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("선수", Modifier.weight(1.35f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("타율", Modifier.weight(0.65f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("타점", Modifier.weight(0.45f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("득점", Modifier.weight(0.45f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("홈런", Modifier.weight(0.45f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("안타", Modifier.weight(0.48f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("도루", Modifier.weight(0.42f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("OPS", Modifier.weight(0.65f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("선수", Modifier.weight(1.30f), fontSize = 9.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                        val toggleBat = { key: String, defaultAsc: Boolean ->
+                                            if (batterSortKey == key) {
+                                                batterSortAsc = !batterSortAsc
+                                            } else {
+                                                batterSortKey = key
+                                                batterSortAsc = defaultAsc
+                                            }
+                                        }
+                                        SortableHeaderCell("타율", "avg", batterSortKey, batterSortAsc, 0.68f, "sort_bat_avg") { toggleBat("avg", false) }
+                                        SortableHeaderCell("타점", "rbi", batterSortKey, batterSortAsc, 0.46f, "sort_bat_rbi") { toggleBat("rbi", false) }
+                                        SortableHeaderCell("득점", "runs", batterSortKey, batterSortAsc, 0.46f, "sort_bat_runs") { toggleBat("runs", false) }
+                                        SortableHeaderCell("홈런", "hr", batterSortKey, batterSortAsc, 0.46f, "sort_bat_hr") { toggleBat("hr", false) }
+                                        SortableHeaderCell("안타", "hits", batterSortKey, batterSortAsc, 0.48f, "sort_bat_hits") { toggleBat("hits", false) }
+                                        SortableHeaderCell("도루", "sb", batterSortKey, batterSortAsc, 0.44f, "sort_bat_sb") { toggleBat("sb", false) }
+                                        SortableHeaderCell("OPS", "ops", batterSortKey, batterSortAsc, 0.66f, "sort_bat_ops") { toggleBat("ops", false) }
                                     }
                                     HorizontalDivider(color = BorderColor)
                                     leaders.forEach { b ->
@@ -545,13 +558,13 @@ fun RecordsScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(vertical = 5.5.dp, horizontal = 3.dp),
+                                                    .padding(vertical = 4.dp, horizontal = 3.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text("${b.rank}", Modifier.weight(0.36f), fontSize = 10.5.sp, fontWeight = FontWeight.Black, fontFamily = NumericFontFamily, color = if (b.rank <= 3) AccentGold else Color.White, textAlign = TextAlign.Center)
                                                 Box(
                                                     modifier = Modifier
-                                                        .weight(1.35f)
+                                                        .weight(1.30f)
                                                         .padding(end = 3.dp),
                                                     contentAlignment = Alignment.CenterStart
                                                 ) {
@@ -567,13 +580,13 @@ fun RecordsScreen(
                                                         Text("${b.team.split(" ").first()} · ${b.pos}", fontSize = 8.2.sp, lineHeight = 9.5.sp, color = Color(0xFFB4BCD0), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     }
                                                 }
-                                                Text(b.avg, Modifier.weight(0.65f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, color = AccentCyan, textAlign = TextAlign.End)
-                                                Text("${b.rbi}", Modifier.weight(0.45f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text("${b.runs}", Modifier.weight(0.45f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text("${b.hr}", Modifier.weight(0.45f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text("${b.hits}", Modifier.weight(0.48f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text("${b.sb}", Modifier.weight(0.42f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text(b.ops, Modifier.weight(0.65f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, color = AccentGold, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                                Text(b.avg, Modifier.weight(0.68f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, fontWeight = if (batterSortKey == "avg") FontWeight.Black else FontWeight.Bold, color = AccentCyan, textAlign = TextAlign.End)
+                                                Text("${b.rbi}", Modifier.weight(0.46f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, fontWeight = if (batterSortKey == "rbi") FontWeight.Black else FontWeight.Normal, color = if (batterSortKey == "rbi") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text("${b.runs}", Modifier.weight(0.46f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, fontWeight = if (batterSortKey == "runs") FontWeight.Black else FontWeight.Normal, color = if (batterSortKey == "runs") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text("${b.hr}", Modifier.weight(0.46f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, fontWeight = if (batterSortKey == "hr") FontWeight.Black else FontWeight.Normal, color = if (batterSortKey == "hr") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text("${b.hits}", Modifier.weight(0.48f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, fontWeight = if (batterSortKey == "hits") FontWeight.Black else FontWeight.Normal, color = if (batterSortKey == "hits") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text("${b.sb}", Modifier.weight(0.44f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, fontWeight = if (batterSortKey == "sb") FontWeight.Black else FontWeight.Normal, color = if (batterSortKey == "sb") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text(b.ops, Modifier.weight(0.66f), fontSize = 9.8.sp, fontFamily = NumericFontFamily, color = AccentGold, fontWeight = if (batterSortKey == "ops") FontWeight.Black else FontWeight.Bold, textAlign = TextAlign.End)
                                             }
                                         }
                                         HorizontalDivider(color = BorderColor.copy(alpha = 0.4f))
@@ -583,8 +596,8 @@ fun RecordsScreen(
                         }
                         "pitcher" -> {
                             item {
-                                val leaders = remember(state.seasonStats, state.player.team, state.player.name, state.player.role) {
-                                    BaseballEngine.buildLeaguePitchingLeaders(state)
+                                val leaders = remember(state.seasonStats, state.player.team, state.player.name, state.player.role, pitcherSortKey, pitcherSortAsc) {
+                                    BaseballEngine.buildLeaguePitchingLeaders(state, pitcherSortKey, pitcherSortAsc)
                                 }
                                 SectionBox(borderColor = AccentCyan.copy(alpha = 0.45f)) {
                                     Row(
@@ -593,23 +606,31 @@ fun RecordsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text("🔥 ${track.shortName} 투수 순위", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = AccentCyan)
-                                        Text("총 ${leaders.size}명 · 전체 구단", fontSize = 9.sp, color = TextSecondary)
+                                        Text("총 ${leaders.size}명 · 항목 클릭 정렬", fontSize = 9.sp, color = TextSecondary)
                                     }
-                                    Spacer(Modifier.height(8.dp))
+                                    Spacer(Modifier.height(4.dp))
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                                        modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("#", Modifier.weight(0.32f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("선수", Modifier.weight(1.15f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                        Text("승패", Modifier.weight(0.55f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("ERA", Modifier.weight(0.58f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("세", Modifier.weight(0.35f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("홀", Modifier.weight(0.35f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("이닝", Modifier.weight(0.56f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("삼진", Modifier.weight(0.45f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("실점", Modifier.weight(0.40f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                        Text("사구", Modifier.weight(0.40f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                        Text("#", Modifier.weight(0.30f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                        Text("선수", Modifier.weight(1.10f), fontSize = 8.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                        val togglePit = { key: String, defaultAsc: Boolean ->
+                                            if (pitcherSortKey == key) {
+                                                pitcherSortAsc = !pitcherSortAsc
+                                            } else {
+                                                pitcherSortKey = key
+                                                pitcherSortAsc = defaultAsc
+                                            }
+                                        }
+                                        SortableHeaderCell("승패", "wl", pitcherSortKey, pitcherSortAsc, 0.54f, "sort_pit_wl") { togglePit("wl", false) }
+                                        SortableHeaderCell("ERA", "era", pitcherSortKey, pitcherSortAsc, 0.60f, "sort_pit_era") { togglePit("era", true) }
+                                        SortableHeaderCell("세", "saves", pitcherSortKey, pitcherSortAsc, 0.36f, "sort_pit_saves") { togglePit("saves", false) }
+                                        SortableHeaderCell("홀", "holds", pitcherSortKey, pitcherSortAsc, 0.36f, "sort_pit_holds") { togglePit("holds", false) }
+                                        SortableHeaderCell("이닝", "ip", pitcherSortKey, pitcherSortAsc, 0.56f, "sort_pit_ip") { togglePit("ip", false) }
+                                        SortableHeaderCell("삼진", "so", pitcherSortKey, pitcherSortAsc, 0.46f, "sort_pit_so") { togglePit("so", false) }
+                                        SortableHeaderCell("실점", "runs", pitcherSortKey, pitcherSortAsc, 0.42f, "sort_pit_runs") { togglePit("runs", true) }
+                                        SortableHeaderCell("사구", "sagu", pitcherSortKey, pitcherSortAsc, 0.42f, "sort_pit_sagu") { togglePit("sagu", true) }
                                     }
                                     HorizontalDivider(color = BorderColor)
                                     leaders.forEach { pt ->
@@ -621,13 +642,13 @@ fun RecordsScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(vertical = 5.5.dp, horizontal = 3.dp),
+                                                    .padding(vertical = 4.dp, horizontal = 3.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text("${pt.rank}", Modifier.weight(0.32f), fontSize = 10.2.sp, fontWeight = FontWeight.Black, fontFamily = NumericFontFamily, color = if (pt.rank <= 3) AccentGold else Color.White, textAlign = TextAlign.Center)
+                                                Text("${pt.rank}", Modifier.weight(0.30f), fontSize = 10.2.sp, fontWeight = FontWeight.Black, fontFamily = NumericFontFamily, color = if (pt.rank <= 3) AccentGold else Color.White, textAlign = TextAlign.Center)
                                                 Box(
                                                     modifier = Modifier
-                                                        .weight(1.15f)
+                                                        .weight(1.10f)
                                                         .padding(end = 2.dp),
                                                     contentAlignment = Alignment.CenterStart
                                                 ) {
@@ -643,14 +664,14 @@ fun RecordsScreen(
                                                         Text("${pt.team.split(" ").first()} · ${pt.role}", fontSize = 8.sp, lineHeight = 9.5.sp, color = Color(0xFFB4BCD0), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                     }
                                                 }
-                                                Text("${pt.wins}-${pt.losses}", Modifier.weight(0.55f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text(pt.era, Modifier.weight(0.58f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = FontWeight.Bold, color = AccentLime, textAlign = TextAlign.End)
-                                                Text("${pt.saves}", Modifier.weight(0.35f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text("${pt.holds}", Modifier.weight(0.35f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text(pt.ip, Modifier.weight(0.56f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text("${pt.so}", Modifier.weight(0.45f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, color = AccentCyan, textAlign = TextAlign.End)
-                                                Text("${pt.runsAllowed}", Modifier.weight(0.40f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, color = Color(0xFFE5EAF5), textAlign = TextAlign.End)
-                                                Text("${pt.saGu}", Modifier.weight(0.40f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, color = Color(0xFFB4BCD0), textAlign = TextAlign.End)
+                                                Text("${pt.wins}-${pt.losses}", Modifier.weight(0.54f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "wl") FontWeight.Black else FontWeight.Normal, color = if (pitcherSortKey == "wl") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text(pt.era, Modifier.weight(0.60f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "era") FontWeight.Black else FontWeight.Bold, color = AccentLime, textAlign = TextAlign.End)
+                                                Text("${pt.saves}", Modifier.weight(0.36f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "saves") FontWeight.Black else FontWeight.Normal, color = if (pitcherSortKey == "saves") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text("${pt.holds}", Modifier.weight(0.36f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "holds") FontWeight.Black else FontWeight.Normal, color = if (pitcherSortKey == "holds") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text(pt.ip, Modifier.weight(0.56f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "ip") FontWeight.Black else FontWeight.Normal, color = if (pitcherSortKey == "ip") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text("${pt.so}", Modifier.weight(0.46f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "so") FontWeight.Black else FontWeight.Normal, color = AccentCyan, textAlign = TextAlign.End)
+                                                Text("${pt.runsAllowed}", Modifier.weight(0.42f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "runs") FontWeight.Black else FontWeight.Normal, color = if (pitcherSortKey == "runs") AccentLime else Color(0xFFE5EAF5), textAlign = TextAlign.End)
+                                                Text("${pt.saGu}", Modifier.weight(0.42f), fontSize = 9.4.sp, fontFamily = NumericFontFamily, fontWeight = if (pitcherSortKey == "sagu") FontWeight.Black else FontWeight.Normal, color = if (pitcherSortKey == "sagu") AccentLime else Color(0xFFB4BCD0), textAlign = TextAlign.End)
                                             }
                                         }
                                         HorizontalDivider(color = BorderColor.copy(alpha = 0.4f))
@@ -721,9 +742,9 @@ fun RecordsScreen(
                                                     Text(
                                                         text = "OVR",
                                                         modifier = Modifier.weight(0.46f),
-                                                        fontSize = 8.5.sp,
-                                                        color = TextSecondary,
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = 9.sp,
+                                                        color = Color(0xFFE5EAF5),
+                                                        fontWeight = FontWeight.Black,
                                                         textAlign = TextAlign.Center,
                                                         maxLines = 1,
                                                         softWrap = false
@@ -1090,9 +1111,9 @@ fun RecordsScreen(
                                                 Text(
                                                     text = "OVR",
                                                     modifier = Modifier.weight(0.48f),
-                                                    fontSize = 8.5.sp,
-                                                    color = TextSecondary,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 9.sp,
+                                                    color = Color(0xFFE5EAF5),
+                                                    fontWeight = FontWeight.Black,
                                                     textAlign = TextAlign.Center
                                                 )
                                                 Text(
@@ -1559,12 +1580,44 @@ fun RecordsScreen(
 }
 
 @Composable
+private fun RowScope.SortableHeaderCell(
+    label: String,
+    key: String,
+    activeKey: String,
+    ascending: Boolean,
+    weight: Float,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    val active = activeKey == key
+    val arrow = if (active) (if (ascending) "▲" else "▼") else ""
+    Box(
+        modifier = Modifier
+            .weight(weight)
+            .minimumInteractiveComponentSize()
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Text(
+            text = "$label$arrow",
+            fontSize = 8.5.sp,
+            color = if (active) AccentLime else TextSecondary,
+            fontWeight = if (active) FontWeight.Black else FontWeight.Bold,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
 private fun SaberGrid3(cells: List<Triple<String, String, Boolean>>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         cells.chunked(3).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 row.forEach { (lbl, value, accent) ->
                     Surface3D(
@@ -1574,18 +1627,18 @@ private fun SaberGrid3(cells: List<Triple<String, String, Boolean>>) {
                         bottomColor = Color(0xFF0E1118),
                         borderColor = if (accent) AccentLime.copy(alpha = 0.35f) else BorderColor,
                         lipColor = Color(0xFF05070B),
-                        lipDepth = 2.5.dp,
+                        lipDepth = 2.dp,
                         elevation = 3.dp
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(lbl, fontSize = 10.sp, color = TextSecondary)
-                            Spacer(Modifier.height(3.dp))
+                            Text(lbl, fontSize = 10.sp, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(1.dp))
                             Text(
                                 text = value,
-                                fontSize = 15.sp,
+                                fontSize = 14.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (accent) AccentLime else Color.White,
                                 fontFamily = JetBrainsMonoFamily
