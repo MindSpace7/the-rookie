@@ -30,6 +30,7 @@ import com.example.ui.components.SecondaryDarkButton
 import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.engine.BaseballEngine
+import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.FilterChipPill
 import com.example.ui.components.SectionBox
 import com.example.ui.components.SubTabsBar
@@ -697,18 +698,39 @@ fun RecordsScreen(
                                                 .padding(horizontal = 6.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("순위", Modifier.weight(0.36f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
-                                            Text("유망주 (등급·능력치)", Modifier.weight(2.05f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                text = "순위",
+                                                modifier = Modifier.weight(0.36f),
+                                                fontSize = 9.5.sp,
+                                                color = TextSecondary,
+                                                fontWeight = FontWeight.Bold,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Text(
+                                                text = "유망주 (등급·능력치)",
+                                                modifier = Modifier.weight(1.94f),
+                                                fontSize = 9.5.sp,
+                                                color = TextSecondary,
+                                                fontWeight = FontWeight.Bold
+                                            )
                                             Text(
                                                 text = "예상등급",
-                                                modifier = Modifier.weight(0.85f),
+                                                modifier = Modifier.weight(0.95f),
                                                 fontSize = 9.5.sp,
                                                 color = TextSecondary,
                                                 fontWeight = FontWeight.Bold,
                                                 textAlign = TextAlign.Center,
                                                 maxLines = 1
                                             )
-                                            Text("예상 지명", Modifier.weight(1.05f), fontSize = 9.5.sp, color = TextSecondary, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                                            Text(
+                                                text = "예상 지명",
+                                                modifier = Modifier.weight(0.95f),
+                                                fontSize = 9.5.sp,
+                                                color = TextSecondary,
+                                                fontWeight = FontWeight.Bold,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1
+                                            )
                                         }
                                         Spacer(Modifier.height(4.dp))
                                         prospects.forEach { pr ->
@@ -739,9 +761,10 @@ fun RecordsScreen(
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Black,
                                                     fontFamily = NumericFontFamily,
-                                                    color = if (isTop) AccentGold else Color.White
+                                                    color = if (isTop) AccentGold else Color.White,
+                                                    textAlign = TextAlign.Center
                                                 )
-                                                Column(Modifier.weight(2.05f).padding(end = 4.dp)) {
+                                                Column(Modifier.weight(1.94f).padding(end = 4.dp)) {
                                                     Row(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -756,23 +779,29 @@ fun RecordsScreen(
                                                             modifier = Modifier.weight(1f, fill = false)
                                                         )
                                                         Surface3D(
-                                                            cornerRadius = 6.dp,
+                                                            cornerRadius = 5.dp,
                                                             topColor = ovrBadge.bgColor,
                                                             bottomColor = Color(0xFF0C1019),
                                                             borderColor = ovrBadge.color.copy(alpha = 0.82f),
                                                             lipDepth = 1.5.dp,
-                                                            elevation = 2.dp
+                                                            elevation = 2.dp,
+                                                            modifier = Modifier.size(width = 30.dp, height = 20.dp)
                                                         ) {
-                                                            Text(
-                                                                text = ovrBadge.grade,
-                                                                fontSize = 13.sp,
-                                                                fontWeight = FontWeight.Black,
-                                                                fontFamily = JetBrainsMonoFamily,
-                                                                color = ovrBadge.color,
-                                                                maxLines = 1,
-                                                                softWrap = false,
-                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                            )
+                                                            Box(
+                                                                modifier = Modifier.fillMaxSize(),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                Text(
+                                                                    text = ovrBadge.grade,
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = FontWeight.Black,
+                                                                    fontFamily = JetBrainsMonoFamily,
+                                                                    color = ovrBadge.color,
+                                                                    textAlign = TextAlign.Center,
+                                                                    maxLines = 1,
+                                                                    softWrap = false
+                                                                )
+                                                            }
                                                         }
                                                         Text(
                                                             text = "${pr.ovr}",
@@ -793,51 +822,69 @@ fun RecordsScreen(
                                                     )
                                                 }
                                                 Box(
-                                                    modifier = Modifier.weight(0.85f),
+                                                    modifier = Modifier
+                                                        .weight(0.95f)
+                                                        .padding(horizontal = 2.dp),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Surface3D(
-                                                        cornerRadius = 7.dp,
+                                                        cornerRadius = 6.dp,
                                                         topColor = Color(0xFF192B40),
                                                         bottomColor = Color(0xFF0D1826),
                                                         borderColor = draftBadge.copy(alpha = 0.65f),
                                                         lipColor = Color(0xFF050A12),
-                                                        lipDepth = 2.dp,
-                                                        elevation = 3.dp
+                                                        lipDepth = 1.5.dp,
+                                                        elevation = 2.dp,
+                                                        modifier = Modifier.fillMaxWidth().height(24.dp)
                                                     ) {
-                                                        Text(
-                                                            text = "${pr.projectedGrade}급",
-                                                            fontSize = 10.sp,
-                                                            fontFamily = NumericFontFamily,
-                                                            fontWeight = FontWeight.Black,
-                                                            color = draftBadge,
-                                                            maxLines = 1,
-                                                            softWrap = false,
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.5.dp)
-                                                        )
+                                                        Box(
+                                                            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(
+                                                                text = "${pr.projectedGrade}급",
+                                                                fontSize = 9.5.sp,
+                                                                fontFamily = NumericFontFamily,
+                                                                fontWeight = FontWeight.Black,
+                                                                color = draftBadge,
+                                                                textAlign = TextAlign.Center,
+                                                                maxLines = 1,
+                                                                softWrap = false
+                                                            )
+                                                        }
                                                     }
                                                 }
                                                 Box(
-                                                    modifier = Modifier.weight(1.05f),
-                                                    contentAlignment = Alignment.CenterEnd
+                                                    modifier = Modifier
+                                                        .weight(0.95f)
+                                                        .padding(horizontal = 2.dp),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
                                                     Surface3D(
                                                         cornerRadius = 6.dp,
                                                         topColor = if (isTop) Color(0xFF33260F) else Color(0xFF1A202E),
                                                         bottomColor = if (isTop) Color(0xFF1A1306) else Color(0xFF0E121B),
                                                         borderColor = if (isTop) AccentGold.copy(alpha = 0.7f) else BorderColor,
+                                                        lipColor = if (isTop) Color(0xFF0E0902) else Color(0xFF05070B),
                                                         lipDepth = 1.5.dp,
-                                                        elevation = 2.dp
+                                                        elevation = 2.dp,
+                                                        modifier = Modifier.fillMaxWidth().height(24.dp)
                                                     ) {
-                                                        Text(
-                                                            text = pr.roundLabel,
-                                                            fontSize = 9.sp,
-                                                            fontWeight = FontWeight.ExtraBold,
-                                                            color = if (isTop) AccentGold else TextPrimary,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                                        )
+                                                        Box(
+                                                            modifier = Modifier.fillMaxSize().padding(horizontal = 4.dp),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Text(
+                                                                text = pr.roundLabel,
+                                                                fontSize = 9.5.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = if (isTop) AccentGold else TextPrimary,
+                                                                textAlign = TextAlign.Center,
+                                                                maxLines = 1,
+                                                                softWrap = false,
+                                                                overflow = TextOverflow.Ellipsis
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -892,16 +939,22 @@ fun RecordsScreen(
                                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text("${idx + 1}", Modifier.weight(0.55f), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                            Text(
-                                                text = if (isMe) "${ts.teamName} (내 팀)" else ts.teamName,
-                                                modifier = Modifier.weight(1.85f),
-                                                fontSize = 11.5.sp,
-                                                fontWeight = if (isMe) FontWeight.ExtraBold else FontWeight.Medium,
-                                                color = if (isMe) AccentLime else Color.White,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
+                                            Text("${idx + 1}", Modifier.weight(0.55f), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, fontFamily = SportsSerifFontFamily, color = if (idx < 3) AccentGold else Color.White)
+                                            Row(
+                                                modifier = Modifier.weight(1.85f).padding(end = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                ClubLogoBadge(teamName = ts.teamName, size = 18.dp)
+                                                Text(
+                                                    text = if (isMe) "${ts.teamName} (내 팀)" else ts.teamName,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = if (isMe) FontWeight.ExtraBold else FontWeight.Medium,
+                                                    color = if (isMe) AccentLime else Color.White,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                             Text("${ts.wins}승 ${ts.losses}패", Modifier.weight(0.95f), fontSize = 10.5.sp, color = TextPrimary)
                                             Text(fmt(pct, 3), Modifier.weight(0.75f), fontSize = 10.5.sp, fontFamily = JetBrainsMonoFamily, color = TextPrimary)
                                             Text(if (idx == 0) "-" else fmt(gb, 1), Modifier.weight(0.65f), fontSize = 10.5.sp, fontFamily = JetBrainsMonoFamily, color = TextSecondary)
@@ -950,6 +1003,7 @@ fun RecordsScreen(
                                 lipDepth = 2.dp,
                                 elevation = 4.dp,
                                 glowColor = AccentPurple,
+                                metallicStitch = true,
                                 modifier = Modifier.fillMaxWidth().testTag("awards_auto_fanvote_card")
                             ) {
                                 Row(

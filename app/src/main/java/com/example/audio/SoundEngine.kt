@@ -16,10 +16,17 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 enum class MatchSoundCue {
+    PITCH_WHOOSH,
     MITT_POP,
+    GLOVE_CATCH,
     BAT_CRACK,
+    BAT_MISHIT,
+    FOUL_CALL,
     HOME_RUN,
     SWING_MISS,
+    OUT_CALL,
+    RUN_SCORED,
+    INNING_CHANGE,
     CROWD_CHEER
 }
 
@@ -193,12 +200,184 @@ class SoundEngine(
         }
     }
 
+    fun playPitchWhoosh() {
+        if (!enabled) return
+        playAsync(115) {
+            val n = (sampleRate * 0.115).toInt()
+            val out = ShortArray(n)
+            val rng = Random(System.nanoTime())
+            var bp = 0.0
+            for (i in 0 until n) {
+                val t = i.toDouble() / sampleRate
+                val white = rng.nextDouble() * 2.0 - 1.0
+                val alpha = 0.22 + (t / 0.115) * 0.42
+                bp = bp * (1.0 - alpha) + white * alpha
+                val env = sin(PI * (t / 0.115).coerceIn(0.0, 1.0)) * 0.22
+                out[i] = (bp * env * Short.MAX_VALUE).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            }
+            out
+        }
+    }
+
+    fun playGloveCatch() {
+        if (!enabled) return
+        playAsync(110) {
+            val n = (sampleRate * 0.11).toInt()
+            val out = ShortArray(n)
+            val rng = Random(System.nanoTime())
+            var phase = 0.0
+            var lp = 0.0
+            for (i in 0 until n) {
+                val t = i.toDouble() / sampleRate
+                val freq = 135.0 * Math.pow(52.0 / 135.0, (t / 0.09).coerceAtMost(1.0))
+                phase += 2.0 * PI * freq / sampleRate
+                val leather = sin(phase) * 0.38 * exp(-t * 32.0)
+                val white = rng.nextDouble() * 2.0 - 1.0
+                lp = lp * 0.55 + white * 0.45
+                val pop = if (t < 0.045) lp * 0.28 * exp(-t * 60.0) else 0.0
+                val sample = (leather + pop).coerceIn(-1.0, 1.0)
+                out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
+            }
+            out
+        }
+    }
+
+    fun playBatMishit(isHighSchool: Boolean = true) {
+        if (!enabled) return
+        playAsync(120) {
+            val n = (sampleRate * 0.12).toInt()
+            val out = ShortArray(n)
+            val rng = Random(System.nanoTime())
+            var phase = 0.0
+            var prev = 0.0
+            val baseFreq = if (isHighSchool) 420.0 else 210.0
+            for (i in 0 until n) {
+                val t = i.toDouble() / sampleRate
+                val white = rng.nextDouble() * 2.0 - 1.0
+                val hp = white - prev
+                prev = white * 0.4
+                val dullSnap = if (t < 0.05) hp * 0.26 * exp(-t * 68.0) else 0.0
+                val freq = baseFreq * Math.pow(110.0 / baseFreq, (t / 0.11).coerceAtMost(1.0))
+                phase += freq / sampleRate
+                val body = sin(2.0 * PI * phase) * 0.22 * exp(-t * 30.0)
+                val sample = (dullSnap + body).coerceIn(-1.0, 1.0)
+                out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
+            }
+            out
+        }
+    }
+
+    fun playFoulCall(isHighSchool: Boolean = true) {
+        if (!enabled) return
+        playAsync(170) {
+            val n = (sampleRate * 0.17).toInt()
+            val out = ShortArray(n)
+            var p1 = 0.0
+            var p2 = 0.0
+            val pingFreq = if (isHighSchool) 960.0 else 560.0
+            for (i in 0 until n) {
+                val t = i.toDouble() / sampleRate
+                p1 += pingFreq / sampleRate
+                val tap = if (t < 0.09) sin(2.0 * PI * p1) * 0.19 * exp(-t * 32.0) else 0.0
+                val chime = if (t >= 0.055) {
+                    p2 += 740.0 / sampleRate
+                    sin(2.0 * PI * p2) * 0.14 * exp(-(t - 0.055) * 24.0)
+                } else 0.0
+                val sample = (tap + chime).coerceIn(-1.0, 1.0)
+                out[i] = (sample * Short.MAX_VALUE).roundToInt().toShort()
+            }
+            out
+        }
+    }
+
+    fun playOutCall() {
+        if (!enabled) return
+        playAsync(210) {
+            val n = (sampleRate * 0.21).toInt()
+            val out = ShortArray(n)
+            val tones = doubleArrayOf(392.0, 293.66)
+            tones.forEachIndexed { idx, freq ->
+                val start = (idx * 0.08 * sampleRate).toInt()
+                val len = (0.11 * sampleRate).toInt()
+                var phase = 0.0
+                for (j in 0 until len) {
+                    val pos = start + j
+                    if (pos >= n) break
+                    val lt = j.toDouble() / sampleRate
+                    phase += freq / sampleRate
+                    val tri = 4.0 * kotlin.math.abs((phase % 1.0) - 0.5) - 1.0
+                    val env = 0.16 * exp(-lt * 18.0)
+                    val mixed = out[pos] + (tri * env * Short.MAX_VALUE).roundToInt()
+                    out[pos] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                }
+            }
+            out
+        }
+    }
+
+    fun playRunScored() {
+        if (!enabled) return
+        playAsync(300) {
+            val n = (sampleRate * 0.30).toInt()
+            val out = ShortArray(n)
+            val notes = doubleArrayOf(587.33, 783.99, 987.77)
+            notes.forEachIndexed { idx, freq ->
+                val start = (idx * 0.065 * sampleRate).toInt()
+                val len = (0.16 * sampleRate).toInt()
+                var phase = 0.0
+                for (j in 0 until len) {
+                    val pos = start + j
+                    if (pos >= n) break
+                    val lt = j.toDouble() / sampleRate
+                    phase += freq / sampleRate
+                    val tri = 4.0 * kotlin.math.abs((phase % 1.0) - 0.5) - 1.0
+                    val env = 0.16 * exp(-lt * 15.0)
+                    val mixed = out[pos] + (tri * env * Short.MAX_VALUE).roundToInt()
+                    out[pos] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                }
+            }
+            out
+        }
+    }
+
+    fun playInningChange() {
+        if (!enabled) return
+        playAsync(280) {
+            val n = (sampleRate * 0.28).toInt()
+            val out = ShortArray(n)
+            val notes = doubleArrayOf(440.0, 554.37)
+            notes.forEachIndexed { idx, freq ->
+                val start = (idx * 0.095 * sampleRate).toInt()
+                val len = (0.17 * sampleRate).toInt()
+                var phase = 0.0
+                for (j in 0 until len) {
+                    val pos = start + j
+                    if (pos >= n) break
+                    val lt = j.toDouble() / sampleRate
+                    phase += freq / sampleRate
+                    val wave = sin(2.0 * PI * phase)
+                    val env = 0.16 * exp(-lt * 14.0)
+                    val mixed = out[pos] + (wave * env * Short.MAX_VALUE).roundToInt()
+                    out[pos] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                }
+            }
+            out
+        }
+    }
+
     fun playMatchCue(cue: MatchSoundCue, isHighSchool: Boolean) {
         when (cue) {
+            MatchSoundCue.PITCH_WHOOSH -> playPitchWhoosh()
             MatchSoundCue.MITT_POP -> playMittPop()
+            MatchSoundCue.GLOVE_CATCH -> playGloveCatch()
             MatchSoundCue.BAT_CRACK -> playBatCrack(isHomeRun = false, isHighSchool = isHighSchool)
+            MatchSoundCue.BAT_MISHIT -> playBatMishit(isHighSchool = isHighSchool)
+            MatchSoundCue.FOUL_CALL -> playFoulCall(isHighSchool = isHighSchool)
             MatchSoundCue.HOME_RUN -> playBatCrack(isHomeRun = true, isHighSchool = isHighSchool)
             MatchSoundCue.SWING_MISS -> playSwingMiss()
+            MatchSoundCue.OUT_CALL -> playOutCall()
+            MatchSoundCue.RUN_SCORED -> playRunScored()
+            MatchSoundCue.INNING_CHANGE -> playInningChange()
             MatchSoundCue.CROWD_CHEER -> playCrowdCheer(0.6f)
         }
     }

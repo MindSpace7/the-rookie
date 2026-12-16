@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -31,6 +32,7 @@ import com.example.data.RadarAxis
 import com.example.ui.theme.AccentLime
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.OutfitFontFamily
+import com.example.ui.theme.SportsSerifFontFamily
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -98,10 +100,10 @@ fun HeroRoomCanvas(
         val secondaryWave = cos(actionPhase)
         val surgeWave = ((sin(actionPhase - 0.6f) + 1f) * 0.5f)
 
-        // Balanced dead-center athletic body & pose kinematics
+        // Balanced dead-center athletic body & pose kinematics framed above bottom HUD bar
         val cx = w * 0.50f + actionWave * (w * 0.008f)
-        val stanceBounce = breath * (h * 0.007f)
-        val groundY = h * 0.905f
+        val stanceBounce = breath * (h * 0.006f)
+        val groundY = h * 0.775f
         val torsoTiltDeg = if (isPitcher) -6.0f + actionWave * 5.0f else 4.8f + actionWave * 3.6f
         val bulkScale = (0.98f + ((powerStat - 50) / 100f) * 0.25f).coerceIn(0.98f, 1.24f)
         val capCode = teamCode.ifBlank { if (isPro) "PRO" else "HS" }.take(4)
@@ -176,18 +178,50 @@ fun HeroRoomCanvas(
             )
         )
 
-        // Club Aura Spotlight behind Player
+        // Club Aura Spotlight + Embossed 3D Stadium Crest Shield behind Player
         drawRect(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    clubPrimary.copy(alpha = if (ovr >= 75) 0.44f else 0.30f),
-                    clubSecondary.copy(alpha = 0.10f),
+                    clubPrimary.copy(alpha = if (ovr >= 75) 0.48f else 0.32f),
+                    clubSecondary.copy(alpha = 0.12f),
                     Color.Transparent
                 ),
                 center = Offset(cx, h * 0.48f),
                 radius = w * 0.45f
             )
         )
+        run {
+            val shieldR = h * 0.30f
+            val shieldCy = h * 0.40f
+            val bgShield = Path().apply {
+                moveTo(cx, shieldCy - shieldR * 0.92f)
+                lineTo(cx + shieldR * 0.86f, shieldCy - shieldR * 0.56f)
+                lineTo(cx + shieldR * 0.72f, shieldCy + shieldR * 0.34f)
+                quadraticTo(cx, shieldCy + shieldR * 1.02f, cx, shieldCy + shieldR * 1.02f)
+                quadraticTo(cx, shieldCy + shieldR * 1.02f, cx - shieldR * 0.72f, shieldCy + shieldR * 0.34f)
+                lineTo(cx - shieldR * 0.86f, shieldCy - shieldR * 0.56f)
+                close()
+            }
+            drawPath(
+                path = bgShield,
+                brush = Brush.verticalGradient(
+                    colors = listOf(clubPrimary.copy(alpha = 0.22f), clubDark.copy(alpha = 0.08f))
+                )
+            )
+            drawPath(
+                path = bgShield,
+                color = clubSecondary.copy(alpha = 0.22f),
+                style = Stroke(width = 2.0f)
+            )
+            drawPath(
+                path = bgShield,
+                color = Color.White.copy(alpha = 0.14f),
+                style = Stroke(
+                    width = 1.1f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)
+                )
+            )
+        }
 
         // Floating Stadium Dust / Energy Motes
         val moteOffsets = listOf(
@@ -282,13 +316,13 @@ fun HeroRoomCanvas(
         }
 
         // 3. Refined Heroic Proportions anchored to stadium ground
-        val headRy = h * 0.120f
+        val headRy = h * 0.106f
         val headRx = headRy * 0.84f
-        val headCy = h * 0.244f + stanceBounce * 0.6f
-        val shoulderY = headCy + headRy * 1.24f
-        val hipY = groundY - h * 0.228f + stanceBounce * 0.35f
-        val shoulderHalfW = h * 0.172f * bulkScale
-        val waistHalfW = h * 0.118f * bulkScale
+        val headCy = h * 0.205f + stanceBounce * 0.6f
+        val shoulderY = headCy + headRy * 1.22f
+        val hipY = groundY - h * 0.195f + stanceBounce * 0.35f
+        val shoulderHalfW = h * 0.156f * bulkScale
+        val waistHalfW = h * 0.108f * bulkScale
 
         val skinHighlight = Color(0xFFFFD8BD)
         val skinMid = Color(0xFFE7AD88)
@@ -693,59 +727,109 @@ fun HeroRoomCanvas(
                 )
             }
 
-            // Layered Chest Team Crest & Drop-Shadowed Jersey Number
+            // Embroidered 3D Uniform Chest Team Shield Crest & Drop-Shadowed Jersey Number
+            val crestCx = cx - shoulderHalfW * 0.44f
+            val crestCy = shoulderY + h * 0.088f
+            val crestR = (shoulderHalfW * 0.37f).coerceAtLeast(10.5f)
+            fun buildUniformShield(scale: Float, dx: Float = 0f, dy: Float = 0f): Path = Path().apply {
+                val sr = crestR * scale
+                moveTo(crestCx + dx, crestCy - sr * 0.92f + dy)
+                quadraticTo(crestCx + sr * 0.48f + dx, crestCy - sr * 0.86f + dy, crestCx + sr * 0.88f + dx, crestCy - sr * 0.60f + dy)
+                lineTo(crestCx + sr * 0.76f + dx, crestCy + sr * 0.24f + dy)
+                quadraticTo(crestCx + sr * 0.42f + dx, crestCy + sr * 0.78f + dy, crestCx + dx, crestCy + sr * 0.96f + dy)
+                quadraticTo(crestCx - sr * 0.42f + dx, crestCy + sr * 0.78f + dy, crestCx - sr * 0.76f + dx, crestCy + sr * 0.24f + dy)
+                lineTo(crestCx - sr * 0.88f + dx, crestCy - sr * 0.60f + dy)
+                quadraticTo(crestCx - sr * 0.48f + dx, crestCy - sr * 0.86f + dy, crestCx + dx, crestCy - sr * 0.92f + dy)
+                close()
+            }
+            // Fabric drop shadow
+            drawPath(buildUniformShield(1.02f, dx = 1.2f, dy = 1.6f), color = Color(0x6604060B))
+            // Metallic outer embroidered rim
+            drawPath(
+                path = buildUniformShield(1.0f),
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFF8FAFC), clubSecondary, blendColor(clubSecondary, clubDark, 0.52f)),
+                    start = Offset(crestCx - crestR, crestCy - crestR),
+                    end = Offset(crestCx + crestR, crestCy + crestR)
+                )
+            )
+            // Enamel club crest field
+            drawPath(
+                path = buildUniformShield(0.84f),
+                brush = Brush.radialGradient(
+                    colors = listOf(clubBright, clubPrimary, clubDark),
+                    center = Offset(crestCx - crestR * 0.16f, crestCy - crestR * 0.20f),
+                    radius = crestR * 1.15f
+                )
+            )
+            // Inner gold/white embroidery stitch loop
+            drawPath(
+                path = buildUniformShield(0.75f),
+                color = clubSecondary.copy(alpha = 0.88f),
+                style = Stroke(
+                    width = 1.0f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.6f, 1.8f), 0f)
+                )
+            )
+            // Crown star above monogram inside uniform chest emblem
+            drawStarMotif(
+                scope = this,
+                cx = crestCx,
+                cy = crestCy - crestR * 0.48f,
+                outerR = (crestR * 0.18f).coerceAtLeast(1.8f),
+                colorTop = Color(0xFFFEF08A),
+                colorBot = clubSecondary
+            )
+            val chestFontSize = when {
+                capCode.length >= 4 -> 5.8f
+                capCode.length == 3 -> 6.6f
+                else -> 7.6f
+            }.sp
             val chestTeamShadow = textMeasurer.measure(
                 capCode,
                 TextStyle(
-                    color = clubSecondary.copy(alpha = 0.65f),
-                    fontSize = 10.sp,
+                    color = Color(0xCC030508),
+                    fontSize = chestFontSize,
                     fontWeight = FontWeight.Black,
-                    fontFamily = OutfitFontFamily
+                    fontFamily = SportsSerifFontFamily
                 )
-            )
-            drawText(
-                chestTeamShadow,
-                topLeft = Offset(cx - shoulderHalfW * 0.56f + 1.1f, shoulderY + h * 0.07f + 1.1f)
             )
             val chestTeamText = textMeasurer.measure(
                 capCode,
                 TextStyle(
-                    color = clubPrimary,
-                    fontSize = 10.sp,
+                    color = Color.White,
+                    fontSize = chestFontSize,
                     fontWeight = FontWeight.Black,
-                    fontFamily = OutfitFontFamily
+                    fontFamily = SportsSerifFontFamily
                 )
             )
-            drawText(
-                chestTeamText,
-                topLeft = Offset(cx - shoulderHalfW * 0.56f, shoulderY + h * 0.07f)
-            )
+            val chestTx = crestCx - chestTeamText.size.width / 2f
+            val chestTy = crestCy - chestTeamText.size.height / 2f + crestR * 0.14f
+            drawText(chestTeamShadow, topLeft = Offset(chestTx + 0.9f, chestTy + 1.0f))
+            drawText(chestTeamText, topLeft = Offset(chestTx, chestTy))
+
             val numShadow = textMeasurer.measure(
                 jerseyNumber.toString(),
                 TextStyle(
-                    color = clubSecondary.copy(alpha = 0.55f),
-                    fontSize = 16.sp,
+                    color = clubSecondary.copy(alpha = 0.65f),
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     fontFamily = JetBrainsMonoFamily
                 )
-            )
-            drawText(
-                numShadow,
-                topLeft = Offset(cx + shoulderHalfW * 0.14f + 1.2f, shoulderY + h * 0.09f + 1.2f)
             )
             val numLayout = textMeasurer.measure(
                 jerseyNumber.toString(),
                 TextStyle(
                     color = clubDark,
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     fontFamily = JetBrainsMonoFamily
                 )
             )
-            drawText(
-                numLayout,
-                topLeft = Offset(cx + shoulderHalfW * 0.14f, shoulderY + h * 0.09f)
-            )
+            val numX = cx + shoulderHalfW * 0.42f - numLayout.size.width / 2f
+            val numY = shoulderY + h * 0.068f
+            drawText(numShadow, topLeft = Offset(numX + 1.1f, numY + 1.1f))
+            drawText(numLayout, topLeft = Offset(numX, numY))
 
             // 6. Anatomical Neck, Ears & High-Detail Sculpted Face
             val neckW = headRx * 0.72f
@@ -1018,17 +1102,30 @@ fun HeroRoomCanvas(
                 size = Size(headRx * 0.28f, headRy * 0.11f)
             )
 
-            // Naturally Embroidered Team Logo on Front Crown
+            // Naturally Embroidered Team Emblem Crest on Front Cap Crown
             val logoCx = cx + headRx * 0.12f
             val logoCy = (capTopY + capBrimY) * 0.54f + headRy * 0.05f
             withTransform({
-                scale(scaleX = 0.90f, scaleY = 1.0f, pivot = Offset(logoCx, logoCy))
+                scale(scaleX = 0.92f, scaleY = 1.0f, pivot = Offset(logoCx, logoCy))
                 rotate(degrees = -3.5f, pivot = Offset(logoCx, logoCy))
             }) {
+                val capPatchR = headRx * 0.42f
+                val capShield = Path().apply {
+                    moveTo(logoCx, logoCy - capPatchR * 0.86f)
+                    lineTo(logoCx + capPatchR * 0.82f, logoCy - capPatchR * 0.52f)
+                    lineTo(logoCx + capPatchR * 0.68f, logoCy + capPatchR * 0.28f)
+                    quadraticTo(logoCx, logoCy + capPatchR * 0.88f, logoCx, logoCy + capPatchR * 0.88f)
+                    quadraticTo(logoCx, logoCy + capPatchR * 0.88f, logoCx - capPatchR * 0.68f, logoCy + capPatchR * 0.28f)
+                    lineTo(logoCx - capPatchR * 0.82f, logoCy - capPatchR * 0.52f)
+                    close()
+                }
+                drawPath(capShield, color = clubDark.copy(alpha = 0.92f))
+                drawPath(capShield, color = clubSecondary.copy(alpha = 0.90f), style = Stroke(width = 1.3f))
+
                 val logoFontSize = when {
-                    capCode.length >= 4 -> 7.2f
-                    capCode.length == 3 -> 8.2f
-                    else -> 9.4f
+                    capCode.length >= 4 -> 6.5f
+                    capCode.length == 3 -> 7.4f
+                    else -> 8.6f
                 }.sp
                 val shadowTxt = textMeasurer.measure(
                     text = capCode,
@@ -1036,14 +1133,14 @@ fun HeroRoomCanvas(
                         color = Color(0xAA04060B),
                         fontSize = logoFontSize,
                         fontWeight = FontWeight.Black,
-                        fontFamily = OutfitFontFamily
+                        fontFamily = SportsSerifFontFamily
                     )
                 )
                 drawText(
                     textLayoutResult = shadowTxt,
                     topLeft = Offset(
-                        logoCx - shadowTxt.size.width / 2f + 1.4f,
-                        logoCy - shadowTxt.size.height / 2f + 1.6f
+                        logoCx - shadowTxt.size.width / 2f + 1.2f,
+                        logoCy - shadowTxt.size.height / 2f + 1.3f
                     )
                 )
                 val accentEdgeTxt = textMeasurer.measure(
@@ -1052,14 +1149,14 @@ fun HeroRoomCanvas(
                         color = clubSecondary.copy(alpha = 0.90f),
                         fontSize = logoFontSize,
                         fontWeight = FontWeight.Black,
-                        fontFamily = OutfitFontFamily
+                        fontFamily = SportsSerifFontFamily
                     )
                 )
                 drawText(
                     textLayoutResult = accentEdgeTxt,
                     topLeft = Offset(
-                        logoCx - accentEdgeTxt.size.width / 2f + 0.7f,
-                        logoCy - accentEdgeTxt.size.height / 2f + 0.7f
+                        logoCx - accentEdgeTxt.size.width / 2f + 0.6f,
+                        logoCy - accentEdgeTxt.size.height / 2f + 0.6f
                     )
                 )
                 val mainLogoTxt = textMeasurer.measure(
@@ -1068,7 +1165,7 @@ fun HeroRoomCanvas(
                         color = Color(0xFFFAFDF9),
                         fontSize = logoFontSize,
                         fontWeight = FontWeight.Black,
-                        fontFamily = OutfitFontFamily
+                        fontFamily = SportsSerifFontFamily
                     )
                 )
                 drawText(
@@ -1078,11 +1175,6 @@ fun HeroRoomCanvas(
                         logoCy - mainLogoTxt.size.height / 2f
                     )
                 )
-                val crestArc = Path().apply {
-                    moveTo(logoCx - mainLogoTxt.size.width * 0.42f, logoCy + mainLogoTxt.size.height * 0.56f)
-                    quadraticTo(logoCx, logoCy + mainLogoTxt.size.height * 0.68f, logoCx + mainLogoTxt.size.width * 0.42f, logoCy + mainLogoTxt.size.height * 0.52f)
-                }
-                drawPath(crestArc, color = clubSecondary.copy(alpha = 0.88f), style = Stroke(width = 1.6f, cap = StrokeCap.Round))
             }
 
             // Sculpted Curved 3D Cap Visor with Multi-Row Parallel Stitching & Anti-Glare Underbrim
@@ -1395,10 +1487,11 @@ fun RadarChart(
     axes: List<RadarAxis>,
     ovr: Int,
     modifier: Modifier = Modifier,
-    showOvrCenter: Boolean = true
+    showOvrCenter: Boolean = true,
+    chartSize: Dp = 84.dp
 ) {
     val textMeasurer = rememberTextMeasurer()
-    Canvas(modifier = modifier.size(88.dp)) {
+    Canvas(modifier = modifier.size(chartSize)) {
         val cx = size.width / 2f
         val cy = size.height / 2f + 2f
         val maxR = size.minDimension * 0.30f
@@ -1518,8 +1611,8 @@ fun PlayerPortraitCanvas(
             brush = Brush.verticalGradient(listOf(Color(0xFF1F2937), Color(0xFF0A0F1A)))
         )
         drawCircle(
-            brush = Brush.radialGradient(listOf(primary.copy(alpha = 0.28f), Color.Transparent), center = Offset(w * 0.5f, h * 0.36f), radius = w * 0.6f),
-            radius = w * 0.6f,
+            brush = Brush.radialGradient(listOf(primary.copy(alpha = 0.34f), Color.Transparent), center = Offset(w * 0.5f, h * 0.36f), radius = w * 0.62f),
+            radius = w * 0.62f,
             center = Offset(w * 0.5f, h * 0.36f)
         )
 
@@ -1554,7 +1647,7 @@ fun PlayerPortraitCanvas(
             size = Size(w * 0.44f, h * 0.42f)
         )
 
-        // Natural Embroidered Baseball Cap with Team Logo
+        // Natural Embroidered Baseball Cap with Beveled Sports Serif Monogram
         drawArc(
             brush = Brush.verticalGradient(listOf(primary, Color(0xFF090D16))),
             startAngle = 180f,
@@ -1572,12 +1665,12 @@ fun PlayerPortraitCanvas(
         drawPath(portraitVisor, brush = Brush.horizontalGradient(listOf(primary, secondary.copy(alpha = 0.85f))))
         val capTxtShadow = textMeasurer.measure(
             shortTeam,
-            TextStyle(color = Color(0xAA04060B), fontSize = 7.sp, fontWeight = FontWeight.Black, fontFamily = OutfitFontFamily)
+            TextStyle(color = Color(0xAA04060B), fontSize = 7.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
         )
         drawText(capTxtShadow, topLeft = Offset(w * 0.5f - capTxtShadow.size.width / 2f + 1f, h * 0.168f + 1f))
         val capTxt = textMeasurer.measure(
             shortTeam,
-            TextStyle(color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black, fontFamily = OutfitFontFamily)
+            TextStyle(color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
         )
         drawText(capTxt, topLeft = Offset(w * 0.5f - capTxt.size.width / 2f, h * 0.168f))
 
@@ -1592,7 +1685,49 @@ fun PlayerPortraitCanvas(
             size = Size(w * 0.12f, h * 0.06f),
             style = Stroke(width = 2f)
         )
+
+        // Metallic Embroidered Crest Border Frame
+        drawRoundRect(
+            color = secondary.copy(alpha = 0.72f),
+            topLeft = Offset(2f, 2f),
+            size = Size(w - 4f, h - 4f),
+            cornerRadius = CornerRadius(10f, 10f),
+            style = Stroke(width = 2f)
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.42f),
+            topLeft = Offset(5f, 5f),
+            size = Size(w - 10f, h - 10f),
+            cornerRadius = CornerRadius(8f, 8f),
+            style = Stroke(
+                width = 1.1f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3f), 0f)
+            )
+        )
     }
+}
+
+private fun drawStarMotif(
+    scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+    cx: Float,
+    cy: Float,
+    outerR: Float,
+    colorTop: Color,
+    colorBot: Color
+) {
+    val star = Path().apply {
+        val innerR = outerR * 0.44f
+        for (i in 0 until 10) {
+            val r = if (i % 2 == 0) outerR else innerR
+            val angle = (-90.0 + i * 36.0) * PI / 180.0
+            val px = cx + (r * cos(angle)).toFloat()
+            val py = cy + (r * sin(angle)).toFloat()
+            if (i == 0) moveTo(px, py) else lineTo(px, py)
+        }
+        close()
+    }
+    scope.drawPath(star, brush = Brush.verticalGradient(listOf(Color.White, colorTop, colorBot)))
+    scope.drawPath(star, color = Color(0xAA030508), style = Stroke(width = (outerR * 0.14f).coerceAtLeast(0.7f)))
 }
 
 @Composable
@@ -1606,11 +1741,11 @@ fun ClubLogoBadge(
     val code = brand.code.ifBlank { "PRO" }
     val codeFontSize = remember(size, code) {
         val ratio = when {
-            code.length >= 3 -> 0.27f
-            code.length == 2 -> 0.33f
-            else -> 0.37f
+            code.length >= 3 -> 0.24f
+            code.length == 2 -> 0.30f
+            else -> 0.35f
         }
-        (size.value * ratio).coerceIn(6f, 18f).sp
+        (size.value * ratio).coerceIn(6f, 17f).sp
     }
 
     Canvas(modifier = modifier.size(size)) {
@@ -1619,66 +1754,85 @@ fun ClubLogoBadge(
         val cy = this.size.height / 2f
         val primary = Color(brand.accentHex)
         val secondary = Color(brand.secondaryHex)
+        val darkEnamel = blendColor(primary, Color(0xFF04060D), 0.72f)
 
-        // 1. 3D Extruded Medallion Drop Shadow & Metallic Bevel Ring
-        drawCircle(
-            color = Color(0xB8000000),
-            radius = r * 0.96f,
-            center = Offset(cx, cy + r * 0.12f)
-        )
-        drawCircle(
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFFE2E8F0), secondary, Color(0xFF0F172A)),
-                start = Offset(cx - r, cy - r),
-                end = Offset(cx + r, cy + r)
-            ),
-            radius = r * 0.95f,
-            center = Offset(cx, cy)
-        )
+        // 1. Crossed Mini Bats Behind Shield Crest
+        listOf(-38f, 38f).forEach { ang ->
+            withTransform({ rotate(degrees = ang, pivot = Offset(cx, cy)) }) {
+                drawLine(
+                    brush = Brush.verticalGradient(listOf(Color(0xFFFEF3C7), Color(0xFFD97706), Color(0xFF78350F))),
+                    start = Offset(cx, cy - r * 0.92f),
+                    end = Offset(cx, cy + r * 0.88f),
+                    strokeWidth = (r * 0.13f).coerceAtLeast(1.4f),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
 
-        // 2. Inner Recessed Team Enamel Sphere
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(primary, Color(primary.red * 0.68f, primary.green * 0.68f, primary.blue * 0.68f, 1f), Color(0xFF060911)),
-                center = Offset(cx - r * 0.24f, cy - r * 0.30f),
-                radius = r * 1.30f
-            ),
-            radius = r * 0.84f,
-            center = Offset(cx, cy)
-        )
-
-        // 3. Recessed Inner Shield Crest Silhouette
-        val crest = Path().apply {
-            moveTo(cx, cy - r * 0.56f)
-            lineTo(cx + r * 0.46f, cy - r * 0.36f)
-            lineTo(cx + r * 0.38f, cy + r * 0.26f)
-            quadraticTo(cx, cy + r * 0.62f, cx, cy + r * 0.62f)
-            quadraticTo(cx, cy + r * 0.62f, cx - r * 0.38f, cy + r * 0.26f)
-            lineTo(cx - r * 0.46f, cy - r * 0.36f)
+        // 2. 3D Extruded Shield Crest Drop Shadow + Metallic Beveled Rim
+        fun shieldPath(scale: Float, yOff: Float = 0f): Path = Path().apply {
+            val sr = r * scale
+            moveTo(cx, cy - sr * 0.94f + yOff)
+            lineTo(cx + sr * 0.86f, cy - sr * 0.62f + yOff)
+            lineTo(cx + sr * 0.74f, cy + sr * 0.24f + yOff)
+            quadraticTo(cx + sr * 0.42f, cy + sr * 0.78f + yOff, cx, cy + sr * 0.96f + yOff)
+            quadraticTo(cx - sr * 0.42f, cy + sr * 0.78f + yOff, cx - sr * 0.74f, cy + sr * 0.24f + yOff)
+            lineTo(cx - sr * 0.86f, cy - sr * 0.62f + yOff)
             close()
         }
-        drawPath(crest, color = Color.White.copy(alpha = 0.10f))
-        drawPath(crest, color = secondary.copy(alpha = 0.55f), style = Stroke(width = (r * 0.055f).coerceAtLeast(0.8f)))
-
-        // 4. Top Glossy Glass Specular Arc
-        drawArc(
-            color = Color.White.copy(alpha = 0.48f),
-            startAngle = 212f,
-            sweepAngle = 116f,
-            useCenter = false,
-            topLeft = Offset(cx - r * 0.62f, cy - r * 0.66f),
-            size = Size(r * 1.24f, r * 0.82f),
-            style = Stroke(width = (r * 0.085f).coerceAtLeast(1f), cap = StrokeCap.Round)
+        drawPath(shieldPath(0.95f, r * 0.10f), color = Color(0xC8000000))
+        val outerShield = shieldPath(0.94f)
+        drawPath(
+            path = outerShield,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFF8FAFC), secondary, blendColor(secondary, Color(0xFF0F172A), 0.55f)),
+                start = Offset(cx - r, cy - r),
+                end = Offset(cx + r, cy + r)
+            )
         )
 
-        // 5. Centered Embossed Club Monogram (Shadow + Crisp White Ink)
+        // 3. Recessed Team Enamel Shield Core + Specular Gloss
+        val innerShield = shieldPath(0.81f)
+        drawPath(
+            path = innerShield,
+            brush = Brush.radialGradient(
+                colors = listOf(blendColor(primary, Color.White, 0.22f), primary, darkEnamel),
+                center = Offset(cx - r * 0.18f, cy - r * 0.26f),
+                radius = r * 1.18f
+            )
+        )
+
+        // 4. Metallic Embroidery Stitch Rim inside Shield
+        val stitchShield = shieldPath(0.73f)
+        drawPath(
+            path = stitchShield,
+            color = secondary.copy(alpha = 0.75f),
+            style = Stroke(
+                width = (r * 0.048f).coerceAtLeast(0.8f),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 0.16f, r * 0.10f), 0f)
+            )
+        )
+
+        // 5. Crown Star Motif at Top & Baseball Seam Arc
+        drawStarMotif(this, cx, cy - r * 0.55f, (r * 0.13f).coerceAtLeast(1.8f), secondary, Color(0xFFB45309))
+
+        // 6. 3D Beveled Bold Sports Serif Club Monogram
         val shadowMeasured = textMeasurer.measure(
             text = code,
             style = TextStyle(
-                color = Color(0xBB030508),
+                color = Color(0xCC030508),
                 fontSize = codeFontSize,
                 fontWeight = FontWeight.Black,
-                fontFamily = OutfitFontFamily
+                fontFamily = SportsSerifFontFamily
+            )
+        )
+        val bevelMeasured = textMeasurer.measure(
+            text = code,
+            style = TextStyle(
+                color = secondary.copy(alpha = 0.92f),
+                fontSize = codeFontSize,
+                fontWeight = FontWeight.Black,
+                fontFamily = SportsSerifFontFamily
             )
         )
         val measured = textMeasurer.measure(
@@ -1687,19 +1841,266 @@ fun ClubLogoBadge(
                 color = Color.White,
                 fontSize = codeFontSize,
                 fontWeight = FontWeight.Black,
-                fontFamily = OutfitFontFamily
+                fontFamily = SportsSerifFontFamily
             )
         )
         val tx = cx - measured.size.width / 2f
-        val ty = cy - measured.size.height / 2f - r * 0.05f
-        drawText(textLayoutResult = shadowMeasured, topLeft = Offset(tx + 1f, ty + 1.2f))
+        val ty = cy - measured.size.height / 2f + r * 0.04f
+        drawText(textLayoutResult = shadowMeasured, topLeft = Offset(tx + 1.3f, ty + 1.6f))
+        drawText(textLayoutResult = bevelMeasured, topLeft = Offset(tx + 0.6f, ty + 0.7f))
         drawText(textLayoutResult = measured, topLeft = Offset(tx, ty))
+    }
+}
 
-        // 6. Bottom Metallic Gem Stud
+/**
+ * Integrated 3D Sports Emblem Crest Logo combining:
+ * 1) Dynamic baseball character action silhouette + speed arcs
+ * 2) Crossed 3D bats, stitched baseball & championship stars motif
+ * 3) Multi-layered 3D beveled club shield frame + metallic embroidery stitching
+ * 4) Flowing 3D folded position/grade ribbon banner
+ * 5) 3D beveled Bold Sports Serif typography
+ */
+@Composable
+fun SportsEmblemCrestCanvas(
+    teamName: String,
+    role: String,
+    pos: String,
+    gradeOrOvrLabel: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 76.dp
+) {
+    val brand = remember(teamName) { GameCatalog.getTeamBrand(teamName) }
+    val code = remember(brand, teamName) { brand.code.ifBlank { teamName.take(3).uppercase() } }
+    val textMeasurer = rememberTextMeasurer()
+    val isPitcher = role == "pitcher"
+
+    Canvas(modifier = modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val cx = w * 0.5f
+        val cy = h * 0.46f
+        val r = minOf(w, h) * 0.46f
+
+        val primary = Color(brand.accentHex)
+        val secondary = Color(brand.secondaryHex)
+        val brightPrimary = blendColor(primary, Color.White, 0.28f)
+        val darkPrimary = blendColor(primary, Color(0xFF04070E), 0.74f)
+        val goldTop = Color(0xFFFEF08A)
+        val goldMid = Color(0xFFFACC15)
+        val goldBot = Color(0xFF92400E)
+
+        // 1. Crossed 3D Baseball Bats behind the Crest Shield
+        listOf(-40f, 40f).forEach { deg ->
+            withTransform({ rotate(degrees = deg, pivot = Offset(cx, cy)) }) {
+                val batPath = Path().apply {
+                    moveTo(cx - r * 0.045f, cy + r * 0.96f)
+                    lineTo(cx - r * 0.032f, cy - r * 0.10f)
+                    lineTo(cx - r * 0.092f, cy - r * 0.96f)
+                    quadraticTo(cx, cy - r * 1.05f, cx + r * 0.092f, cy - r * 0.96f)
+                    lineTo(cx + r * 0.032f, cy - r * 0.10f)
+                    lineTo(cx + r * 0.045f, cy + r * 0.96f)
+                    close()
+                }
+                drawPath(
+                    path = batPath,
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color(0xFF78350F), Color(0xFFF59E0B), Color(0xFFFEF3C7), Color(0xFF78350F)),
+                        startX = cx - r * 0.10f,
+                        endX = cx + r * 0.10f
+                    )
+                )
+                drawPath(batPath, color = Color(0xCC04060B), style = Stroke(width = 1.1f))
+                drawCircle(color = Color(0xFF1E293B), radius = r * 0.068f, center = Offset(cx, cy + r * 0.98f))
+            }
+        }
+
+        // 2. 3D Extruded Shield Crest Body + Bevel Rim + Metallic Embroidery
+        fun buildShield(scale: Float, yShift: Float = 0f): Path = Path().apply {
+            val sr = r * scale
+            moveTo(cx, cy - sr * 0.92f + yShift)
+            quadraticTo(cx + sr * 0.48f, cy - sr * 0.88f + yShift, cx + sr * 0.90f, cy - sr * 0.62f + yShift)
+            lineTo(cx + sr * 0.78f, cy + sr * 0.25f + yShift)
+            quadraticTo(cx + sr * 0.46f, cy + sr * 0.80f + yShift, cx, cy + sr * 0.98f + yShift)
+            quadraticTo(cx - sr * 0.46f, cy + sr * 0.80f + yShift, cx - sr * 0.78f, cy + sr * 0.25f + yShift)
+            lineTo(cx - sr * 0.90f, cy - sr * 0.62f + yShift)
+            quadraticTo(cx - sr * 0.48f, cy - sr * 0.88f + yShift, cx, cy - sr * 0.92f + yShift)
+            close()
+        }
+
+        // Extruded cast shadow
+        drawPath(buildShield(0.95f, r * 0.11f), color = Color(0xCC020408))
+        // Metallic beveled outer rim
+        val outerShield = buildShield(0.94f)
+        drawPath(
+            path = outerShield,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFFF8FAFC), goldMid, secondary, Color(0xFF1E293B)),
+                start = Offset(cx - r, cy - r),
+                end = Offset(cx + r, cy + r)
+            )
+        )
+        drawPath(outerShield, color = Color.White.copy(alpha = 0.65f), style = Stroke(width = 1.4f))
+
+        // Inner sculpted enamel field
+        val innerShield = buildShield(0.83f)
+        drawPath(
+            path = innerShield,
+            brush = Brush.radialGradient(
+                colors = listOf(brightPrimary, primary, darkPrimary),
+                center = Offset(cx - r * 0.18f, cy - r * 0.24f),
+                radius = r * 1.18f
+            )
+        )
+        // Diagonal glossy crest highlight sweep
+        val sheenHalf = Path().apply {
+            moveTo(cx - r * 0.72f, cy - r * 0.50f)
+            lineTo(cx + r * 0.72f, cy - r * 0.50f)
+            lineTo(cx + r * 0.10f, cy + r * 0.15f)
+            lineTo(cx - r * 0.66f, cy + r * 0.15f)
+            close()
+        }
+        drawPath(sheenHalf, color = Color.White.copy(alpha = 0.11f))
+
+        // Metallic Embroidery Double Stitch Thread inside shield border
+        val stitchShield = buildShield(0.76f)
+        drawPath(
+            path = stitchShield,
+            color = goldTop.copy(alpha = 0.78f),
+            style = Stroke(
+                width = (r * 0.042f).coerceAtLeast(1.0f),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(r * 0.15f, r * 0.09f), 0f)
+            )
+        )
+
+        // 3. Top Stitched 3D Baseball Emblem + Flanking Championship Stars
+        val ballCenter = Offset(cx, cy - r * 0.68f)
+        val ballR = (r * 0.17f).coerceAtLeast(4.2f)
         drawCircle(
-            brush = Brush.radialGradient(listOf(Color.White, secondary)),
-            radius = (r * 0.11f).coerceAtLeast(1.4f),
-            center = Offset(cx, cy + r * 0.58f)
+            brush = Brush.radialGradient(listOf(Color.White, Color(0xFFE2E8F0), Color(0xFF94A3B8))),
+            radius = ballR,
+            center = ballCenter
+        )
+        drawCircle(color = goldMid, radius = ballR, center = ballCenter, style = Stroke(width = 1.1f))
+        drawArc(
+            color = Color(0xFFDC2626),
+            startAngle = -55f,
+            sweepAngle = 110f,
+            useCenter = false,
+            topLeft = Offset(ballCenter.x - ballR * 0.72f, ballCenter.y - ballR * 0.58f),
+            size = Size(ballR * 0.72f, ballR * 1.16f),
+            style = Stroke(width = 1.2f)
+        )
+        drawArc(
+            color = Color(0xFFDC2626),
+            startAngle = 125f,
+            sweepAngle = 110f,
+            useCenter = false,
+            topLeft = Offset(ballCenter.x, ballCenter.y - ballR * 0.58f),
+            size = Size(ballR * 0.72f, ballR * 1.16f),
+            style = Stroke(width = 1.2f)
+        )
+        drawStarMotif(this, cx - r * 0.36f, cy - r * 0.56f, r * 0.095f, goldTop, goldBot)
+        drawStarMotif(this, cx + r * 0.36f, cy - r * 0.56f, r * 0.095f, goldTop, goldBot)
+
+        // 4. Dynamic Angled Action Character Silhouette + Velocity Arcs inside Crest Core
+        drawArc(
+            color = Color.White.copy(alpha = 0.48f),
+            startAngle = 195f,
+            sweepAngle = 125f,
+            useCenter = false,
+            topLeft = Offset(cx - r * 0.54f, cy - r * 0.44f),
+            size = Size(r * 1.08f, r * 0.84f),
+            style = Stroke(width = (r * 0.06f).coerceAtLeast(1.4f), cap = StrokeCap.Round)
+        )
+        drawArc(
+            color = goldMid.copy(alpha = 0.65f),
+            startAngle = 210f,
+            sweepAngle = 92f,
+            useCenter = false,
+            topLeft = Offset(cx - r * 0.44f, cy - r * 0.36f),
+            size = Size(r * 0.88f, r * 0.70f),
+            style = Stroke(width = (r * 0.04f).coerceAtLeast(1.0f), cap = StrokeCap.Round)
+        )
+        val silColor = Color(0xE8F8FAFC)
+        if (isPitcher) {
+            // Dynamic high-kick pitcher silhouette
+            drawCircle(color = silColor, radius = r * 0.11f, center = Offset(cx - r * 0.06f, cy - r * 0.30f))
+            drawLine(silColor, Offset(cx - r * 0.06f, cy - r * 0.19f), Offset(cx - r * 0.12f, cy + r * 0.12f), strokeWidth = r * 0.11f, cap = StrokeCap.Round)
+            drawLine(silColor, Offset(cx - r * 0.12f, cy + r * 0.12f), Offset(cx - r * 0.28f, cy + r * 0.40f), strokeWidth = r * 0.085f, cap = StrokeCap.Round)
+            drawLine(silColor, Offset(cx - r * 0.10f, cy + r * 0.10f), Offset(cx + r * 0.24f, cy + r * 0.28f), strokeWidth = r * 0.085f, cap = StrokeCap.Round)
+            drawLine(silColor, Offset(cx - r * 0.06f, cy - r * 0.16f), Offset(cx + r * 0.30f, cy - r * 0.36f), strokeWidth = r * 0.07f, cap = StrokeCap.Round)
+        } else {
+            // Dynamic coiled power-swing batter silhouette
+            drawCircle(color = silColor, radius = r * 0.11f, center = Offset(cx + r * 0.04f, cy - r * 0.30f))
+            drawLine(silColor, Offset(cx + r * 0.02f, cy - r * 0.19f), Offset(cx - r * 0.06f, cy + r * 0.12f), strokeWidth = r * 0.115f, cap = StrokeCap.Round)
+            drawLine(silColor, Offset(cx - r * 0.06f, cy + r * 0.12f), Offset(cx - r * 0.26f, cy + r * 0.38f), strokeWidth = r * 0.085f, cap = StrokeCap.Round)
+            drawLine(silColor, Offset(cx - r * 0.04f, cy + r * 0.12f), Offset(cx + r * 0.22f, cy + r * 0.38f), strokeWidth = r * 0.085f, cap = StrokeCap.Round)
+            drawLine(goldTop, Offset(cx - r * 0.16f, cy - r * 0.14f), Offset(cx + r * 0.38f, cy - r * 0.42f), strokeWidth = r * 0.06f, cap = StrokeCap.Round)
+        }
+
+        // 5. 3D Beveled Bold Sports Serif Team Code across Crest Chest
+        val codeFont = (size.value * (if (code.length >= 3) 0.19f else 0.23f)).coerceIn(9f, 22f).sp
+        val codeShadow = textMeasurer.measure(
+            code,
+            TextStyle(color = Color(0xDD020409), fontSize = codeFont, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+        )
+        val codeBevel = textMeasurer.measure(
+            code,
+            TextStyle(color = goldMid, fontSize = codeFont, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+        )
+        val codeMain = textMeasurer.measure(
+            code,
+            TextStyle(color = Color.White, fontSize = codeFont, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+        )
+        val codeX = cx - codeMain.size.width / 2f
+        val codeY = cy + r * 0.06f
+        drawText(codeShadow, topLeft = Offset(codeX + 1.8f, codeY + 2.2f))
+        drawText(codeBevel, topLeft = Offset(codeX + 0.8f, codeY + 0.9f))
+        drawText(codeMain, topLeft = Offset(codeX, codeY))
+
+        // 6. Flowing 3D Folded Position/Grade Ribbon Banner at Lower Crest
+        val ribTop = cy + r * 0.48f
+        val ribBot = cy + r * 0.82f
+        val ribW = r * 1.92f
+        // Ribbon folded side tails
+        val leftTail = Path().apply {
+            moveTo(cx - ribW * 0.50f, ribTop + r * 0.06f)
+            lineTo(cx - ribW * 0.58f, ribBot + r * 0.08f)
+            lineTo(cx - ribW * 0.42f, ribBot + r * 0.08f)
+            close()
+        }
+        val rightTail = Path().apply {
+            moveTo(cx + ribW * 0.50f, ribTop + r * 0.06f)
+            lineTo(cx + ribW * 0.58f, ribBot + r * 0.08f)
+            lineTo(cx + ribW * 0.42f, ribBot + r * 0.08f)
+            close()
+        }
+        drawPath(leftTail, color = goldBot)
+        drawPath(rightTail, color = goldBot)
+
+        val ribbonBody = Path().apply {
+            moveTo(cx - ribW * 0.50f, ribTop)
+            quadraticTo(cx, ribTop + r * 0.09f, cx + ribW * 0.50f, ribTop)
+            lineTo(cx + ribW * 0.46f, ribBot)
+            quadraticTo(cx, ribBot + r * 0.09f, cx - ribW * 0.46f, ribBot)
+            close()
+        }
+        drawPath(
+            path = ribbonBody,
+            brush = Brush.verticalGradient(listOf(goldTop, goldMid, goldBot))
+        )
+        drawPath(ribbonBody, color = Color.White.copy(alpha = 0.72f), style = Stroke(width = 1.2f))
+
+        val ribbonStr = "$pos · $gradeOrOvrLabel"
+        val ribFont = (size.value * 0.115f).coerceIn(7.5f, 12.5f).sp
+        val ribMeasured = textMeasurer.measure(
+            ribbonStr,
+            TextStyle(color = Color(0xFF0A0D16), fontSize = ribFont, fontWeight = FontWeight.Black, fontFamily = SportsSerifFontFamily)
+        )
+        drawText(
+            ribMeasured,
+            topLeft = Offset(cx - ribMeasured.size.width / 2f, (ribTop + ribBot) * 0.5f - ribMeasured.size.height / 2f + r * 0.03f)
         )
     }
 }
+

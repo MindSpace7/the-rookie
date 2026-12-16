@@ -39,6 +39,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.window.Dialog
@@ -61,7 +63,7 @@ private fun lightenColor(color: Color, amount: Float = 0.16f): Color = Color(
 
 /**
  * Reusable 3D tactile container with outer elevation shadow, extruded bottom 3D lip,
- * glossy top-to-bottom metallic gradient face, and specular top rim highlight.
+ * glossy top-to-bottom metallic gradient face, bevel highlights, and optional metallic embroidery stitching.
  */
 @Composable
 fun Surface3D(
@@ -75,6 +77,7 @@ fun Surface3D(
     elevation: Dp = 5.dp,
     glowColor: Color? = null,
     perspectiveTiltX: Float = 0f,
+    metallicStitch: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -114,38 +117,53 @@ fun Surface3D(
             .then(clickModifier)
             .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
             .border(
-                width = 1.dp,
+                width = 1.1.dp,
                 brush = Brush.verticalGradient(
                     listOf(
-                        lightenColor(borderColor, 0.38f),
+                        lightenColor(borderColor, 0.44f),
                         borderColor,
-                        darkenColor(borderColor, 0.48f)
+                        darkenColor(borderColor, 0.42f)
                     )
                 ),
                 shape = shape
             )
             .drawBehind {
                 // Specular top inner rim sheen + diagonal metallic highlight + bottom inner shade
-                val rHalf = (cornerRadius.toPx() * 0.55f).coerceAtMost(size.width * 0.25f)
+                val rPx = cornerRadius.toPx()
+                val rHalf = (rPx * 0.55f).coerceAtMost(size.width * 0.25f)
                 drawRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.08f), Color.Transparent, Color.Black.copy(alpha = 0.16f)),
+                        colors = listOf(Color.White.copy(alpha = 0.09f), Color.Transparent, Color.Black.copy(alpha = 0.20f)),
                         start = Offset(0f, 0f),
                         end = Offset(size.width, size.height)
                     )
                 )
                 drawLine(
-                    color = Color.White.copy(alpha = 0.26f),
-                    start = Offset(rHalf, 1.4f),
-                    end = Offset(size.width - rHalf, 1.4f),
+                    color = Color.White.copy(alpha = 0.30f),
+                    start = Offset(rHalf, 1.5f),
+                    end = Offset(size.width - rHalf, 1.5f),
                     strokeWidth = 1.8f
                 )
                 drawLine(
-                    color = Color.Black.copy(alpha = 0.40f),
+                    color = Color.Black.copy(alpha = 0.44f),
                     start = Offset(rHalf, size.height - 1.2f),
                     end = Offset(size.width - rHalf, size.height - 1.2f),
                     strokeWidth = 1.5f
                 )
+                if (metallicStitch && size.width > 24f && size.height > 20f) {
+                    val inset = 3.dp.toPx()
+                    val innerR = (rPx - inset).coerceAtLeast(2f)
+                    drawRoundRect(
+                        color = lightenColor(borderColor, 0.45f).copy(alpha = 0.36f),
+                        topLeft = Offset(inset, inset),
+                        size = Size((size.width - inset * 2f).coerceAtLeast(4f), (size.height - inset * 2f).coerceAtLeast(4f)),
+                        cornerRadius = CornerRadius(innerR, innerR),
+                        style = Stroke(
+                            width = 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.5.dp.toPx()), 0f)
+                        )
+                    )
+                }
             },
         content = content
     )
@@ -411,7 +429,8 @@ fun SectionBox(
         borderColor = borderColor,
         lipColor = Color(0xFF05070B),
         lipDepth = 4.dp,
-        elevation = 7.dp
+        elevation = 7.dp,
+        metallicStitch = true
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Canvas(modifier = Modifier.matchParentSize()) {
@@ -561,28 +580,30 @@ fun GradeBadge(grade: String) {
         "B" -> GradeB
         else -> GradeC
     }
-    val shape = RoundedCornerShape(5.dp)
+    val shape = RoundedCornerShape(6.dp)
     Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .shadow(4.dp, shape, spotColor = bg)
+            .size(width = 32.dp, height = 22.dp)
+            .shadow(5.dp, shape, spotColor = bg)
             .drawBehind {
                 drawRoundRect(
-                    color = darkenColor(bg, 0.35f),
-                    topLeft = Offset(0f, 1.5.dp.toPx()),
+                    color = darkenColor(bg, 0.30f),
+                    topLeft = Offset(0f, 1.8.dp.toPx()),
                     size = Size(size.width, size.height),
-                    cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
+                    cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
                 )
             }
-            .padding(bottom = 1.5.dp)
+            .padding(bottom = 1.8.dp)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(lightenColor(bg, 0.38f), bg, darkenColor(bg, 0.60f))))
-            .border(0.9.dp, Color.White.copy(alpha = 0.55f), shape)
+            .background(Brush.verticalGradient(listOf(lightenColor(bg, 0.42f), bg, darkenColor(bg, 0.54f))))
+            .border(1.dp, Color.White.copy(alpha = 0.65f), shape)
             .drawBehind {
                 drawLine(
-                    color = Color.White.copy(alpha = 0.52f),
+                    color = Color.White.copy(alpha = 0.60f),
                     start = Offset(2f, 1.2f),
                     end = Offset(size.width - 2f, 1.2f),
-                    strokeWidth = 1.2f
+                    strokeWidth = 1.3f
                 )
             }
     ) {
@@ -590,8 +611,11 @@ fun GradeBadge(grade: String) {
             text = grade,
             color = BgMain,
             fontSize = 10.sp,
+            fontFamily = SportsSerifFontFamily,
             fontWeight = FontWeight.Black,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

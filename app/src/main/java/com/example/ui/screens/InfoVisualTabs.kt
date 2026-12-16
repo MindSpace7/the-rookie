@@ -334,7 +334,8 @@ private fun SkillVisualCard(
         lipDepth = 3.5.dp,
         elevation = if (equipped || gradeGlow != null) 6.dp else 4.dp,
         glowColor = gradeGlow,
-        perspectiveTiltX = if (equipped) -1.5f else 0f
+        metallicStitch = equipped || skill.grade == "SS" || skill.grade == "S",
+        perspectiveTiltX = if (equipped) -1.5f else -0.6f
     ) {
         Column(modifier = Modifier.padding(6.dp)) {
             Box(
@@ -460,7 +461,9 @@ internal fun ItemsSubContent(
                             borderColor = if (equipped) AccentLime else BorderColor,
                             lipColor = if (equipped) Color(0xFF476407) else Color(0xFF05070B),
                             lipDepth = 3.dp,
-                            elevation = if (equipped) 6.dp else 4.dp
+                            elevation = if (equipped) 6.dp else 4.dp,
+                            metallicStitch = equipped || eq.grade in listOf("SS", "S"),
+                            perspectiveTiltX = if (equipped) -1.2f else -0.6f
                         ) {
                             Column(modifier = Modifier.padding(6.dp)) {
                                 Box(
@@ -693,7 +696,9 @@ internal fun ItemsSubContent(
                             borderColor = if (owned) Color(0x88B4F51E) else BorderColor,
                             lipColor = Color(0xFF05070B),
                             lipDepth = 3.dp,
-                            elevation = 4.dp
+                            elevation = if (owned) 5.dp else 4.dp,
+                            metallicStitch = owned,
+                            perspectiveTiltX = if (owned) -1.0f else -0.5f
                         ) {
                             Column(modifier = Modifier.padding(6.dp)) {
                                 Box(

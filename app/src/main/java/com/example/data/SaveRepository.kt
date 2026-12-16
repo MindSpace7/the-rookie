@@ -282,7 +282,15 @@ class SaveRepository(private val context: Context) {
             val normalizedJobs = state.partTimeJobs.ifEmpty { GameCatalog.INITIAL_PART_TIME_JOBS }
             val normalizedJersey = if (state.player.jerseyNumber in 1..99) state.player.jerseyNumber else 7
             val normalizedOrder = state.battingOrder.coerceIn(1, 9)
-            val normalizedRivalName = state.rivalName.ifBlank { "김도영" }
+            val normalizedRivalName = when (state.rivalName) {
+                "", "김도영" -> "김도윤"
+                "안우진" -> "안우민"
+                "문동주" -> "문동우"
+                "윤영철" -> "윤영찬"
+                "장현석" -> "장현준"
+                "정우주" -> "정우진"
+                else -> state.rivalName
+            }
             val normalizedRivalOvr = if (state.rivalOvr <= 0) 63 else state.rivalOvr.coerceIn(1, 99)
             val normalizedInvestments = state.investments
             val normalizedMode = if (state.mode == "MANAGER") "MANAGER" else "PLAYER"
@@ -298,11 +306,12 @@ class SaveRepository(private val context: Context) {
                 GameCatalog.RANDOM_BUFFS_DB.first().id
             }
             val safeLeagueIdx = if (state.player.leagueIdx in GameCatalog.LEAGUES.indices) state.player.leagueIdx else 4
-            val safeTeam = if (state.player.leagueIdx !in GameCatalog.LEAGUES.indices) {
+            val rawSafeTeam = if (state.player.leagueIdx !in GameCatalog.LEAGUES.indices) {
                 GameCatalog.LEAGUES[4].teams.first()
             } else {
                 state.player.team
             }
+            val safeTeam = GameCatalog.normalizeLegacyTeamName(rawSafeTeam)
             val normalizedWorldLeagueId = when {
                 state.player.leagueIdx !in GameCatalog.LEAGUES.indices -> "kr_pro"
                 state.player.worldLeagueId.isNotBlank() &&
@@ -320,7 +329,7 @@ class SaveRepository(private val context: Context) {
             val defaultWorldRankings = mapOf("일본" to 5420, "미국" to 5180, "한국" to 4890, "대만" to 4610)
             val normalizedWorldRankings = if (state.worldRankings.isEmpty()) defaultWorldRankings else state.worldRankings
             val normalizedReinforcements = state.rosterReinforcements.ifEmpty {
-                listOf("케이시 켈리 (SP)", "오스틴 딘 (1B)", "특급 불펜 보강 완료")
+                listOf("케이시 켈린 (SP)", "오스틴 딘즈 (1B)", "특급 불펜 보강 완료")
             }
             val normalizedOwnedFacilities = state.ownedFacilities
                 .filter { it in GameCatalog.FACILITIES_BY_ID }
@@ -360,9 +369,10 @@ class SaveRepository(private val context: Context) {
                 weatherIcon = normalizedWeatherIcon,
                 venue = normalizedVenue,
                 activeBuffId = normalizedBuffId,
+                activeBuffMonthsLeft = state.activeBuffMonthsLeft.coerceAtLeast(1),
                 careerArchive = state.careerArchive,
                 fanGoalLevel = state.fanGoalLevel.coerceAtLeast(1),
-                trainingLevels = state.trainingLevels.mapValues { (_, v) -> v.coerceIn(1, 10) },
+                trainingLevels = state.trainingLevels.mapValues { (_, v) -> v.coerceIn(1, 20) },
                 trainingProgress = state.trainingProgress.mapValues { (_, v) -> v.coerceAtLeast(0) },
                 sponsorMissionName = state.sponsorMissionName.ifBlank { "넥스트스포츠 테크" },
                 worldRankings = normalizedWorldRankings,
@@ -383,18 +393,18 @@ class SaveRepository(private val context: Context) {
                 clubTrust = state.clubTrust.coerceIn(0, 100),
                 lastMediaHeadline = state.lastMediaHeadline.ifBlank { "개막 미디어데이 인터뷰 완료" },
                 mediaInterviewCount = state.mediaInterviewCount.coerceAtLeast(0),
-                rivalTeam = state.rivalTeam.ifBlank { "두산 베어스" },
+                rivalTeam = GameCatalog.normalizeLegacyTeamName(state.rivalTeam.ifBlank { "두산 베어즈" }),
                 derbyWins = state.derbyWins.coerceAtLeast(0),
                 derbyStreak = state.derbyStreak.coerceAtLeast(0),
                 lastDerbyBonus = state.lastDerbyBonus.ifBlank { "라이벌전 준비 완료" },
-                investmentLevels = state.investmentLevels.mapValues { (_, v) -> v.coerceIn(0, 5) },
+                investmentLevels = state.investmentLevels.mapValues { (_, v) -> v.coerceIn(0, 20) },
                 frontOfficeRoleTitle = state.frontOfficeRoleTitle.ifBlank { "현역 선수 (미전환)" },
-                ownedClubName = state.ownedClubName.ifBlank { safeTeam },
+                ownedClubName = GameCatalog.normalizeLegacyTeamName(state.ownedClubName.ifBlank { safeTeam }),
                 stadiumLevel = state.stadiumLevel.coerceIn(1, 5),
                 merchRevenueMan = state.merchRevenueMan.coerceAtLeast(1000L),
                 draftPickTokens = state.draftPickTokens.coerceAtLeast(0),
                 farmProspects = state.farmProspects.ifEmpty {
-                    listOf("김서현급 강속구 유망주 (S급)", "문동주급 1선발 유망주 (A급)")
+                    listOf("김서훈급 강속구 유망주 (S급)", "문동우급 1선발 유망주 (A급)")
                 },
                 postseasonStage = state.postseasonStage.ifBlank { "와일드카드" },
                 hofSpeechText = state.hofSpeechText.ifBlank { "명예의전당 헌액 판정 후 연설문이 자동 생성됩니다." },

@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.HorizontalDivider
 import com.example.data.GameCatalog
 import com.example.data.GameState
+import com.example.engine.BaseballEngine
+import com.example.ui.components.SportsEmblemCrestCanvas
 import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 
@@ -60,8 +62,29 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("커리어 · 선수 관리", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                    Text("백업 · 은퇴 · 캐릭터 관리", fontSize = 9.5.sp, color = TextSecondary)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val curOvr = BaseballEngine.calculateOVR(state)
+                        SportsEmblemCrestCanvas(
+                            teamName = state.player.team,
+                            role = state.player.role,
+                            pos = state.player.pos,
+                            gradeOrOvrLabel = "OVR $curOvr",
+                            size = 38.dp
+                        )
+                        Column {
+                            Text("커리어 · 선수 관리", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Text("백업 · 은퇴 · 캐릭터 관리", fontSize = 9.5.sp, color = TextSecondary)
+                        }
+                    }
+                    Text(
+                        text = "#${state.player.jerseyNumber} ${state.player.name}",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AccentLime
+                    )
                 }
                 Spacer(Modifier.height(5.dp))
                 CompactSettingsActionButton(
@@ -178,7 +201,8 @@ fun SettingsScreen(
                 borderColor = AccentCyan.copy(alpha = 0.55f),
                 lipColor = Color(0xFF05070B),
                 lipDepth = 4.dp,
-                elevation = 6.dp
+                elevation = 6.dp,
+                metallicStitch = true
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
@@ -371,7 +395,8 @@ private fun CompactSettingsCard(
         borderColor = BorderColor,
         lipColor = Color(0xFF05070B),
         lipDepth = 4.dp,
-        elevation = 6.dp
+        elevation = 6.dp,
+        metallicStitch = true
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),

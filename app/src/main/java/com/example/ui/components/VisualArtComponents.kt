@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -102,10 +103,19 @@ fun SkillCardArtCanvas(
             )
         )
         drawRect(
-            color = cLight.copy(alpha = 0.42f),
+            color = cLight.copy(alpha = 0.58f),
             topLeft = Offset(1.5f, 1.5f),
             size = Size(w - 3f, h - 3f),
-            style = Stroke(width = 1.8f)
+            style = Stroke(width = 2.0f)
+        )
+        drawRect(
+            color = Color.White.copy(alpha = 0.30f),
+            topLeft = Offset(4.5f, 4.5f),
+            size = Size((w - 9f).coerceAtLeast(4f), (h - 9f).coerceAtLeast(4f)),
+            style = Stroke(
+                width = 1.2f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)
+            )
         )
 
         // Contact floor shadow under emblem
@@ -338,6 +348,18 @@ fun EquipArtCanvas(
                 radius = w * 0.46f
             )
         )
+        drawRect(
+            color = cLight.copy(alpha = 0.44f),
+            topLeft = Offset(1.5f, 1.5f),
+            size = Size(w - 3f, h - 3f),
+            style = Stroke(width = 1.8f)
+        )
+        drawRect(
+            color = Color.White.copy(alpha = 0.24f),
+            topLeft = Offset(4.5f, 4.5f),
+            size = Size((w - 9f).coerceAtLeast(4f), (h - 9f).coerceAtLeast(4f)),
+            style = Stroke(width = 1.1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 3.5f), 0f))
+        )
         drawOval(
             color = Color(0x99030508),
             topLeft = Offset(cx - h * 0.32f, h * 0.80f),
@@ -537,6 +559,12 @@ fun FacilityArtCanvas(
                 radius = w * 0.45f
             )
         )
+        drawRect(
+            color = c.copy(alpha = 0.42f),
+            topLeft = Offset(1.5f, 1.5f),
+            size = Size(w - 3f, h - 3f),
+            style = Stroke(width = 1.6f)
+        )
         // Isometric 3D Floor Platform
         val floor = Path().apply {
             moveTo(cx, h * 0.94f)
@@ -546,7 +574,7 @@ fun FacilityArtCanvas(
             close()
         }
         drawPath(floor, brush = Brush.verticalGradient(listOf(Color(0xFF28354E), Color(0xFF121928))))
-        drawPath(floor, color = c.copy(alpha = 0.45f), style = Stroke(width = 1.2f))
+        drawPath(floor, color = c.copy(alpha = 0.55f), style = Stroke(width = 1.3f))
 
         when (index % 10) {
             0 -> { // 실내 배팅케이지
@@ -650,13 +678,20 @@ fun TrainingIcon3DCanvas(
         val cx = w * 0.5f
         val cy = h * 0.5f
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(accentColor.copy(alpha = 0.30f), Color(0xFF101521))),
+            brush = Brush.verticalGradient(listOf(accentColor.copy(alpha = 0.34f), Color(0xFF0E1320))),
             cornerRadius = CornerRadius(w * 0.24f, w * 0.24f)
         )
         drawRoundRect(
-            color = accentColor.copy(alpha = 0.65f),
+            color = accentColor.copy(alpha = 0.78f),
             cornerRadius = CornerRadius(w * 0.24f, w * 0.24f),
-            style = Stroke(width = 1.6f)
+            style = Stroke(width = 1.8f)
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.30f),
+            topLeft = Offset(3f, 3f),
+            size = Size((w - 6f).coerceAtLeast(4f), (h - 6f).coerceAtLeast(4f)),
+            cornerRadius = CornerRadius((w * 0.20f).coerceAtLeast(2f), (w * 0.20f).coerceAtLeast(2f)),
+            style = Stroke(width = 1.0f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f), 0f))
         )
         when (kind) {
             "event" -> {

@@ -159,6 +159,7 @@ fun GoalsScreen(
             lipColor = Color(0xFF05070B),
             lipDepth = 3.dp,
             elevation = 5.dp,
+            metallicStitch = claimableCount > 0,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 5.dp)
@@ -421,6 +422,7 @@ fun GoalsScreen(
                     lipDepth = 3.dp,
                     elevation = 5.dp,
                     glowColor = AccentGold,
+                    metallicStitch = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 4.dp)
@@ -807,6 +809,8 @@ private fun CompactGoalRow(
         lipColor = if (highlight) Color(0xFF423007) else Color(0xFF05070B),
         lipDepth = 2.5.dp,
         elevation = if (highlight) 5.dp else 3.dp,
+        metallicStitch = highlight,
+        perspectiveTiltX = if (highlight) -0.8f else 0f,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)) {

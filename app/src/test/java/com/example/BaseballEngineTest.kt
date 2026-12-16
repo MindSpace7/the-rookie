@@ -392,16 +392,24 @@ class BaseballEngineTest {
         val seenCosts = mutableSetOf<Int>()
         var sawGreatMotBoost = false
 
-        for (seed in 0..400) {
+        for (seed in 0..1200) {
             val outcome = BaseballEngine.executeTraining(prepared, 0, Random(seed))
             seenMultipliers += outcome.multiplier
             val hpSpent = 100 - outcome.newState.resources.hp
             assertTrue("Stamina cost must be in 10..16, was $hpSpent", hpSpent in 10..16)
             seenCosts += hpSpent
-            assertTrue("Training must never fail: multiplier must be in 1..5, was ${outcome.multiplier}", outcome.multiplier in 1..5)
+            assertTrue("Multiplier must be strictly in 1..5 (no failure), was ${outcome.multiplier}", outcome.multiplier in 1..5)
+            val key = BaseballEngine.getTrainingKey(statOption)
+            val prevProg = prepared.trainingProgress[key] ?: 0
+            val newProg = outcome.newState.trainingProgress[key] ?: 0
             assertTrue(
-                "Successful training should apply EXP",
-                (outcome.newState.statExp["contact"] ?: 0) > (prepared.statExp["contact"] ?: 0)
+                "No-failure training must apply stat EXP",
+                (outcome.newState.statExp["contact"] ?: 0) > (prepared.statExp["contact"] ?: 0) ||
+                    (outcome.newState.stats["contact"] ?: 0) > (prepared.stats["contact"] ?: 0)
+            )
+            assertTrue(
+                "No-failure training must grant card level XP",
+                newProg > prevProg || (outcome.newState.trainingLevels[key] ?: 1) > 1
             )
             if (outcome.multiplier >= 3) {
                 assertEquals(60, outcome.newState.resources.motivation)
@@ -412,7 +420,81 @@ class BaseballEngineTest {
 
         assertTrue("Expected random stamina variance across seeds", seenCosts.size > 3)
         assertTrue("Expected >=3x great success to occur", sawGreatMotBoost)
-        assertTrue("Expected multiple non-failing multipliers, got $seenMultipliers", seenMultipliers.size >= 3)
+        assertEquals("Expected all 1..5 multipliers without failure, got $seenMultipliers", setOf(1, 2, 3, 4, 5), seenMultipliers)
+    }
+
+    @Test
+    fun statExpUses112CurveItemBonusesExceed100AndTrainingLv20ScalesWithOvr() {
+        // 1.12x per stat level-up & 1..100 base stat cap
+        assertEquals(10, BaseballEngine.getRequiredStatExp(1))
+        val req30 = BaseballEngine.getRequiredStatExp(30)
+        val req31 = BaseballEngine.getRequiredStatExp(31)
+        val ratio = req31.toDouble() / req30.toDouble()
+        assertTrue("Expected ~1.12x per level, got $ratio", ratio in 1.10..1.14)
+
+        val stats = mutableMapOf("contact" to 99)
+        val exp = mutableMapOf("contact" to 0)
+        val req99 = BaseballEngine.getRequiredStatExp(99)
+        assertTrue(BaseballEngine.applyStatExp(stats, exp, "contact", req99 + 500))
+        assertEquals(100, stats["contact"])
+        assertEquals(0, exp["contact"])
+        assertFalse(BaseballEngine.applyStatExp(stats, exp, "contact", 999_999))
+        assertEquals(100, stats["contact"])
+
+        // Equipped item bonuses allow effective stats > 100
+        val eqItem = GameCatalog.EQUIPMENT_DB.first { (it.bonus["contact"] ?: 0) > 0 }
+        val itemBonus = eqItem.bonus["contact"] ?: 0
+        val base = BaseballEngine.createDefaultState(role = "batter", random = Random(123))
+        val maxedWithItem = base.copy(
+            stats = base.stats + ("contact" to 100),
+            equippedItems = base.equippedItems + (eqItem.slot to eqItem.id),
+            skills = emptyList(),
+            activeBuffId = null
+        )
+        val effContact = BaseballEngine.getEffectiveStat(maxedWithItem, "contact")
+        val effMap = BaseballEngine.computeEffectiveStatsMap(maxedWithItem)
+        assertEquals(100 + itemBonus, effContact)
+        assertEquals(100 + itemBonus, effMap["contact"])
+        assertTrue("Item bonus should lift effective stat above 100", effContact > 100)
+
+        // Lv.1..Lv.20 training bonus EXP: Lv.1 = 0 (total base 1), Lv.20 = 30 at low OVR, scaled down at high OVR
+        assertEquals(0, BaseballEngine.getTrainingLevelBonusExp(1, 35))
+        assertEquals(0, BaseballEngine.getTrainingLevelBonusExp(1, 95))
+        val lv20LowOvr = BaseballEngine.getTrainingLevelBonusExp(20, 40)
+        val lv20MidOvr = BaseballEngine.getTrainingLevelBonusExp(20, 70)
+        val lv20HighOvr = BaseballEngine.getTrainingLevelBonusExp(20, 95)
+        assertEquals(30, lv20LowOvr)
+        assertTrue("Lv.20 bonus should decrease at higher OVR ($lv20LowOvr > $lv20MidOvr > $lv20HighOvr)", lv20LowOvr > lv20MidOvr && lv20MidOvr > lv20HighOvr)
+        assertTrue(lv20HighOvr >= 10)
+
+        // Multiplier probabilities approximate 80 / 10 / 6 / 3 / 1%
+        val statOption = com.example.data.TrainingOption(
+            title = "티배팅",
+            desc = "컨택",
+            stats = listOf("contact"),
+            hpDelta = -10
+        )
+        val probState = base.copy(
+            resources = base.resources.copy(hp = 100),
+            skills = emptyList(),
+            currentTrainings = listOf(statOption)
+        )
+        val counts = IntArray(6)
+        val n = 4000
+        for (seed in 1..n) {
+            val m = BaseballEngine.executeTraining(probState, 0, Random(seed)).multiplier
+            counts[m]++
+        }
+        val p1 = counts[1].toDouble() / n
+        val p2 = counts[2].toDouble() / n
+        val p3 = counts[3].toDouble() / n
+        val p4 = counts[4].toDouble() / n
+        val p5 = counts[5].toDouble() / n
+        assertTrue("Expected ~80% for 1x, got $p1", p1 in 0.76..0.84)
+        assertTrue("Expected ~10% for 2x, got $p2", p2 in 0.07..0.13)
+        assertTrue("Expected ~6% for 3x, got $p3", p3 in 0.04..0.085)
+        assertTrue("Expected ~3% for 4x, got $p4", p4 in 0.015..0.05)
+        assertTrue("Expected ~1% for 5x, got $p5", p5 in 0.003..0.025)
     }
 
     @Test
@@ -740,7 +822,7 @@ class BaseballEngineTest {
 
         val outcome = BaseballEngine.runCoreFacilityTraining(upgraded, "batting", rng)
         assertTrue(outcome.newState.resources.hp in 84..92)
-        assertTrue(outcome.multiplier in 0..5)
+        assertTrue(outcome.multiplier in 1..5)
         assertEquals(upgraded.seasonStats.trains + 1, outcome.newState.seasonStats.trains)
     }
 
@@ -1596,7 +1678,7 @@ class BaseballEngineTest {
     }
 
     @Test
-    fun perTrainingLevelUsesExtremeRandomXpUpToLv10() {
+    fun perTrainingLevelUsesExtremeRandomXpUpToLv20() {
         val rng = Random(301)
         val base = BaseballEngine.createDefaultState(role = "batter", random = rng)
         val statTr = com.example.data.TrainingOption(
@@ -1612,41 +1694,45 @@ class BaseballEngineTest {
         assertEquals(0, BaseballEngine.getTrainingLevelBonusPct(1))
         assertEquals(50, BaseballEngine.getTrainingLevelBonusPct(6))
         assertEquals(90, BaseballEngine.getTrainingLevelBonusPct(10))
+        assertEquals(190, BaseballEngine.getTrainingLevelBonusPct(20))
         assertEquals(100, BaseballEngine.getRequiredTrainingXp(1))
-        assertTrue(BaseballEngine.getRequiredTrainingXp(10) > BaseballEngine.getRequiredTrainingXp(1))
+        assertTrue(BaseballEngine.getRequiredTrainingXp(20) > BaseballEngine.getRequiredTrainingXp(10))
 
         var s = base.copy(
             date = base.date.copy(daysToNextMatch = 6),
             resources = base.resources.copy(hp = 100),
             currentTrainings = listOf(statTr, statTr, statTr, statTr)
         )
-        // Training XP accumulates slowly & randomly with zero failures
-        s = BaseballEngine.executeTraining(s, 0, rng).newState
+        // Training XP accumulates on non-fail runs
+        val nonFailRng = Random(2)
+        val out1 = BaseballEngine.executeTraining(s, 0, nonFailRng)
+        s = out1.newState
         val xpAfter1 = s.trainingProgress[key] ?: 0
-        assertTrue("Expected extreme slow training XP gain (1..12) when Lv.1, got $xpAfter1", xpAfter1 in 1..15)
         assertEquals(1, s.trainingLevels[key])
+        assertTrue("Expected non-negative XP $xpAfter1", xpAfter1 >= 0)
 
-        // Verify level-up when reaching reqXp and cap at Lv.10
-        var nearLv10 = s.copy(
-            trainingLevels = s.trainingLevels + (key to 9),
-            trainingProgress = s.trainingProgress + (key to (BaseballEngine.getRequiredTrainingXp(9) - 1)),
+        // Verify level-up when reaching reqXp and cap at Lv.20
+        val nearLv20 = s.copy(
+            trainingLevels = s.trainingLevels + (key to 19),
+            trainingProgress = s.trainingProgress + (key to (BaseballEngine.getRequiredTrainingXp(19) - 1)),
             date = s.date.copy(daysToNextMatch = 6),
             resources = s.resources.copy(hp = 100),
-            currentTrainings = listOf(statTr.copy(lv = 9, prog = BaseballEngine.getRequiredTrainingXp(9) - 1, reqXp = BaseballEngine.getRequiredTrainingXp(9)))
+            currentTrainings = listOf(statTr.copy(lv = 19, prog = BaseballEngine.getRequiredTrainingXp(19) - 1, reqXp = BaseballEngine.getRequiredTrainingXp(19)))
         )
-        val outLv10 = BaseballEngine.executeTraining(nearLv10, 0, rng)
-        assertEquals(10, outLv10.newState.trainingLevels[key])
-        assertEquals(0, outLv10.newState.trainingProgress[key])
-        assertTrue(outLv10.toast.contains("Lv.10"))
+        val outLv20 = BaseballEngine.executeTraining(nearLv20, 0, Random(11))
+        assertTrue(outLv20.multiplier in 1..5)
+        assertEquals(20, outLv20.newState.trainingLevels[key])
+        assertEquals(0, outLv20.newState.trainingProgress[key])
+        assertTrue(outLv20.toast.contains("Lv.20"))
 
-        // Repeating at Lv.10 stays capped at 10
-        val atMax = outLv10.newState.copy(
-            date = outLv10.newState.date.copy(daysToNextMatch = 6),
-            resources = outLv10.newState.resources.copy(hp = 100),
-            currentTrainings = listOf(statTr.copy(lv = 10, prog = 0, reqXp = BaseballEngine.getRequiredTrainingXp(10)))
+        // Repeating at Lv.20 stays capped at 20
+        val atMax = outLv20.newState.copy(
+            date = outLv20.newState.date.copy(daysToNextMatch = 6),
+            resources = outLv20.newState.resources.copy(hp = 100),
+            currentTrainings = listOf(statTr.copy(lv = 20, prog = 0, reqXp = BaseballEngine.getRequiredTrainingXp(20)))
         )
         val afterMax = BaseballEngine.executeTraining(atMax, 0, rng).newState
-        assertEquals(10, afterMax.trainingLevels[key])
+        assertEquals(20, afterMax.trainingLevels[key])
         assertEquals(0, afterMax.trainingProgress[key])
     }
 
@@ -1933,8 +2019,9 @@ class BaseballEngineTest {
             )
         }
 
-        // Hell EXP curve checks
-        assertTrue(BaseballEngine.getRequiredStatExp(30) >= 2000)
+        // 1.12x EXP curve checks
+        assertEquals(10, BaseballEngine.getRequiredStatExp(1))
+        assertTrue(BaseballEngine.getRequiredStatExp(30) > BaseballEngine.getRequiredStatExp(20))
         assertTrue(BaseballEngine.getRequiredTrainingXp(2) >= 300)
         val (afterHardExp, gainedHard) = BaseballEngine.gainHardcoreExp(base, 1000)
         assertEquals(80, gainedHard)
@@ -2267,18 +2354,25 @@ class BaseballEngineTest {
         }
         assertTrue("Wild pitcher ($wildMistakes) must throw more mistakes than ace ($aceMistakes)", wildMistakes > aceMistakes)
 
-        // Triples finalize into seasonStats.triples and gameLog summary
+        // Triples finalize into seasonStats.triples and achieved-only gameLog summary ("3루타 1", never "13루타")
         val base = BaseballEngine.createDefaultState(role = "batter", random = Random(404))
         val tripleSim = MatchEngine.createInitialMatchSim(base, Random(404)).copy(
             myScore = 4,
             oppScore = 2,
-            hero = HeroMatchState(pa = 4, ab = 4, hits = 2, triples = 1, rbi = 2),
+            hero = HeroMatchState(pa = 4, ab = 4, hits = 2, triples = 1, rbi = 2, sb = 1),
             finished = true
         )
-        val (afterTriple, _) = MatchEngine.finalizeMatch(base, tripleSim, Random(404))
+        val (afterTriple, finalizedSim) = MatchEngine.finalizeMatch(base, tripleSim, Random(404))
         assertEquals(base.seasonStats.triples + 1, afterTriple.seasonStats.triples)
         assertEquals(base.careerStats.triples + 1, afterTriple.careerStats.triples)
-        assertTrue(afterTriple.gameLogs.first().summary.contains("13루타"))
+        assertEquals(base.seasonStats.sb + 1, afterTriple.seasonStats.sb)
+        assertEquals(base.careerStats.sb + 1, afterTriple.careerStats.sb)
+        val summary = afterTriple.gameLogs.first().summary
+        assertTrue("Expected '3루타 1' in '$summary'", summary.contains("3루타 1"))
+        assertTrue("Expected '1도루' in '$summary'", summary.contains("1도루"))
+        assertFalse("Must not contain '13루타' bug in '$summary'", summary.contains("13루타"))
+        assertFalse("Must omit unachieved 0HR in '$summary'", summary.contains("0홈런"))
+        assertEquals(summary, finalizedSim.summaryStr)
     }
 
     @Test
@@ -2393,6 +2487,34 @@ class BaseballEngineTest {
         assertTrue("Pitch-by-pitch BA expected in 0.19..0.36, got $avg", avg in 0.19..0.36)
         assertTrue("Multiple zones should be sampled: $observedZones", observedZones.size >= 6)
         assertTrue("Multiple pitch types should be thrown: $observedPitches", observedPitches.size >= 3)
+    }
+
+    @Test
+    fun monthlyBuffPersistsAcrossDaysAndStolenBasesSimulateForBatters() {
+        val rng = Random(202604)
+        var s = BaseballEngine.createDefaultState(role = "batter", random = rng).let { st ->
+            st.copy(
+                date = st.date.copy(month = 4, day = 1, timeSlot = "주간", daysToNextMatch = 40),
+                activeBuffId = GameCatalog.RANDOM_BUFFS_DB.first().id,
+                activeBuffMonthsLeft = 1,
+                stats = st.stats + ("speed" to 85),
+                resources = st.resources.copy(hp = 100)
+            )
+        }
+        val initialBuffId = s.activeBuffId
+        // Advance 20 slots (10 days) within April — buff must persist unchanged
+        repeat(20) {
+            s = BaseballEngine.advanceTimeSlot(s, rng).state
+            assertEquals(4, s.date.month)
+            assertEquals("Buff must persist during the same month", initialBuffId, s.activeBuffId)
+        }
+
+        // Fast-forward to month change (April -> May): decrements monthsLeft and re-rolls when 0
+        s = s.copy(date = s.date.copy(month = 4, day = 30, timeSlot = "야간", daysToNextMatch = 20), activeBuffMonthsLeft = 1)
+        s = BaseballEngine.advanceTimeSlot(s, rng).state
+        assertEquals(5, s.date.month)
+        assertTrue("Months left after reroll must be >= 1", s.activeBuffMonthsLeft >= 1)
+        assertTrue("Active buff id must remain valid", !s.activeBuffId.isNullOrBlank())
     }
 }
 

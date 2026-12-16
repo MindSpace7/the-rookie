@@ -181,7 +181,10 @@ object MatchEngine {
         val whiffBonus: Double,
         val hitQualityBonus: Double,
         val hrMult: Double,
-        val ballTilt: Double
+        val ballTilt: Double,
+        val doubleMult: Double = 1.0,
+        val tripleMult: Double = 1.0,
+        val gbBonus: Double = 0.0
     )
 
     private val ZONE_LABELS = listOf(
@@ -308,33 +311,58 @@ object MatchEngine {
         val speedKmh = (baseFb + pitchOffset + random.nextInt(-2, 3)).roundToInt().coerceIn(104, 163)
 
         val whiffBonus = when {
-            isMistake -> -0.045
-            preferredPitch == "포심" && zoneIdx in listOf(0, 1, 9) -> 0.032 + brkNorm * 0.012
-            preferredPitch == "슬라이더" && zoneIdx in listOf(5, 8, 10) -> 0.046 + brkNorm * 0.025
-            preferredPitch == "스플리터" && zoneIdx in listOf(7, 11) -> 0.048 + brkNorm * 0.022
-            preferredPitch == "체인지업" && zoneIdx in listOf(7, 8, 11) -> 0.036 + brkNorm * 0.018
-            preferredPitch == "커브" && zoneIdx in listOf(6, 7, 11) -> 0.032 + brkNorm * 0.018
+            isMistake -> -0.048
+            preferredPitch == "포심" && zoneIdx in listOf(0, 1, 2, 9) -> 0.036 + brkNorm * 0.015
+            preferredPitch == "슬라이더" && zoneIdx in listOf(5, 8, 10) -> 0.050 + brkNorm * 0.026
+            preferredPitch == "스플리터" && zoneIdx in listOf(7, 11) -> 0.054 + brkNorm * 0.025
+            preferredPitch == "체인지업" && zoneIdx in listOf(7, 8, 11) -> 0.040 + brkNorm * 0.020
+            preferredPitch == "커브" && zoneIdx in listOf(6, 7, 11) -> 0.036 + brkNorm * 0.020
+            preferredPitch == "투심" && zoneIdx in listOf(3, 6, 8) -> 0.018 + brkNorm * 0.010
             isCornerPaint -> 0.024
             !inZone -> 0.026
             else -> 0.0
         }
         val hitQualityBonus = when {
+            isMistake && preferredPitch in listOf("슬라이더", "커브", "체인지업") -> 0.088
             isMistake -> 0.072
-            isCornerPaint -> -0.028
-            !inZone -> -0.042
-            preferredPitch == "투심" && zoneIdx in listOf(6, 7, 8) -> -0.024
+            isCornerPaint -> -0.030
+            !inZone -> -0.045
+            preferredPitch == "투심" && zoneIdx in listOf(6, 7, 8) -> -0.028
+            preferredPitch == "스플리터" && zoneIdx in listOf(7, 11) -> -0.026
+            preferredPitch == "포심" && zoneIdx in listOf(3, 5) -> 0.014
             else -> 0.0
         }
         val hrMult = when {
-            isMistake -> 1.48
-            !inZone -> 0.55
-            isCornerPaint -> 0.78
-            preferredPitch == "포심" && zoneIdx in listOf(1, 3, 5) -> 1.15
-            preferredPitch in listOf("투심", "스플리터", "체인지업") -> 0.78
+            isMistake && preferredPitch in listOf("슬라이더", "체인지업", "포심") -> 1.54
+            isMistake -> 1.44
+            !inZone -> 0.52
+            isCornerPaint -> 0.75
+            preferredPitch == "포심" && zoneIdx in listOf(0, 1, 2) -> 1.18
+            preferredPitch in listOf("투심", "스플리터", "체인지업") && zoneIdx in listOf(6, 7, 8, 11) -> 0.68
+            preferredPitch == "커브" && zoneIdx in listOf(6, 7, 11) -> 0.74
             else -> 0.94
         }
+        val doubleMult = when {
+            isMistake -> 1.24
+            !inZone -> 0.72
+            isCornerPaint -> 0.84
+            preferredPitch in listOf("투심", "스플리터") && zoneIdx in listOf(6, 7, 8, 11) -> 0.76
+            preferredPitch == "포심" && zoneIdx in listOf(1, 3, 5) -> 1.12
+            else -> 1.0
+        }
+        val tripleMult = when {
+            isMistake -> 1.15
+            !inZone -> 0.75
+            preferredPitch in listOf("투심", "스플리터") -> 0.82
+            else -> 1.0
+        }
+        val gbBonus = when {
+            preferredPitch in listOf("투심", "스플리터") && zoneIdx in listOf(6, 7, 8, 11) -> 0.045
+            preferredPitch == "포심" && zoneIdx in listOf(0, 1, 2, 9) -> -0.035
+            else -> 0.0
+        }
         val ballTilt = when {
-            !inZone -> 0.24 - ctrlNorm * 0.05
+            !inZone -> 0.24 - ctrlNorm * 0.05 + fatigueShift * 0.14
             isCornerPaint -> -0.04
             isMistake -> -0.14
             else -> -0.09
@@ -351,7 +379,10 @@ object MatchEngine {
             whiffBonus = whiffBonus,
             hitQualityBonus = hitQualityBonus,
             hrMult = hrMult,
-            ballTilt = ballTilt
+            ballTilt = ballTilt,
+            doubleMult = doubleMult,
+            tripleMult = tripleMult,
+            gbBonus = gbBonus
         )
     }
 
@@ -361,15 +392,17 @@ object MatchEngine {
         launchAngle: Int,
         isMistake: Boolean,
         isCornerPaint: Boolean,
+        doubleMult: Double = 1.0,
+        tripleMult: Double = 1.0,
         random: Random
     ): Int {
         val powRatio = ((pow - 20) / 79.0).coerceIn(0.0, 1.0)
         val spdRatio = ((spd - 20) / 79.0).coerceIn(0.0, 1.0)
         val launchRatio = ((launchAngle - 20) / 79.0).coerceIn(0.0, 1.0)
-        val tripleShare = (0.015 + spdRatio * 0.028 + (if (isMistake) 0.005 else 0.0) - (if (isCornerPaint) 0.003 else 0.0))
-            .coerceIn(0.008, 0.055)
-        val doubleShare = (0.190 + powRatio * 0.105 + launchRatio * 0.045 + (if (isMistake) 0.040 else 0.0) - (if (isCornerPaint) 0.020 else 0.0))
-            .coerceIn(0.14, 0.34)
+        val baseTriple = 0.014 + spdRatio * 0.028 + (if (isMistake) 0.004 else 0.0) - (if (isCornerPaint) 0.003 else 0.0)
+        val tripleShare = (baseTriple * tripleMult).coerceIn(0.007, 0.060)
+        val baseDouble = 0.186 + powRatio * 0.105 + launchRatio * 0.045 + (if (isMistake) 0.036 else 0.0) - (if (isCornerPaint) 0.020 else 0.0)
+        val doubleShare = (baseDouble * doubleMult).coerceIn(0.12, 0.36)
         val roll = random.nextDouble()
         return when {
             roll < tripleShare -> 3
@@ -377,6 +410,53 @@ object MatchEngine {
             else -> 1
         }
     }
+
+    private fun resolveHeroStealAttempt(
+        heroName: String,
+        spd: Int,
+        reaction: Int,
+        oppTeamOvr: Int,
+        bases: List<Boolean>,
+        outs: Int,
+        h: HeroMatchState,
+        innTag: String,
+        myTodayBadges: List<PlateHistoryPill>,
+        newLogs: MutableList<MatchPlayLog>,
+        random: Random
+    ): StealAttemptOutcome {
+        // Attempt steal if hero reached 1B and 2B is open (or 2B with 3B open on high speed)
+        val canSteal2B = bases[0] && !bases[1]
+        if (!canSteal2B || outs >= 3) {
+            return StealAttemptOutcome(bases, outs, h, myTodayBadges, null)
+        }
+        val attemptProb = (0.12 + ((spd - 25).coerceAtLeast(0) / 74.0) * 0.34 + ((reaction - 35) * 0.0012))
+            .coerceIn(0.08, 0.50)
+        if (random.nextDouble() >= attemptProb) {
+            return StealAttemptOutcome(bases, outs, h, myTodayBadges, null)
+        }
+        val successProb = (0.62 + ((spd * 0.72 + reaction * 0.28) - oppTeamOvr) * 0.0048)
+            .coerceIn(0.55, 0.90)
+        return if (random.nextDouble() < successProb) {
+            val nextBases = listOf(false, true, bases[2])
+            val nextHero = h.copy(sb = h.sb + 1)
+            val nextBadges = appendHeroBadge(myTodayBadges, "$innTag 도루", "hit")
+            newLogs.add(MatchPlayLog("[$innTag] 💨 [도루 성공!] $heroName, 폭발적인 스타트로 2루 도루 성공!", "hero-event"))
+            StealAttemptOutcome(nextBases, outs, nextHero, nextBadges, "$heroName: 2루 도루 성공!")
+        } else {
+            val nextBases = listOf(false, bases[1], bases[2])
+            val nextHero = h.copy(cs = h.cs + 1)
+            newLogs.add(MatchPlayLog("[$innTag] ⚡ [도루 실패] $heroName, 2루 도루 시도 중 태그 아웃."))
+            StealAttemptOutcome(nextBases, outs + 1, nextHero, myTodayBadges, "$heroName: 도루 실패 아웃")
+        }
+    }
+
+    private data class StealAttemptOutcome(
+        val bases: List<Boolean>,
+        val outs: Int,
+        val hero: HeroMatchState,
+        val badges: List<PlateHistoryPill>,
+        val banner: String?
+    )
 
     private fun addInningRuns(innings: List<Int>, inning: Int, runs: Int): List<Int> {
         val idx = (inning - 1).coerceAtLeast(0)
@@ -576,8 +656,10 @@ object MatchEngine {
                 val nextBalls = m.balls + 1
                 pitcherLog = "[$pitchInfoTag] 볼! (${nextBalls}B-${m.strikes}S)"
                 lastBanner = "볼 · $pitchInfoTag (${nextBalls}-${m.strikes})"
+                soundCue = MatchSoundCue.PITCH_WHOOSH
                 if (nextBalls >= 4) {
                     val (nextBases, sc) = advanceBases(m.bases, 1, isWalk = true)
+                    soundCue = if (sc > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.MITT_POP
                     if (isPitchingHalf) {
                         if (p.role == "pitcher") h = h.copy(bb = h.bb + 1, er = h.er + sc)
                         m = m.copy(
@@ -599,6 +681,16 @@ object MatchEngine {
                         newLogs.add(MatchPlayLog("[$innTag] 👀 [$pitchInfoTag] $activeName, 볼넷 출루!${if (sc > 0) " (밀어내기 ${sc}득점)" else ""}", if (isHeroAtPlate) "hero-event" else ""))
                     }
                     completePlateAppearance("볼넷", "bb")
+                    if (!isPitchingHalf && isHeroAtPlate) {
+                        val steal = resolveHeroStealAttempt(
+                            heroName = p.name, spd = spd, reaction = reaction, oppTeamOvr = m.oppTeamOvr,
+                            bases = m.bases, outs = m.outs, h = h, innTag = innTag,
+                            myTodayBadges = m.myTodayBadges, newLogs = newLogs, random = random
+                        )
+                        h = steal.hero
+                        m = m.copy(bases = steal.bases, outs = steal.outs, myTodayBadges = steal.badges)
+                        steal.banner?.let { lastBanner = it }
+                    }
                 } else {
                     m = m.copy(balls = nextBalls)
                 }
@@ -607,7 +699,7 @@ object MatchEngine {
                 val isFoulWith2S = m.strikes >= 2 && random.nextDouble() < (0.33 + (if (!isPitchingHalf) ((con - 50) * 0.0018) else 0.0)).coerceIn(0.22, 0.44)
                 if (isFoulWith2S) {
                     animType = "out"
-                    soundCue = MatchSoundCue.BAT_CRACK
+                    soundCue = MatchSoundCue.FOUL_CALL
                     lastBanner = "파울 커트 · $pitchInfoTag (${m.balls}-${m.strikes})"
                     batterLog = "[$pitchInfoTag] 끈질긴 파울 커트! 풀승부를 이어갑니다. (${m.balls}B-2S)"
                     pitcherLog = "[$pitchInfoTag] 파울! 결정구가 커트됩니다."
@@ -615,7 +707,11 @@ object MatchEngine {
                     val nextStrikes = m.strikes + 1
                     val whiffRate = (0.45 + delivery.whiffBonus * 1.6 + if (isPitchingHalf) skillBias else -skillBias * 0.5).coerceIn(0.24, 0.74)
                     val whiff = random.nextDouble() < whiffRate
-                    soundCue = if (whiff) MatchSoundCue.SWING_MISS else MatchSoundCue.MITT_POP
+                    soundCue = when {
+                        nextStrikes >= 3 -> MatchSoundCue.OUT_CALL
+                        whiff -> MatchSoundCue.SWING_MISS
+                        else -> MatchSoundCue.MITT_POP
+                    }
                     pitcherLog = "[$pitchInfoTag] ${if (whiff) "헛스윙" else "루킹"} 스트라이크! (${m.balls}B-${nextStrikes}S)"
                     lastBanner = "스트라이크 · $pitchInfoTag (${m.balls}-${nextStrikes})"
                     if (nextStrikes >= 3) {
@@ -669,6 +765,8 @@ object MatchEngine {
                             launchAngle = effectiveLaunch,
                             isMistake = delivery.isMistake,
                             isCornerPaint = delivery.isCornerPaint,
+                            doubleMult = delivery.doubleMult,
+                            tripleMult = delivery.tripleMult,
                             random = random
                         )
                     }
@@ -681,7 +779,11 @@ object MatchEngine {
                         isTriple -> "triple"
                         else -> "hit"
                     }
-                    soundCue = if (isHr) MatchSoundCue.HOME_RUN else MatchSoundCue.BAT_CRACK
+                    soundCue = when {
+                        isHr -> MatchSoundCue.HOME_RUN
+                        sc > 0 -> MatchSoundCue.RUN_SCORED
+                        else -> MatchSoundCue.BAT_CRACK
+                    }
                     val tag = when {
                         isHr -> "홈런"
                         isTriple -> "3루타"
@@ -725,9 +827,19 @@ object MatchEngine {
                         newLogs.add(MatchPlayLog("[$innTag] $batterLog", if (isHr || isTriple || sc > 0 || isHeroAtPlate) "hero-event" else ""))
                     }
                     completePlateAppearance(tag, if (isHr) "hr" else "hit")
+                    if (!isPitchingHalf && isHeroAtPlate && stepCount == 1) {
+                        val steal = resolveHeroStealAttempt(
+                            heroName = p.name, spd = spd, reaction = reaction, oppTeamOvr = m.oppTeamOvr,
+                            bases = m.bases, outs = m.outs, h = h, innTag = innTag,
+                            myTodayBadges = m.myTodayBadges, newLogs = newLogs, random = random
+                        )
+                        h = steal.hero
+                        m = m.copy(bases = steal.bases, outs = steal.outs, myTodayBadges = steal.badges)
+                        steal.banner?.let { lastBanner = it }
+                    }
                 } else {
                     animType = "out"
-                    soundCue = MatchSoundCue.BAT_CRACK
+                    soundCue = if (random.nextBoolean()) MatchSoundCue.BAT_MISHIT else MatchSoundCue.GLOVE_CATCH
                     if (isPitchingHalf) {
                         if (p.role == "pitcher") h = h.copy(ipOuts = h.ipOuts + 1)
                         m = m.copy(balls = 0, strikes = 0, outs = m.outs + 1, myStaffOuts = m.myStaffOuts + 1)
@@ -745,6 +857,7 @@ object MatchEngine {
         }
 
         if (m.outs >= 3) {
+            soundCue = MatchSoundCue.INNING_CHANGE
             m = if (!m.isBottom) {
                 m.copy(outs = 0, balls = 0, strikes = 0, bases = listOf(false, false, false), isBottom = true)
             } else {
@@ -846,12 +959,13 @@ object MatchEngine {
                     eff = eff,
                     oppTeamOvr = m.oppTeamOvr,
                     formBonus = formBonus,
-                    tiredPenalty = tiredPenalty
+                    tiredPenalty = tiredPenalty,
+                    delivery = lastDelivery
                 )
-                val kProb = (probs.kProb + lastDelivery.whiffBonus * 0.55).coerceIn(0.06, 0.44)
-                val bbProb = (probs.bbProb + lastDelivery.ballTilt * 0.07).coerceIn(0.025, 0.20)
-                val hrProb = (probs.hrProb * lastDelivery.hrMult).coerceIn(0.004, 0.095)
-                val hitProb = (probs.hitProb + lastDelivery.hitQualityBonus * 0.42).coerceIn(0.08, 0.40)
+                val kProb = probs.kProb
+                val bbProb = probs.bbProb
+                val hrProb = probs.hrProb
+                val hitProb = probs.hitProb
                 val pitchTag = "${lastDelivery.pitchType} ${lastDelivery.speedKmh}km/h · ${lastDelivery.courseLabel}"
 
                 val r = random.nextDouble()
@@ -859,7 +973,7 @@ object MatchEngine {
                     r < kProb -> {
                         h = h.copy(so = h.so + 1, ipOuts = h.ipOuts + 1)
                         m = m.copy(outs = m.outs + 1, myStaffOuts = m.myStaffOuts + 1, myStaffSo = m.myStaffSo + 1)
-                        animActive = true; animType = "strike"; soundCue = MatchSoundCue.MITT_POP
+                        animActive = true; animType = "strike"; soundCue = MatchSoundCue.OUT_CALL
                         pitcherLog = "[$pitchTag] 결정구 삼진 아웃! (${nextPitches}구)"
                         newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], 결정구로 삼진! (${nextPitches}구)", "hero-event"))
                         recordBatterResult("삼진", "out", false)
@@ -872,7 +986,7 @@ object MatchEngine {
                             oppScore = m.oppScore + scored,
                             awayInnings = addInningRuns(m.awayInnings, m.inning, scored)
                         )
-                        soundCue = MatchSoundCue.MITT_POP
+                        soundCue = if (scored > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.MITT_POP
                         pitcherLog = "[$pitchTag] 풀카운트 끝 볼넷 허용${if (scored > 0) " (${scored}실점)" else ""}"
                         newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], 볼넷 허용${if (scored > 0) " (밀어내기 ${scored}실점)" else ""}.", if (scored > 0) "score-event" else ""))
                         recordBatterResult("볼넷", "bb", false)
@@ -897,6 +1011,8 @@ object MatchEngine {
                             launchAngle = m.oppTeamOvr,
                             isMistake = lastDelivery.isMistake,
                             isCornerPaint = lastDelivery.isCornerPaint,
+                            doubleMult = lastDelivery.doubleMult,
+                            tripleMult = lastDelivery.tripleMult,
                             random = random
                         )
                         val (nextBases, scored) = advanceBases(m.bases, basesHit, isWalk = false)
@@ -906,7 +1022,8 @@ object MatchEngine {
                             oppScore = m.oppScore + scored,
                             awayInnings = addInningRuns(m.awayInnings, m.inning, scored)
                         )
-                        animActive = true; animType = if (basesHit == 3) "triple" else "hit"; soundCue = MatchSoundCue.BAT_CRACK
+                        animActive = true; animType = if (basesHit == 3) "triple" else "hit"
+                        soundCue = if (scored > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.BAT_CRACK
                         val tag = when (basesHit) { 3 -> "3루타"; 2 -> "2루타"; else -> "안타" }
                         pitcherLog = "[$pitchTag] $tag 허용${if (scored > 0) " (${scored}실점)" else ""}"
                         newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], $tag 허용${if (scored > 0) " (${scored}실점)" else ""}.", if (scored > 0) "score-event" else ""))
@@ -915,7 +1032,8 @@ object MatchEngine {
                     else -> {
                         h = h.copy(ipOuts = h.ipOuts + 1)
                         m = m.copy(outs = m.outs + 1, myStaffOuts = m.myStaffOuts + 1)
-                        animActive = true; animType = "out"; soundCue = MatchSoundCue.BAT_CRACK
+                        animActive = true; animType = "out"
+                        soundCue = if (random.nextBoolean()) MatchSoundCue.BAT_MISHIT else MatchSoundCue.GLOVE_CATCH
                         pitcherLog = "[$pitchTag] 범타 유도 아웃 처리"
                         newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], 내야 땅볼/외야 뜬공 범타 유도."))
                         recordBatterResult("아웃", "out", false)
@@ -993,6 +1111,7 @@ object MatchEngine {
             }
 
             if (m.outs >= 3) {
+                soundCue = MatchSoundCue.INNING_CHANGE
                 m = m.copy(outs = 0, balls = 0, strikes = 0, bases = listOf(false, false, false), isBottom = true)
             }
         } else {
@@ -1021,17 +1140,19 @@ object MatchEngine {
                 val launch = eff["launchAngle"] ?: pow
                 val hasRisp = m.bases[1] || m.bases[2]
 
+                val reaction = eff["reaction"] ?: (eff["contact"] ?: 20)
                 val probs = computeBatterMatchupProbs(
                     eff = eff,
                     oppPitcherVel = m.oppPitcherVel,
                     oppPitcherCtrl = m.oppPitcherCtrl,
                     formBonus = formBonus,
-                    hasRisp = hasRisp
+                    hasRisp = hasRisp,
+                    delivery = lastDelivery
                 )
-                val bbProb = (probs.bbProb + lastDelivery.ballTilt * 0.06).coerceIn(0.028, 0.21)
-                val hrProb = (probs.hrProb * lastDelivery.hrMult).coerceIn(0.003, 0.165)
-                val hitProb = (probs.hitProb + lastDelivery.hitQualityBonus * 0.42).coerceIn(0.085, 0.43)
-                val kProb = (probs.kProb + lastDelivery.whiffBonus * 0.50).coerceIn(0.055, 0.42)
+                val bbProb = probs.bbProb
+                val hrProb = probs.hrProb
+                val hitProb = probs.hitProb
+                val kProb = probs.kProb
 
                 val r = random.nextDouble()
                 when {
@@ -1043,10 +1164,18 @@ object MatchEngine {
                             myScore = m.myScore + sc,
                             homeInnings = addInningRuns(m.homeInnings, m.inning, sc)
                         )
-                        soundCue = MatchSoundCue.MITT_POP
+                        soundCue = if (sc > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.MITT_POP
                         batterLog = "[$pitchTag] 볼넷 출루! 선구안($eye)으로 유인구를 골라냅니다."
                         newLogs.add(MatchPlayLog("[$innTag] 👀 ${p.name} [$pitchTag], 볼넷 출루!", "hero-event"))
                         recordBatterResult("볼넷", "bb", true)
+                        val steal = resolveHeroStealAttempt(
+                            heroName = p.name, spd = spd, reaction = reaction, oppTeamOvr = m.oppTeamOvr,
+                            bases = m.bases, outs = m.outs, h = h, innTag = innTag,
+                            myTodayBadges = m.myTodayBadges, newLogs = newLogs, random = random
+                        )
+                        h = steal.hero
+                        m = m.copy(bases = steal.bases, outs = steal.outs, myTodayBadges = steal.badges)
+                        steal.banner?.let { lastBanner = it }
                     }
                     r < bbProb + hrProb -> {
                         val (nextBases, sc) = advanceBases(m.bases, 4, isWalk = false)
@@ -1068,6 +1197,8 @@ object MatchEngine {
                             launchAngle = launch,
                             isMistake = lastDelivery.isMistake,
                             isCornerPaint = lastDelivery.isCornerPaint,
+                            doubleMult = lastDelivery.doubleMult,
+                            tripleMult = lastDelivery.tripleMult,
                             random = random
                         )
                         val (nextBases, sc) = advanceBases(m.bases, basesHit, isWalk = false)
@@ -1084,7 +1215,8 @@ object MatchEngine {
                             myScore = m.myScore + sc,
                             homeInnings = addInningRuns(m.homeInnings, m.inning, sc)
                         )
-                        animActive = true; animType = if (basesHit == 3) "triple" else "hit"; soundCue = MatchSoundCue.BAT_CRACK
+                        animActive = true; animType = if (basesHit == 3) "triple" else "hit"
+                        soundCue = if (sc > 0) MatchSoundCue.RUN_SCORED else MatchSoundCue.BAT_CRACK
                         val hitDesc = when (basesHit) {
                             3 -> "우중간 담장을 때리는 3루타"
                             2 -> "좌중간 2루타"
@@ -1093,6 +1225,16 @@ object MatchEngine {
                         batterLog = "⚡ [$pitchTag] $hitDesc!${if (sc > 0) " (${sc}타점)" else ""}"
                         newLogs.add(MatchPlayLog("[$innTag] ⚡ ${p.name} [$pitchTag], 날카로운 $hitDesc!${if (sc > 0) " (${sc}타점)" else ""}", "hero-event"))
                         recordBatterResult(tag, "hit", true)
+                        if (basesHit == 1) {
+                            val steal = resolveHeroStealAttempt(
+                                heroName = p.name, spd = spd, reaction = reaction, oppTeamOvr = m.oppTeamOvr,
+                                bases = m.bases, outs = m.outs, h = h, innTag = innTag,
+                                myTodayBadges = m.myTodayBadges, newLogs = newLogs, random = random
+                            )
+                            h = steal.hero
+                            m = m.copy(bases = steal.bases, outs = steal.outs, myTodayBadges = steal.badges)
+                            steal.banner?.let { lastBanner = it }
+                        }
                     }
                     else -> {
                         val isK = r < bbProb + hrProb + hitProb + kProb
@@ -1104,7 +1246,7 @@ object MatchEngine {
                             oppPitcherSo = m.oppPitcherSo + if (isK) 1 else 0
                         )
                         animActive = true; animType = if (isK) "strike" else "out"
-                        soundCue = if (isK) MatchSoundCue.SWING_MISS else MatchSoundCue.BAT_CRACK
+                        soundCue = if (isK) MatchSoundCue.OUT_CALL else MatchSoundCue.BAT_MISHIT
                         batterLog = "[$pitchTag] 아쉽게 ${resTxt}로 물러납니다."
                         newLogs.add(MatchPlayLog("[$innTag] ${p.name} [$pitchTag], ${resTxt} 아웃."))
                         recordBatterResult(resTxt, "out", true)
@@ -1155,7 +1297,7 @@ object MatchEngine {
                         )
                         val hitTag = when (bHit) { 3 -> "3루타"; 2 -> "2루타"; else -> "안타" }
                         if (sc > 0) {
-                            soundCue = MatchSoundCue.CROWD_CHEER
+                            soundCue = MatchSoundCue.RUN_SCORED
                             newLogs.add(MatchPlayLog("[$innTag] ${m.myTeam} 적시 ${hitTag}로 ${sc}득점!", "score-event"))
                         }
                         recordBatterResult(hitTag, "hit", false)
@@ -1167,12 +1309,14 @@ object MatchEngine {
                             oppPitcherOuts = m.oppPitcherOuts + 1,
                             oppPitcherSo = m.oppPitcherSo + if (isOppK) 1 else 0
                         )
+                        soundCue = if (isOppK) MatchSoundCue.OUT_CALL else MatchSoundCue.GLOVE_CATCH
                         recordBatterResult(if (isOppK) "삼진" else "아웃", "out", false)
                     }
                 }
             }
 
             if (m.outs >= 3) {
+                soundCue = MatchSoundCue.INNING_CHANGE
                 m = m.copy(outs = 0, balls = 0, strikes = 0, bases = listOf(false, false, false), isBottom = false, inning = m.inning + 1)
             }
         }
@@ -1240,7 +1384,7 @@ object MatchEngine {
         val h = sim.hero
         val isWin = sim.myScore > sim.oppScore
         val isDraw = sim.myScore == sim.oppScore
-        val stolenBase = if (p.role == "batter" && h.hits > 0 && random.nextDouble() < 0.25) 1 else 0
+        val stolenBase = if (p.role == "batter") h.sb else 0
         val estimatedRuns = if (p.role == "batter") {
             h.hr + if (sim.myScore > h.hr && (h.hits - h.hr + h.walks) > 0) {
                 min(sim.myScore - h.hr, max(0, (h.hits - h.hr + h.walks) / 2))
@@ -1277,12 +1421,28 @@ object MatchEngine {
         }
 
         val summaryStr = if (p.role == "batter") {
-            val triplePart = if (h.triples > 0) "${h.triples}3루타 " else ""
-            "${h.ab}타수 ${h.hits}안타 ${triplePart}${h.hr}홈런 ${h.rbi}타점"
+            val parts = mutableListOf<String>()
+            if (h.ab > 0) parts += "${h.ab}타수"
+            if (h.hits > 0) parts += "${h.hits}안타"
+            if (h.doubles > 0) parts += "2루타 ${h.doubles}"
+            if (h.triples > 0) parts += "3루타 ${h.triples}"
+            if (h.hr > 0) parts += "${h.hr}홈런"
+            if (h.rbi > 0) parts += "${h.rbi}타점"
+            if (h.walks > 0) parts += "${h.walks}볼넷"
+            if (h.sb > 0) parts += "${h.sb}도루"
+            if (parts.isEmpty()) "출전 대기" else parts.joinToString(" ")
         } else {
-            val ipWhole = h.ipOuts / 3
-            val ipRem = h.ipOuts % 3
-            "$ipWhole.${ipRem}이닝 ${h.so}삼진 ${h.bb}볼넷 ${h.ha}피안타 ${h.hra}피홈런"
+            val parts = mutableListOf<String>()
+            if (h.ipOuts > 0) parts += "${h.ipOuts / 3}.${h.ipOuts % 3}이닝"
+            if (isWin && h.ipOuts >= 15 && h.er <= 3) parts += "승리"
+            if (!isWin && !isDraw && h.er >= 3) parts += "패배"
+            if (earnedHold > 0) parts += "홀드"
+            if (h.so > 0) parts += "${h.so}탈삼진"
+            if (h.bb > 0) parts += "${h.bb}볼넷"
+            if (h.ha > 0) parts += "${h.ha}피안타"
+            if (h.hra > 0) parts += "${h.hra}피홈런"
+            if (h.er > 0) parts += "${h.er}자책"
+            if (parts.isEmpty()) "등판 대기" else parts.joinToString(" ")
         }
 
         val resLabel = when {
@@ -1799,7 +1959,8 @@ object MatchEngine {
         oppPitcherVel: Int,
         oppPitcherCtrl: Int,
         formBonus: Double = 0.0,
-        hasRisp: Boolean = false
+        hasRisp: Boolean = false,
+        delivery: PitchDelivery? = null
     ): BatterMatchupProbs {
         val con = eff["contact"] ?: 20
         val pow = eff["power"] ?: 20
@@ -1809,8 +1970,9 @@ object MatchEngine {
         val launch = eff["launchAngle"] ?: pow
         val clutch = eff["clutch"] ?: 20
         val reaction = eff["reaction"] ?: con
+        val vsRhp = eff["vsRHP"] ?: con
         val rispBonus = if (hasRisp) ((clutch - 45.0) * 0.08).coerceIn(-1.5, 4.5) else 0.0
-        val myBatScore = con * 0.36 + pow * 0.25 + eye * 0.18 + patience * 0.06 + reaction * 0.05 + clutch * 0.10 + rispBonus
+        val myBatScore = con * 0.33 + pow * 0.24 + eye * 0.16 + patience * 0.06 + reaction * 0.06 + vsRhp * 0.06 + clutch * 0.09 + rispBonus
         val oppPitScore = oppPitcherVel * 0.50 + oppPitcherCtrl * 0.50
         val delta = myBatScore - oppPitScore
         val norm = (delta / 28.0).coerceIn(-1.25, 1.35)
@@ -1820,13 +1982,21 @@ object MatchEngine {
         val spdRatio = ((spd - 20) / 79.0).coerceIn(0.0, 1.0)
         val launchRatio = ((launch - 20) / 79.0).coerceIn(0.0, 1.0)
 
-        val bbProb = (0.082 + eyeEdge * 0.038 + norm * 0.014 + formBonus * 0.20).coerceIn(0.032, 0.19)
-        val hrProb = (0.023 + powEdge * 0.022 + norm * 0.011 + formBonus * 0.12).coerceIn(0.003, 0.135)
-        val hitProb = (0.218 + norm * 0.068 + formBonus * 0.38).coerceIn(0.095, 0.39)
-        val kProb = (0.205 - norm * 0.072 - eyeEdge * 0.018 - formBonus * 0.28).coerceIn(0.065, 0.40)
+        val dBallTilt = delivery?.ballTilt ?: 0.0
+        val dHrMult = delivery?.hrMult ?: 1.0
+        val dHitQual = delivery?.hitQualityBonus ?: 0.0
+        val dWhiff = delivery?.whiffBonus ?: 0.0
+        val dGb = delivery?.gbBonus ?: 0.0
+        val dDoubleMult = delivery?.doubleMult ?: 1.0
+        val dTripleMult = delivery?.tripleMult ?: 1.0
 
-        val tripleShare = (0.015 + spdRatio * 0.028).coerceIn(0.008, 0.055)
-        val doubleShare = (0.195 + powRatio * 0.105 + launchRatio * 0.045).coerceIn(0.14, 0.34)
+        val bbProb = (0.084 + eyeEdge * 0.038 + norm * 0.014 + dBallTilt * 0.06 + formBonus * 0.20).coerceIn(0.028, 0.21)
+        val hrProb = ((0.024 + powEdge * 0.022 + norm * 0.011 + formBonus * 0.12) * dHrMult).coerceIn(0.003, 0.16)
+        val hitProb = (0.218 + norm * 0.068 + dHitQual * 0.42 - dGb * 0.12 + formBonus * 0.38).coerceIn(0.085, 0.43)
+        val kProb = (0.204 - norm * 0.070 - eyeEdge * 0.018 + dWhiff * 0.50 - formBonus * 0.28).coerceIn(0.055, 0.42)
+
+        val tripleShare = ((0.014 + spdRatio * 0.028) * dTripleMult).coerceIn(0.007, 0.060)
+        val doubleShare = ((0.188 + powRatio * 0.105 + launchRatio * 0.045) * dDoubleMult).coerceIn(0.12, 0.36)
         return BatterMatchupProbs(
             bbProb = bbProb,
             hrProb = hrProb,
@@ -1844,7 +2014,8 @@ object MatchEngine {
         eff: Map<String, Int>,
         oppTeamOvr: Int,
         formBonus: Double = 0.0,
-        tiredPenalty: Double = 0.0
+        tiredPenalty: Double = 0.0,
+        delivery: PitchDelivery? = null
     ): PitcherMatchupProbs {
         val vel = eff["velocity"] ?: 20
         val ctrl = eff["control"] ?: 20
@@ -1852,24 +2023,33 @@ object MatchEngine {
         val mov = eff["movement"] ?: 20
         val breaking = eff["breaking"] ?: mov
         val pitchCtrl = eff["pitchCtrl"] ?: ctrl
+        val gbStat = eff["gbRate"] ?: mov
         val hrSup = eff["hrSuppress"] ?: 20
         val hitSup = eff["hitSuppress"] ?: ((mov + ctrl) / 2)
-        val myPitScore = vel * 0.30 + ctrl * 0.25 + kStat * 0.18 + mov * 0.14 + breaking * 0.08 + pitchCtrl * 0.05
+        val myPitScore = vel * 0.28 + ctrl * 0.24 + kStat * 0.17 + mov * 0.13 + breaking * 0.08 + pitchCtrl * 0.05 + gbStat * 0.05
         val oppBatScore = oppTeamOvr.toDouble()
         val delta = myPitScore - oppBatScore
         val norm = (delta / 28.0).coerceIn(-1.25, 1.35)
         val stuffEdge = (((vel * 0.44 + kStat * 0.36 + breaking * 0.20) - oppTeamOvr) / 28.0).coerceIn(-1.2, 1.3)
         val ctrlEdge = (((ctrl * 0.65 + pitchCtrl * 0.35) - oppTeamOvr) / 28.0).coerceIn(-1.2, 1.3)
-        val hrSupEdge = (((hrSup * 0.55 + mov * 0.30 + hitSup * 0.15) - oppTeamOvr) / 28.0).coerceIn(-1.2, 1.3)
+        val hrSupEdge = (((hrSup * 0.50 + mov * 0.28 + gbStat * 0.12 + hitSup * 0.10) - oppTeamOvr) / 28.0).coerceIn(-1.2, 1.3)
 
-        val kProb = (0.200 + stuffEdge * 0.082 + norm * 0.024 + formBonus * 0.35 - tiredPenalty * 0.4).coerceIn(0.075, 0.40)
-        val bbProb = (0.082 - ctrlEdge * 0.038 + tiredPenalty * 0.55 - formBonus * 0.18).coerceIn(0.028, 0.18)
-        val hrProb = (0.023 - hrSupEdge * 0.014 + tiredPenalty * 0.30 - formBonus * 0.08).coerceIn(0.005, 0.075)
-        val hitProb = (0.218 - norm * 0.065 + tiredPenalty * 0.85 - formBonus * 0.35).coerceIn(0.095, 0.37)
+        val dBallTilt = delivery?.ballTilt ?: 0.0
+        val dHrMult = delivery?.hrMult ?: 1.0
+        val dHitQual = delivery?.hitQualityBonus ?: 0.0
+        val dWhiff = delivery?.whiffBonus ?: 0.0
+        val dGb = delivery?.gbBonus ?: 0.0
+        val dDoubleMult = delivery?.doubleMult ?: 1.0
+        val dTripleMult = delivery?.tripleMult ?: 1.0
+
+        val kProb = (0.202 + stuffEdge * 0.082 + norm * 0.024 + dWhiff * 0.55 + formBonus * 0.35 - tiredPenalty * 0.4).coerceIn(0.06, 0.44)
+        val bbProb = (0.082 - ctrlEdge * 0.038 + dBallTilt * 0.07 + tiredPenalty * 0.55 - formBonus * 0.18).coerceIn(0.025, 0.20)
+        val hrProb = ((0.023 - hrSupEdge * 0.014 + tiredPenalty * 0.30 - formBonus * 0.08) * dHrMult).coerceIn(0.004, 0.095)
+        val hitProb = (0.218 - norm * 0.065 + dHitQual * 0.42 - dGb * 0.12 + tiredPenalty * 0.85 - formBonus * 0.35).coerceIn(0.08, 0.40)
 
         val oppRatio = ((oppTeamOvr - 20) / 79.0).coerceIn(0.0, 1.0)
-        val tripleShare = (0.015 + oppRatio * 0.014).coerceIn(0.010, 0.032)
-        val doubleShare = (0.195 + oppRatio * 0.075).coerceIn(0.16, 0.29)
+        val tripleShare = ((0.014 + oppRatio * 0.014) * dTripleMult).coerceIn(0.009, 0.036)
+        val doubleShare = ((0.192 + oppRatio * 0.075) * dDoubleMult).coerceIn(0.14, 0.32)
         return PitcherMatchupProbs(
             kProb = kProb,
             bbProb = bbProb,

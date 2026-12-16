@@ -23,6 +23,13 @@ val NumericFontFamily = FontFamily(
     Font(R.font.rubik, FontWeight.Black)
 )
 
+val SportsSerifFontFamily = FontFamily(
+    Font(R.font.cinzel, FontWeight.Normal),
+    Font(R.font.cinzel, FontWeight.Bold),
+    Font(R.font.cinzel, FontWeight.ExtraBold),
+    Font(R.font.cinzel, FontWeight.Black)
+)
+
 // All numeric UI readouts reference JetBrainsMonoFamily or NumericFontFamily.
 val JetBrainsMonoFamily = NumericFontFamily
 

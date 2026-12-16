@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +32,7 @@ import com.example.data.StatDefinition
 import com.example.engine.BaseballEngine
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.SectionBox
+import com.example.ui.components.SportsEmblemCrestCanvas
 import com.example.ui.components.SubTabsBar
 import com.example.ui.components.Surface3D
 import com.example.ui.components.YearlySegmentedBar3D
@@ -181,32 +183,45 @@ private fun StatsSubContent(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Surface3D(
-                                cornerRadius = 8.dp,
-                                topColor = Color(0xFFD6FF47),
-                                bottomColor = Color(0xFF8CC910),
-                                borderColor = Color(0xFFEFFF9E),
-                                lipColor = Color(0xFF4F7007),
-                                lipDepth = 2.dp,
-                                elevation = 4.dp,
-                                glowColor = AccentLime
-                            ) {
-                                Text(
-                                    text = "#${p.jerseyNumber}",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = JetBrainsMonoFamily,
-                                    color = BgMain,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
+                            SportsEmblemCrestCanvas(
+                                teamName = p.team,
+                                role = p.role,
+                                pos = p.pos,
+                                gradeOrOvrLabel = getSubdividedStatGrade(ovr).grade,
+                                size = 60.dp
+                            )
                             Column {
-                                Text(
-                                    text = p.name,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color.White
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Surface3D(
+                                        cornerRadius = 6.dp,
+                                        topColor = Color(0xFFD6FF47),
+                                        bottomColor = Color(0xFF8CC910),
+                                        borderColor = Color(0xFFEFFF9E),
+                                        lipColor = Color(0xFF4F7007),
+                                        lipDepth = 1.5.dp,
+                                        elevation = 3.dp,
+                                        glowColor = AccentLime
+                                    ) {
+                                        Text(
+                                            text = "#${p.jerseyNumber}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Black,
+                                            fontFamily = SportsSerifFontFamily,
+                                            color = BgMain,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = p.name,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color.White
+                                    )
+                                }
+                                Spacer(Modifier.height(2.dp))
                                 val squadSuffix = if (state.isFuturesLeague && !BaseballEngine.isAmateurLeague(state)) " · 2군 퓨처스" else ""
                                 Text(
                                     text = "${p.team}$squadSuffix · ${track.fullName}",
@@ -217,15 +232,47 @@ private fun StatsSubContent(
                                 )
                             }
                         }
+                        val ovrBadge = getSubdividedStatGrade(ovr)
                         Column(horizontalAlignment = Alignment.End) {
                             Text("종합 OVR", fontSize = 9.5.sp, color = TextMuted)
-                            Text(
-                                text = "$ovr",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = JetBrainsMonoFamily,
-                                color = AccentLime
-                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Surface3D(
+                                    cornerRadius = 5.dp,
+                                    topColor = ovrBadge.bgColor,
+                                    bottomColor = Color(0xFF0C0F18),
+                                    borderColor = ovrBadge.color.copy(alpha = 0.85f),
+                                    lipDepth = 1.dp,
+                                    elevation = 2.dp,
+                                    modifier = Modifier.size(width = 32.dp, height = 20.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = ovrBadge.grade,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.Black,
+                                            fontFamily = JetBrainsMonoFamily,
+                                            color = ovrBadge.color,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "$ovr",
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = SportsSerifFontFamily,
+                                    color = AccentLime
+                                )
+                            }
                         }
                     }
 
@@ -383,7 +430,7 @@ private fun StatsSubContent(
                     ) {
                         pair.forEach { (label, value) ->
                             val animRatio by animateFloatAsState(
-                                targetValue = (value / 99f).coerceIn(0.05f, 1f),
+                                targetValue = (value / 100f).coerceIn(0.05f, 1f),
                                 label = "subStat_$label"
                             )
                             Column(modifier = Modifier.weight(1f)) {
@@ -871,7 +918,6 @@ private fun StatGroupBox(
     accentColor: Color,
     barGradient: List<Color>
 ) {
-    val historyYears = state.yearlyStatHistory
     SectionBox(borderColor = accentColor.copy(alpha = 0.55f)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -882,7 +928,7 @@ private fun StatGroupBox(
             if (rightNote.isNotEmpty()) Text(rightNote, fontSize = 10.sp, color = TextSecondary)
         }
         Spacer(Modifier.height(6.dp))
-        // Compact yearly growth color legend row
+        // Compact yearly growth color legend row: baseline is always previous year (yearStartStats)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -890,14 +936,7 @@ private fun StatGroupBox(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accentColor))
-                Text("초기/기본", fontSize = 9.sp, color = TextSecondary)
-            }
-            historyYears.forEachIndexed { idx, snap ->
-                val segCol = YearlyGrowthPalette[idx % YearlyGrowthPalette.size]
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(segCol))
-                    Text("${snap.year % 100}년", fontSize = 9.sp, color = segCol, fontWeight = FontWeight.Bold)
-                }
+                Text("초기/기본(직전년도)", fontSize = 9.sp, color = TextSecondary)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(CurrentYearGrowthColor))
@@ -907,15 +946,10 @@ private fun StatGroupBox(
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             defs.forEach { def ->
-                val eff = effStatsMap[def.key] ?: (state.stats[def.key] ?: 20)
-                val baseVal = state.stats[def.key] ?: 20
-                val yearStartVal = state.yearStartStats[def.key] ?: baseVal
-                val curYearGain = baseVal - yearStartVal
-                val pastYearDeltas = historyYears.mapIndexed { idx, snap ->
-                    Triple(snap.year, snap.gains[def.key] ?: 0, YearlyGrowthPalette[idx % YearlyGrowthPalette.size])
-                }
-                val totalPastPos = pastYearDeltas.sumOf { it.second.coerceAtLeast(0) }
-                val originBaseline = (yearStartVal - totalPastPos).coerceIn(0, baseVal)
+                val baseVal = (state.stats[def.key] ?: 20).coerceIn(1, 100)
+                val eff = effStatsMap[def.key] ?: baseVal
+                val prevYearBase = (state.yearStartStats[def.key] ?: baseVal).coerceIn(0, 100)
+                val curYearGain = (baseVal - prevYearBase).coerceAtLeast(0)
                 val equipBonus = (eff - baseVal).coerceAtLeast(0)
 
                 val exp = state.statExp[def.key] ?: 0
@@ -923,19 +957,16 @@ private fun StatGroupBox(
                 val expPct = ((exp.toDouble() / req) * 100).roundToInt().coerceIn(0, 99)
 
                 val animOriginRatio by animateFloatAsState(
-                    targetValue = (originBaseline / 100f).coerceIn(0.02f, 1f),
+                    targetValue = (prevYearBase / 100f).coerceIn(0.02f, 1f),
                     label = "statOrigin_${def.key}"
                 )
-                val segments = buildList {
-                    pastYearDeltas.forEach { (_, delta, col) ->
-                        if (delta > 0) add((delta / 100f) to col)
-                    }
-                    if (curYearGain > 0) {
-                        add((curYearGain / 100f) to CurrentYearGrowthColor)
-                    }
+                val segments = if (curYearGain > 0) {
+                    listOf((curYearGain / 100f) to CurrentYearGrowthColor)
+                } else {
+                    emptyList()
                 }
                 val gradeBadge = getSubdividedStatGrade(eff)
-                val raisedAmount = eff - originBaseline
+                val raisedAmount = eff - prevYearBase
                 val gainText = when {
                     raisedAmount > 0 -> "+$raisedAmount"
                     raisedAmount < 0 -> "$raisedAmount"
@@ -952,7 +983,7 @@ private fun StatGroupBox(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
-                        modifier = Modifier.width(96.dp),
+                        modifier = Modifier.width(104.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
@@ -962,16 +993,24 @@ private fun StatGroupBox(
                             bottomColor = Color(0xFF0C0F18),
                             borderColor = gradeBadge.color.copy(alpha = 0.85f),
                             lipDepth = 1.dp,
-                            elevation = 2.dp
+                            elevation = 2.dp,
+                            modifier = Modifier.size(width = 32.dp, height = 20.dp)
                         ) {
-                            Text(
-                                text = gradeBadge.grade,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = JetBrainsMonoFamily,
-                                color = gradeBadge.color,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxSize(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = gradeBadge.grade,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = gradeBadge.color,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                         Text(
                             text = def.name,
@@ -998,7 +1037,7 @@ private fun StatGroupBox(
                             modifier = Modifier.weight(0.76f)
                         )
                         Row(
-                            modifier = Modifier.weight(0.24f).widthIn(min = 52.dp),
+                            modifier = Modifier.weight(0.26f).widthIn(min = 58.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.End
                         ) {

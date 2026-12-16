@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.AccentGold
 import com.example.ui.theme.AccentLime
 
 @Composable
@@ -72,29 +73,52 @@ fun MatchFieldCanvas(
 
             // 1. Night Sky & 3D Stadium Tiered Crowd Dome Backdrop
             drawRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFF050811), Color(0xFF0F1D32), Color(0xFF132924))),
+                brush = Brush.verticalGradient(listOf(Color(0xFF040710), Color(0xFF0E1B30), Color(0xFF132924))),
                 topLeft = Offset.Zero,
                 size = Size(w, h * 0.46f)
             )
-            // Tiered outfield grandstands & scoreboard tower
+            // Tiered outfield grandstands & 3D beveled scoreboard tower
             drawRect(
-                brush = Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF0B111E))),
-                topLeft = Offset(w * 0.14f, h * 0.23f),
-                size = Size(w * 0.72f, h * 0.14f)
+                brush = Brush.verticalGradient(listOf(Color(0xFF233046), Color(0xFF0B111E))),
+                topLeft = Offset(w * 0.12f, h * 0.23f),
+                size = Size(w * 0.76f, h * 0.15f)
+            )
+            drawLine(
+                color = Color(0x4438BDF8),
+                start = Offset(w * 0.12f, h * 0.24f),
+                end = Offset(w * 0.88f, h * 0.24f),
+                strokeWidth = 1.8f
             )
             drawRect(
-                color = Color(0xFF0F172A),
-                topLeft = Offset(w * 0.42f, h * 0.08f),
-                size = Size(w * 0.16f, h * 0.15f)
+                brush = Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF080D18))),
+                topLeft = Offset(w * 0.40f, h * 0.06f),
+                size = Size(w * 0.20f, h * 0.17f)
             )
             drawRect(
-                color = AccentLime.copy(alpha = 0.7f),
-                topLeft = Offset(w * 0.43f, h * 0.10f),
-                size = Size(w * 0.14f, h * 0.04f)
+                color = AccentGold.copy(alpha = 0.6f),
+                topLeft = Offset(w * 0.40f, h * 0.06f),
+                size = Size(w * 0.20f, h * 0.17f),
+                style = Stroke(width = 1.5f)
+            )
+            drawRect(
+                color = AccentLime.copy(alpha = 0.85f),
+                topLeft = Offset(w * 0.42f, h * 0.09f),
+                size = Size(w * 0.16f, h * 0.045f)
             )
 
-            // Dual Stadium Floodlights + Light Beams
+            // Dual Stadium Floodlights + Volumetric Beams
             listOf(w * 0.16f, w * 0.84f).forEach { lx ->
+                val beam = Path().apply {
+                    moveTo(lx - 10f, h * 0.13f)
+                    lineTo(lx + 10f, h * 0.13f)
+                    lineTo(w * 0.5f + (lx - w * 0.5f) * 0.35f, h * 0.82f)
+                    lineTo(w * 0.5f - (lx - w * 0.5f) * 0.35f, h * 0.82f)
+                    close()
+                }
+                drawPath(
+                    path = beam,
+                    brush = Brush.verticalGradient(listOf(Color(0x1CFEF9C3), Color.Transparent))
+                )
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(Color(0xF2FFFDE7), Color(0x55CCFBF1), Color.Transparent),
@@ -127,13 +151,19 @@ fun MatchFieldCanvas(
             drawPath(
                 path = outfieldPath,
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF1E7E43), Color(0xFF14532D), Color(0xFF0C351C)),
+                    colors = listOf(Color(0xFF218B49), Color(0xFF14532D), Color(0xFF0A2A16)),
                     center = Offset(w * 0.5f, h * 0.78f),
                     radius = w * 0.72f
                 )
             )
+            // 3D Mowing turf bands
+            listOf(0.55f, 0.76f).forEach { depth ->
+                val bandL = project3D(-0.85f, depth)
+                val bandR = project3D(0.85f, depth)
+                drawLine(Color(0x1A86EFAC), bandL, bandR, strokeWidth = 5.5f)
+            }
 
-            // Golden Outfield Wall & Lime Top Rail
+            // Golden Outfield Wall & Lime Top Rail + Foul Poles
             val fenceArc = Path().apply {
                 val pL = project3D(-1.05f, 0.98f)
                 val pMid = project3D(0f, 1.08f)
@@ -143,13 +173,16 @@ fun MatchFieldCanvas(
             }
             drawPath(fenceArc, color = Color(0xFFF59E0B), style = Stroke(width = 6f))
             drawPath(fenceArc, color = AccentLime, style = Stroke(width = 2f))
+            listOf(project3D(-0.98f, 0.96f), project3D(0.98f, 0.96f)).forEach { poleBase ->
+                drawLine(Color(0xFFFACC15), poleBase, Offset(poleBase.x, poleBase.y - 26f), strokeWidth = 2.6f)
+            }
 
             // Foul lines
             val homePt = project3D(0f, 0.02f)
-            drawLine(Color(0x88FFFFFF), homePt, project3D(-0.98f, 0.95f), strokeWidth = 2f)
-            drawLine(Color(0x88FFFFFF), homePt, project3D(0.98f, 0.95f), strokeWidth = 2f)
+            drawLine(Color(0x99FFFFFF), homePt, project3D(-0.98f, 0.95f), strokeWidth = 2f)
+            drawLine(Color(0x99FFFFFF), homePt, project3D(0.98f, 0.95f), strokeWidth = 2f)
 
-            // 3. Perspective Dirt Diamond & Inner Grass Diamond
+            // 3. Perspective Dirt Diamond & Inner Grass Diamond with 3D bevel
             val pHome = project3D(0f, 0.02f)
             val p1B = project3D(0.56f, 0.36f)
             val p2B = project3D(0f, 0.68f)
@@ -162,7 +195,11 @@ fun MatchFieldCanvas(
                 lineTo(p3B.x - 14f, p3B.y)
                 close()
             }
-            drawPath(dirtDiamond, color = Color(0xFF92400E))
+            drawPath(
+                dirtDiamond,
+                brush = Brush.verticalGradient(listOf(Color(0xFFB45309), Color(0xFF78350F)))
+            )
+            drawPath(dirtDiamond, color = Color(0x44FDE68A), style = Stroke(width = 1.4f))
 
             val innerGrass = Path().apply {
                 moveTo(pHome.x, pHome.y - 8f)
@@ -171,12 +208,16 @@ fun MatchFieldCanvas(
                 lineTo(p3B.x + 12f, p3B.y)
                 close()
             }
-            drawPath(innerGrass, color = Color(0xFF15803D))
+            drawPath(innerGrass, brush = Brush.verticalGradient(listOf(Color(0xFF16A34A), Color(0xFF14532D))))
 
-            // Pitcher's Mound
+            // Pitcher's Mound (3D shaded)
             val pMound = project3D(0f, 0.35f)
             drawOval(
-                color = Color(0xFFB45309),
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFD97706), Color(0xFF78350F)),
+                    center = Offset(pMound.x, pMound.y - 2f),
+                    radius = 18f
+                ),
                 topLeft = Offset(pMound.x - 16f, pMound.y - 7f),
                 size = Size(32f, 14f)
             )

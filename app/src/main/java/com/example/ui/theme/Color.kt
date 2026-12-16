@@ -59,8 +59,9 @@ data class StatGradeBadge(
 )
 
 fun getSubdividedStatGrade(value: Int): StatGradeBadge {
-    val v = value.coerceIn(0, 100)
+    val v = value.coerceAtLeast(0)
     return when {
+        v >= 101 -> StatGradeBadge("SS+", Color(0xFFFDE047), Color(0x38EAB308))
         v >= 97 -> StatGradeBadge("SS", Color(0xFFF472B6), Color(0x33EC4899))
         v >= 93 -> StatGradeBadge("S+", Color(0xFFFB7185), Color(0x30F43F5E))
         v >= 89 -> StatGradeBadge("S", Color(0xFFFBBF24), Color(0x30F59E0B))

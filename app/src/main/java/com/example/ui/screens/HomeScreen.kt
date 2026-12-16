@@ -34,6 +34,7 @@ import com.example.ui.components.HeroRoomCanvas
 import com.example.ui.components.MatchBadgeIcon3DCanvas
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.RadarChart
+import com.example.ui.components.SportsEmblemCrestCanvas
 import com.example.ui.components.Surface3D
 import com.example.ui.components.TrainingIcon3DCanvas
 import com.example.ui.theme.*
@@ -108,12 +109,12 @@ fun HomeScreen(
             .testTag("home_lazy_column"),
         contentPadding = PaddingValues(bottom = 20.dp)
     ) {
-        // 1. 상단 3D 룸 & 캐릭터 + 레이더 차트 + 사운드 토글 + 미니 성적 (v16 비겹침 클린 뷰포트)
+        // 1. 상단 3D 룸 & 캐릭터 + 좌측 비겹침 스택 + 레이더 차트 + 미니 성적
         item {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(262.dp)
+                    .heightIn(min = 236.dp)
                     .shadow(8.dp, spotColor = Color.Black)
             ) {
                 val powerStatVal = effStatsMap["power"] ?: 20
@@ -133,52 +134,48 @@ fun HomeScreen(
                     ovr = ovr,
                     powerStat = powerStatVal,
                     weatherTopColor = Color(weatherOpt.skyTopHex),
-                    weatherBottomColor = Color(weatherOpt.skyBottomHex)
+                    weatherBottomColor = Color(weatherOpt.skyBottomHex),
+                    modifier = Modifier.matchParentSize()
                 )
 
-                // Top Overlay: Date + League Pill + Money Pill (sound & dia removed for clean viewport)
-                Row(
+                val natStatusLabel = remember(ovr, state.seasonStats, state.player.leagueIdx, state.player.worldLeagueId, state.player.role) {
+                    BaseballEngine.getNationalTeamSelectionStatus(state, ovr)
+                }
+                val activeBuff = remember(state.activeBuffId) { BaseballEngine.getActiveBuff(state) }
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                        .heightIn(min = 236.dp)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = "${d.month}/${d.day} (${dowNames.getOrElse(d.dow) { "일" }}) ${d.timeSlot}",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
+                    // Row 1: Top Header (Date + Season/Draft D-day on left, Money Pill on right)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Surface3D(
-                                cornerRadius = 6.dp,
-                                topColor = Color(0xFF253247),
-                                bottomColor = Color(0xFF121926),
-                                borderColor = Color(0xFF3B82F6),
-                                lipColor = Color(0xFF06090F),
-                                lipDepth = 2.dp,
-                                elevation = 3.dp,
-                                modifier = Modifier.testTag("home_league_pill"),
-                                onClick = onOpenSchedule
-                            ) {
-                                Text(
-                                    text = "${track.countryFlag} ${track.shortName} (${track.gamesPerSeason}G)",
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF93C5FD),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
+                            Text(
+                                text = "${d.month}/${d.day} (${dowNames.getOrElse(d.dow) { "일" }}) ${d.timeSlot}",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Text(
                                 text = if (p.leagueIdx <= 2 && track.id == "kr_hs") "드래프트 D-${d.draftDday}" else "${d.year}시즌",
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFD1D5DB)
+                                color = Color(0xFFD1D5DB),
+                                maxLines = 1,
+                                softWrap = false
                             )
                             if (state.activeIntlEvent != null) {
                                 Surface3D(
@@ -192,9 +189,11 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = "🇰🇷 국가대표",
-                                        fontSize = 8.5.sp,
+                                        fontSize = 8.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color.White,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                     )
                                 }
@@ -211,9 +210,11 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = "2군 퓨처스",
-                                        fontSize = 8.5.sp,
+                                        fontSize = 8.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color.White,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                     )
                                 }
@@ -229,192 +230,241 @@ fun HomeScreen(
                                 ) {
                                     Text(
                                         text = "🏆 ${state.activePostseasonStage}",
-                                        fontSize = 8.5.sp,
+                                        fontSize = 8.sp,
                                         fontWeight = FontWeight.Black,
                                         color = Color.White,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                     )
                                 }
                             }
                         }
-                    }
 
-                    Surface3D(
-                        modifier = Modifier.testTag("home_money_pill"),
-                        cornerRadius = 20.dp,
-                        topColor = Color(0xFF1B202E),
-                        bottomColor = Color(0xFF0A0D14),
-                        borderColor = Color(0x33FFFFFF),
-                        lipColor = Color(0xFF040508),
-                        lipDepth = 2.dp,
-                        elevation = 5.dp
-                    ) {
-                        Text(
-                            text = "🪙 ${GameCatalog.formatNumber(r.money)}",
-                            color = AccentGold,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = JetBrainsMonoFamily,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-
-                // Balanced Top-Left Status Badges (rival badge removed; clear center 3D character)
-                val natStatusLabel = remember(ovr, state.seasonStats, state.player.leagueIdx, state.player.worldLeagueId, state.player.role) {
-                    BaseballEngine.getNationalTeamSelectionStatus(state, ovr)
-                }
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 12.dp, top = 54.dp)
-                        .widthIn(max = 152.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Surface3D(
-                        cornerRadius = 7.dp,
-                        topColor = Color(0xD82F2510),
-                        bottomColor = Color(0xD8171106),
-                        borderColor = AccentGold.copy(alpha = 0.72f),
-                        lipColor = Color(0xFF0A0703),
-                        lipDepth = 2.dp,
-                        elevation = 4.dp,
-                        glowColor = AccentGold,
-                        onClick = { onToast("감독/코치 집중 케어: 훈련 경험치 +10% 적용 중") }
-                    ) {
-                        Text(
-                            text = "✦ 코치 1:1 ⓘ",
-                            color = Color(0xFFFDE68A),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
-                        )
-                    }
-                    Surface3D(
-                        modifier = Modifier.testTag("home_nat_badge"),
-                        cornerRadius = 7.dp,
-                        topColor = Color(0xD8102A42),
-                        bottomColor = Color(0xD8081624),
-                        borderColor = AccentSky.copy(alpha = 0.72f),
-                        lipColor = Color(0xFF040A12),
-                        lipDepth = 2.dp,
-                        elevation = 4.dp,
-                        glowColor = AccentSky,
-                        onClick = onOpenLeague
-                    ) {
-                        Text(
-                            text = natStatusLabel,
-                            color = Color(0xFFBAE6FD),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
-                        )
-                    }
-                    val activeBuff = remember(state.activeBuffId) { BaseballEngine.getActiveBuff(state) }
-                    if (activeBuff != null) {
                         Surface3D(
-                            modifier = Modifier.testTag("home_buff_badge"),
-                            cornerRadius = 7.dp,
-                            topColor = Color(0xD8153320),
-                            bottomColor = Color(0xD80A1A10),
-                            borderColor = AccentLime.copy(alpha = 0.78f),
-                            lipColor = Color(0xFF050E08),
+                            modifier = Modifier.testTag("home_money_pill"),
+                            cornerRadius = 18.dp,
+                            topColor = Color(0xFF1B202E),
+                            bottomColor = Color(0xFF0A0D14),
+                            borderColor = Color(0x33FFFFFF),
+                            lipColor = Color(0xFF040508),
                             lipDepth = 2.dp,
-                            elevation = 4.dp,
-                            glowColor = AccentLime,
-                            onClick = {
-                                onToast("일일 컨디션 버프 적용 중: ${activeBuff.label} (매 타임슬롯 변경)")
-                            }
+                            elevation = 5.dp
                         ) {
                             Text(
-                                text = "⚡ ${activeBuff.label}",
-                                color = AccentLime,
-                                fontSize = 8.5.sp,
+                                text = "🪙 ${GameCatalog.formatNumber(r.money)}",
+                                color = AccentGold,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
+                                fontFamily = JetBrainsMonoFamily,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
                             )
                         }
                     }
-                }
 
-                // 5-axis Radar Widget (3D floating pod balanced on top-right)
-                Surface3D(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 12.dp, top = 48.dp),
-                    cornerRadius = 11.dp,
-                    topColor = Color(0xE0181E2B),
-                    bottomColor = Color(0xE00B0E15),
-                    borderColor = Color(0x33FFFFFF),
-                    lipColor = Color(0xFF04060A),
-                    lipDepth = 3.dp,
-                    elevation = 6.dp,
-                    onClick = onOpenInfo
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(5.dp)
+                    // Row 2: Middle Area — Non-overlapping Left Stack | Open Center Player | Right Radar Pod
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
                     ) {
-                        RadarChart(axes = radarAxes, ovr = ovr, showOvrCenter = false)
-                        Text(
-                            text = "상세 >",
-                            fontSize = 9.sp,
-                            color = TextSecondary
-                        )
-                    }
-                }
+                        Column(
+                            modifier = Modifier.widthIn(max = 152.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            // 1. 소속 리그
+                            Surface3D(
+                                cornerRadius = 6.dp,
+                                topColor = Color(0xFF253247),
+                                bottomColor = Color(0xFF121926),
+                                borderColor = Color(0xFF3B82F6),
+                                lipColor = Color(0xFF06090F),
+                                lipDepth = 1.dp,
+                                elevation = 3.dp,
+                                modifier = Modifier.testTag("home_league_pill"),
+                                onClick = onOpenSchedule
+                            ) {
+                                Text(
+                                    text = "${track.countryFlag} ${track.shortName} (${track.gamesPerSeason}G)",
+                                    fontSize = 8.sp,
+                                    lineHeight = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF93C5FD),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                            // 2. 코치 1:1
+                            Surface3D(
+                                cornerRadius = 6.dp,
+                                topColor = Color(0xD82F2510),
+                                bottomColor = Color(0xD8171106),
+                                borderColor = AccentGold.copy(alpha = 0.72f),
+                                lipColor = Color(0xFF0A0703),
+                                lipDepth = 1.dp,
+                                elevation = 4.dp,
+                                glowColor = AccentGold,
+                                onClick = { onToast("감독/코치 집중 케어: 훈련 경험치 +10% 적용 중") }
+                            ) {
+                                Text(
+                                    text = "✦ 코치 1:1 ⓘ",
+                                    color = Color(0xFFFDE68A),
+                                    fontSize = 8.sp,
+                                    lineHeight = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                            // 3. 국대 랭킹 순위
+                            Surface3D(
+                                modifier = Modifier.testTag("home_nat_badge"),
+                                cornerRadius = 6.dp,
+                                topColor = Color(0xD8102A42),
+                                bottomColor = Color(0xD8081624),
+                                borderColor = AccentSky.copy(alpha = 0.72f),
+                                lipColor = Color(0xFF040A12),
+                                lipDepth = 1.dp,
+                                elevation = 4.dp,
+                                glowColor = AccentSky,
+                                onClick = onOpenLeague
+                            ) {
+                                Text(
+                                    text = natStatusLabel,
+                                    color = Color(0xFFBAE6FD),
+                                    fontSize = 8.sp,
+                                    lineHeight = 9.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                )
+                            }
+                            // 4. 활성 버프 (예: 타격감 상승)
+                            if (activeBuff != null) {
+                                Surface3D(
+                                    modifier = Modifier.testTag("home_buff_badge"),
+                                    cornerRadius = 6.dp,
+                                    topColor = Color(0xD8153320),
+                                    bottomColor = Color(0xD80A1A10),
+                                    borderColor = AccentLime.copy(alpha = 0.78f),
+                                    lipColor = Color(0xFF050E08),
+                                    lipDepth = 1.dp,
+                                    elevation = 4.dp,
+                                    glowColor = AccentLime,
+                                    onClick = {
+                                        onToast("월간 버프 적용 중: ${activeBuff.label} (최소 1개월 유지 · 잔여 ${state.activeBuffMonthsLeft}개월)")
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (activeBuff.label.startsWith("⚡")) activeBuff.label else "⚡ ${activeBuff.label}",
+                                        color = AccentLime,
+                                        fontSize = 8.sp,
+                                        lineHeight = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
+                            // 5. 소속팀 / 학년 / 대회표
+                            Surface3D(
+                                modifier = Modifier.testTag("team_emblem_badge"),
+                                cornerRadius = 6.dp,
+                                topColor = Color(0xCC1E2638),
+                                bottomColor = Color(0xCC0D111A),
+                                borderColor = Color(0x66FFFFFF),
+                                lipColor = Color(0xFF04060A),
+                                lipDepth = 1.dp,
+                                elevation = 4.dp,
+                                onClick = onOpenLeague
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    ClubLogoBadge(teamName = activeClubTeam, size = 12.dp)
+                                    Text(
+                                        text = "${p.team} ${if (p.leagueIdx <= 2) "${p.gradeYear}학년" else p.fameRank} · 대회표 ▾",
+                                        fontSize = 8.sp,
+                                        lineHeight = 9.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color(0xFFE5E7EB),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
 
-                // Bottom Overlay: Player Identity & Mini Stats
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                        Spacer(Modifier.width(8.dp))
+
                         Surface3D(
-                            modifier = Modifier.testTag("team_emblem_badge"),
-                            cornerRadius = 9.dp,
-                            topColor = Color(0xCC1E2638),
-                            bottomColor = Color(0xCC0D111A),
-                            borderColor = Color(0x66FFFFFF),
+                            cornerRadius = 10.dp,
+                            topColor = Color(0xE0181E2B),
+                            bottomColor = Color(0xE00B0E15),
+                            borderColor = Color(0x33FFFFFF),
                             lipColor = Color(0xFF04060A),
                             lipDepth = 2.dp,
-                            elevation = 4.dp,
-                            onClick = onOpenLeague
+                            elevation = 6.dp,
+                            onClick = onOpenInfo
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                             ) {
-                                ClubLogoBadge(teamName = activeClubTeam, size = 22.dp)
+                                RadarChart(axes = radarAxes, ovr = ovr, showOvrCenter = false, chartSize = 66.dp)
                                 Text(
-                                    text = "${p.team} ${if (p.leagueIdx <= 2) "${p.gradeYear}학년" else p.fameRank} · 대회표 ▾",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFFE5E7EB)
+                                    text = "상세 >",
+                                    fontSize = 8.sp,
+                                    color = TextSecondary
                                 )
                             }
                         }
-                        Spacer(Modifier.height(3.dp))
+                    }
+
+                    // Row 3: Bottom Bar — Crest + Player Identity (left) & Mini Stats Card (right)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
                         Row(
+                            modifier = Modifier.weight(1f).padding(end = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            SportsEmblemCrestCanvas(
+                                teamName = activeClubTeam,
+                                role = p.role,
+                                pos = p.pos,
+                                gradeOrOvrLabel = "OVR $ovr",
+                                size = 36.dp
+                            )
                             Text(
-                                text = "${p.jerseyNumber} ${p.name}",
-                                fontSize = 18.sp,
+                                text = "${p.jerseyNumber}",
+                                fontSize = 15.5.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Color.White
+                                fontFamily = SportsSerifFontFamily,
+                                color = AccentGold
+                            )
+                            Text(
+                                text = p.name,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             Surface3D(
                                 cornerRadius = 5.dp,
@@ -429,16 +479,18 @@ fun HomeScreen(
                                 Text(
                                     text = p.pos,
                                     color = BgMain,
-                                    fontSize = 10.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    fontFamily = SportsSerifFontFamily,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                 )
                             }
                         }
-                    }
 
                     Surface3D(
-                        cornerRadius = 10.dp,
+                        cornerRadius = 9.dp,
                         topColor = Color(0xE0181D2A),
                         bottomColor = Color(0xE00A0C12),
                         borderColor = Color(0x2EFFFFFF),
@@ -447,8 +499,8 @@ fun HomeScreen(
                         elevation = 5.dp
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             if (p.role == "batter") {
                                 val avg = if (s.ab > 0) String.format(Locale.US, "%.3f", s.hits.toDouble() / s.ab) else "0.000"
@@ -466,6 +518,7 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
             }
             HorizontalDivider(color = BorderColor)
         }
@@ -485,19 +538,20 @@ fun HomeScreen(
                 else -> AccentCyan
             }
             Surface3D(
-                cornerRadius = 12.dp,
+                cornerRadius = 11.dp,
                 topColor = Color(0xFF1E2332),
                 bottomColor = Color(0xFF10131C),
                 borderColor = BorderColor,
                 lipColor = Color(0xFF05070B),
-                lipDepth = 4.dp,
-                elevation = 6.dp,
+                lipDepth = 3.dp,
+                elevation = 5.dp,
+                metallicStitch = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
                     .testTag("home_status_strip")
             ) {
-                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -505,35 +559,35 @@ fun HomeScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Text(
                                 text = "🔋 선수 컨디션 리포트 (OVR $ovr)",
-                                fontSize = 11.5.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.White
                             )
                             Surface3D(
-                                cornerRadius = 6.dp,
+                                cornerRadius = 5.dp,
                                 topColor = formColor.copy(alpha = 0.25f),
                                 bottomColor = Color(0xFF0C1018),
                                 borderColor = formColor.copy(alpha = 0.7f),
                                 lipColor = Color(0xFF05070B),
-                                lipDepth = 1.5.dp,
+                                lipDepth = 1.dp,
                                 elevation = 2.dp
                             ) {
                                 Text(
                                     text = formLabel,
-                                    fontSize = 8.5.sp,
+                                    fontSize = 7.8.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = formColor,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                 )
                             }
                         }
                         Surface3D(
                             modifier = Modifier.testTag("recover_button"),
-                            cornerRadius = 8.dp,
+                            cornerRadius = 7.dp,
                             topColor = if (isMatchToday) Color(0xFF1B1F2B) else Color(0xFF283A14),
                             bottomColor = if (isMatchToday) Color(0xFF10131B) else Color(0xFF162109),
                             borderColor = if (isMatchToday) BorderColor else AccentLime,
@@ -545,18 +599,18 @@ fun HomeScreen(
                             Text(
                                 text = if (isMatchToday) "잠금" else "회복",
                                 color = if (isMatchToday) TextSecondary else AccentLime,
-                                fontSize = 10.sp,
+                                fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                 maxLines = 1,
                                 softWrap = false
                             )
                         }
                     }
-                    Spacer(Modifier.height(7.dp))
+                    Spacer(Modifier.height(3.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         MiniStatusGauge("체력", r.hp, r.maxHp, if (r.hp < 35) Color(0xFFEF4444) else Color(0xFF10B981), Modifier.weight(1f))
@@ -884,7 +938,7 @@ fun HomeScreen(
                 index % 2 == 0 -> AccentIndigo.copy(alpha = 0.55f)
                 else -> AccentPurple.copy(alpha = 0.55f)
             }
-            val isMaxLv = tr.lv >= 10
+            val isMaxLv = tr.lv >= 20
             val reqXp = tr.reqXp.coerceAtLeast(1)
             val xpRatio = if (isMaxLv) 1f else (tr.prog.toFloat() / reqXp).coerceIn(0.02f, 1f)
             Surface3D(
@@ -900,6 +954,8 @@ fun HomeScreen(
                 lipColor = Color(0xFF05070B),
                 lipDepth = 3.dp,
                 elevation = 5.dp,
+                metallicStitch = tr.isEvent,
+                perspectiveTiltX = -0.8f,
                 onClick = { onTrainClick(index) }
             ) {
                 Row(
@@ -941,28 +997,28 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (tr.lv > 0) {
-                                    val bonusPct = BaseballEngine.getTrainingLevelBonusPct(tr.lv)
+                                    val bonusExp = BaseballEngine.getTrainingLevelBonusExp(tr.lv, ovr)
                                     Surface3D(
                                         cornerRadius = 5.dp,
-                                        topColor = if (isMaxLv) Color(0xFF3E3112) else if (tr.lv >= 5) Color(0xFF283A14) else Color(0xFF202A3D),
+                                        topColor = if (isMaxLv) Color(0xFF3E3112) else if (tr.lv >= 10) Color(0xFF283A14) else Color(0xFF202A3D),
                                         bottomColor = Color(0xFF0D1119),
-                                        borderColor = if (isMaxLv) AccentGold else if (tr.lv >= 5) AccentLime else AccentCyan.copy(alpha = 0.5f),
+                                        borderColor = if (isMaxLv) AccentGold else if (tr.lv >= 10) AccentLime else AccentCyan.copy(alpha = 0.5f),
                                         lipDepth = 1.5.dp,
                                         elevation = 2.dp
                                     ) {
                                         Text(
-                                            text = if (isMaxLv) "Lv.10 MAX" else "Lv.${tr.lv}",
+                                            text = if (isMaxLv) "Lv.20 MAX" else "Lv.${tr.lv}",
                                             fontSize = 8.sp,
                                             lineHeight = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             fontFamily = NumericFontFamily,
-                                            color = if (isMaxLv) AccentGold else if (tr.lv >= 5) AccentLime else AccentCyan,
+                                            color = if (isMaxLv) AccentGold else if (tr.lv >= 10) AccentLime else AccentCyan,
                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                         )
                                     }
-                                    if (bonusPct > 0) {
+                                    if (bonusExp > 0) {
                                         Text(
-                                            text = "+$bonusPct% EXP",
+                                            text = "+$bonusExp EXP",
                                             fontSize = 8.sp,
                                             lineHeight = 10.sp,
                                             fontWeight = FontWeight.Bold,
@@ -1094,7 +1150,7 @@ private fun MiniStatusGauge(
         pct >= 0.45f -> Color(0xFFFBBF24)
         else -> Color(0xFFF43F5E)
     }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1102,14 +1158,14 @@ private fun MiniStatusGauge(
         ) {
             Text(
                 text = label,
-                fontSize = 9.5.sp,
+                fontSize = 8.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextSecondary,
                 maxLines = 1
             )
             Text(
                 text = "$value",
-                fontSize = 10.5.sp,
+                fontSize = 9.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = valueColor,
                 fontFamily = JetBrainsMonoFamily
@@ -1118,8 +1174,8 @@ private fun MiniStatusGauge(
         ProgressBar3D(
             progress = animRatio,
             fillColors = tierGradient,
-            height = 7.dp,
-            cornerRadius = 4.dp,
+            height = 6.dp,
+            cornerRadius = 3.dp,
             modifier = Modifier.fillMaxWidth()
         )
     }

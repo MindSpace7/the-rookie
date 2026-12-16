@@ -49,7 +49,7 @@ data class GameState(
     val partTimeJobs: List<PartTimeJob> = emptyList(),
     val isFuturesLeague: Boolean = false,
     val battingOrder: Int = 4,
-    val rivalName: String = "김도영",
+    val rivalName: String = "김도윤",
     val rivalOvr: Int = 63,
     val investments: Map<String, Boolean> = emptyMap(),
     val mode: String = "PLAYER", // "PLAYER" | "MANAGER"
@@ -63,6 +63,7 @@ data class GameState(
     val weatherIcon: String = "☀️",
     val venue: String = "구장 메인 그라운드",
     val activeBuffId: String? = "sharp_eye",
+    val activeBuffMonthsLeft: Int = 1,
     val careerArchive: List<SeasonArchiveEntry> = emptyList(),
     val fanGoalLevel: Int = 1,
     // Per-training Lv.1~Lv.5 progression (3 completions -> level up)
@@ -83,7 +84,7 @@ data class GameState(
     val twoWayEnabled: Boolean = false,
     val pitchingAwards: List<String> = emptyList(),
     val teamChemistry: Int = 82,
-    val rosterReinforcements: List<String> = listOf("케이시 켈리 (SP)", "오스틴 딘 (1B)", "특급 불펜 보강 완료"),
+    val rosterReinforcements: List<String> = listOf("케이시 켈린 (SP)", "오스틴 딘즈 (1B)", "특급 불펜 보강 완료"),
     val allStarFanVotes: Int = 485200,
     val allStarVoteRank: Int = 2,
     val allStarSelected: Boolean = false,
@@ -101,7 +102,7 @@ data class GameState(
     val clubTrust: Int = 78,
     val lastMediaHeadline: String = "개막 미디어데이 인터뷰 완료",
     val mediaInterviewCount: Int = 0,
-    val rivalTeam: String = "두산 베어스",
+    val rivalTeam: String = "두산 베어즈",
     val derbyWins: Int = 1,
     val derbyStreak: Int = 1,
     val lastDerbyBonus: String = "더비 승리 팬 +220",
@@ -116,7 +117,7 @@ data class GameState(
     val stadiumLevel: Int = 1,
     val merchRevenueMan: Long = 4200L,
     val draftPickTokens: Int = 2,
-    val farmProspects: List<String> = listOf("김서현급 강속구 유망주 (S급)", "문동주급 1선발 유망주 (A급)"),
+    val farmProspects: List<String> = listOf("김서훈급 강속구 유망주 (S급)", "문동우급 1선발 유망주 (A급)"),
     val foRookiePicks: List<String> = emptyList(),
     val foForeignSignings: List<String> = emptyList(),
     val championshipsAsOwner: Int = 0,
@@ -571,7 +572,18 @@ data class HardcoreAchievementDef(
     val reqVal: Int,
     val titleBadge: String,
     val rewardExp: Int,
-    val rewardFans: Int
+    val rewardFans: Int,
+    val role: String = "all"
+)
+
+data class AllStarFanVoteEntry(
+    val rank: Int,
+    val name: String,
+    val team: String,
+    val pos: String,
+    val votes: Int,
+    val ovr: Int,
+    val isMe: Boolean = false
 )
 
 data class Legend20Entry(
@@ -683,6 +695,8 @@ data class HeroMatchState(
     val rbi: Int = 0,
     val walks: Int = 0,
     val soBat: Int = 0,
+    val sb: Int = 0,
+    val cs: Int = 0,
     val lastResult: String = "대기 중"
 )
 

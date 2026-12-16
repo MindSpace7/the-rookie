@@ -189,6 +189,7 @@ internal fun PlayBadgePill(pill: PlateHistoryPill) {
     val (bg, fg) = when (pill.type) {
         "hr" -> AccentGold to Color.Black
         "hit" -> Color(0xFF22C55E) to Color.Black
+        "sb" -> AccentCyan to Color.Black
         "bb" -> Color(0xFF3B82F6) to Color.White
         else -> Color(0xFF1E293B) to Color(0xFFCBD5E1)
     }
@@ -229,6 +230,7 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
         lipColor = Color(0xFF04060A),
         lipDepth = 3.dp,
         elevation = 6.dp,
+        metallicStitch = true,
         modifier = Modifier.fillMaxWidth().testTag("win_prob_hud")
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp)) {
@@ -1011,7 +1013,12 @@ internal fun MyRecordAndSpeedControls(
                 }
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (isBatter) "${sim.hero.ab}타수 ${sim.hero.hits}안타" else "${sim.hero.ipOuts / 3}.${sim.hero.ipOuts % 3}이닝 ${sim.hero.so}K",
+                    text = if (isBatter) {
+                        val sbPart = if (sim.hero.sb > 0) " ${sim.hero.sb}도루" else ""
+                        "${sim.hero.ab}타수 ${sim.hero.hits}안타$sbPart"
+                    } else {
+                        "${sim.hero.ipOuts / 3}.${sim.hero.ipOuts % 3}이닝 ${sim.hero.so}K"
+                    },
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Black,
                     color = Color.White,

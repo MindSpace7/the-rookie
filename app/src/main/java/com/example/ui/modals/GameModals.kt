@@ -55,17 +55,25 @@ fun MatchSimulationModal(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
-                    Text(sim.leagueName, fontSize = 9.sp, lineHeight = 10.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        text = "${sim.oppTeam} vs ${sim.myTeam}",
-                        fontSize = 12.5.sp,
-                        lineHeight = 15.sp,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(
+                    modifier = Modifier.weight(1f).padding(end = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    ClubLogoBadge(teamName = sim.oppTeam, size = 24.dp)
+                    Column(modifier = Modifier.weight(1f, fill = false)) {
+                        Text(sim.leagueName, fontSize = 9.sp, lineHeight = 10.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = "${sim.oppTeam} vs ${sim.myTeam}",
+                            fontSize = 12.5.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    ClubLogoBadge(teamName = sim.myTeam, size = 24.dp)
                 }
                 Surface3D(
                     cornerRadius = 7.dp,
@@ -169,12 +177,13 @@ fun MatchSimulationModal(
                             lipColor = Color(0xFF476407),
                             lipDepth = 3.dp,
                             elevation = 6.dp,
+                            metallicStitch = true,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("match_result_settlement_card")
                         ) {
                             Column(modifier = Modifier.padding(8.dp)) {
-                                Text("경기 결과 정산 ($resultWord)", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = AccentLime)
+                                Text("경기 결과 정산 ($resultWord)", fontSize = 11.5.sp, fontWeight = FontWeight.Black, color = AccentLime)
                                 Spacer(Modifier.height(2.dp))
                                 Text("• 개인 성적: ${sim.summaryStr}", fontSize = 10.5.sp, color = Color(0xFFE5E7EB))
                                 Text(
@@ -301,16 +310,36 @@ fun CreatePlayerModal(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("CHARACTER SLOTS & NEW HERO", fontSize = 10.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
-                        Text(
-                            text = "캐릭터 슬롯 & 신규 생성",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val previewSchool = if (school == "RANDOM") "휘문고" else (GameCatalog.SCHOOLS.firstOrNull { it.first == school }?.second ?: "휘문고")
+                        SportsEmblemCrestCanvas(
+                            teamName = previewSchool,
+                            role = role,
+                            pos = pos,
+                            gradeOrOvrLabel = "OVR $draftOvr",
+                            size = 46.dp
                         )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "CHARACTER SLOTS & NEW HERO",
+                                fontSize = 9.5.sp,
+                                fontFamily = SportsSerifFontFamily,
+                                color = AccentLime,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                text = "캐릭터 슬롯 & 신규 생성",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(
