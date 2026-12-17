@@ -772,8 +772,14 @@ private fun LineupColumn(
                             softWrap = false
                         )
                     }
+                    val tierShort = when (lp.yr) {
+                        "1군 주전" -> "주전"
+                        "후보" -> "후보"
+                        "2군" -> "2군"
+                        else -> ""
+                    }
                     Text(
-                        text = "${lp.pos} ${lp.name}",
+                        text = if (tierShort.isNotEmpty()) "[$tierShort] ${lp.pos} ${lp.name}" else "${lp.pos} ${lp.name}",
                         fontSize = 7.8.sp,
                         lineHeight = 9.5.sp,
                         fontWeight = if (lp.isHero || isActive) FontWeight.ExtraBold else FontWeight.Medium,

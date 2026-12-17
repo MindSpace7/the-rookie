@@ -317,6 +317,7 @@ class SaveRepository(private val context: Context) {
                 state.player.worldLeagueId.isNotBlank() &&
                     (GameCatalog.WORLD_LEAGUE_ROADMAP.any { it.id == state.player.worldLeagueId } ||
                         state.player.worldLeagueId == "kr_2" ||
+                        state.player.worldLeagueId == "us_aa" ||
                         state.player.worldLeagueId == "us_aaa") -> state.player.worldLeagueId
                 safeLeagueIdx in 0..2 -> "kr_hs"
                 safeLeagueIdx == 3 -> "kr_2"
@@ -325,6 +326,11 @@ class SaveRepository(private val context: Context) {
                 safeLeagueIdx == 6 -> "us_aaa"
                 safeLeagueIdx == 7 -> "us_pro"
                 else -> "kr_hs"
+            }
+            val normalizedBT = when (state.player.battingThrowing) {
+                "우투양타", "우투좌타", "우투 좌타" -> "우투 좌타"
+                "좌투좌타", "좌투우타", "우투우타" -> state.player.battingThrowing
+                else -> "우투우타"
             }
             val defaultWorldRankings = mapOf("일본" to 5420, "미국" to 5180, "한국" to 4890, "대만" to 4610)
             val normalizedWorldRankings = if (state.worldRankings.isEmpty()) defaultWorldRankings else state.worldRankings
@@ -340,7 +346,8 @@ class SaveRepository(private val context: Context) {
                     leagueIdx = safeLeagueIdx,
                     team = safeTeam,
                     jerseyNumber = normalizedJersey,
-                    worldLeagueId = normalizedWorldLeagueId
+                    worldLeagueId = normalizedWorldLeagueId,
+                    battingThrowing = normalizedBT
                 ),
                 skills = upgradedSkills,
                 ownedFacilities = normalizedOwnedFacilities,

@@ -445,7 +445,7 @@ private fun StatsSubContent(
                                 color = AccentSky
                             )
                             Text(
-                                text = "라이벌 ${state.rivalTeam} (${state.derbyWins}승) · ${if (state.injuryWeeks > 0) "재활 ${state.injuryWeeks}주" else "건강 양호"}",
+                                text = if (state.injuryWeeks > 0) "재활 ${state.injuryWeeks}주" else "건강 양호",
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (state.injuryWeeks > 0) AccentRose else Color(0xFFBAE6FD),

@@ -555,11 +555,12 @@ object GameCatalog {
     )
 
     val PITCHER_POSITIONS = listOf(
-        "우완 오버" to "우완 오버핸드 (SP)",
-        "좌완 오버" to "좌완 오버핸드 (SP)",
-        "우완 쓰리쿼터" to "우완 쓰리쿼터 (SP/RP)",
-        "사이드암" to "우완 사이드암 (RP)",
-        "언더핸드" to "언더핸드 잠수함 (RP)"
+        "우완 오버" to "우완 오버 (SP)",
+        "좌완 오버" to "좌완 오버 (SP)",
+        "우완 쓰리쿼터" to "쓰리쿼터 (SP/RP)",
+        "사이드암" to "사이드암 (RP)",
+        "언더핸드" to "언더핸드 (RP)",
+        "마무리투수" to "마무리투수 (CP)"
     )
 
     val RANDOM_PLAYER_NAMES = listOf(
@@ -568,8 +569,8 @@ object GameCatalog {
         "양재호", "홍성민", "임수현", "남궁민", "유시현", "안도겸", "권민준", "손예준", "전하준", "고시온"
     )
 
-    val BATTING_THROWING_BATTER = listOf("우투우타", "우투좌타", "좌투좌타", "우투양타")
-    val BATTING_THROWING_PITCHER = listOf("우투우타", "우투좌타", "좌투좌타", "우투양타")
+    val BATTING_THROWING_BATTER = listOf("우투우타", "우투 좌타", "좌투좌타", "좌투우타")
+    val BATTING_THROWING_PITCHER = listOf("우투우타", "우투 좌타", "좌투좌타", "좌투우타")
 
     val PITCHER_TRAIT_POOL: List<RoleTraitDefinition> = listOf(
         RoleTraitDefinition("p_drk", "pitcher", "닥터K", "SS", "탈삼진 +5 · 구위 +3 · 제구 +1", mapOf("kRate" to 5, "movement" to 3, "control" to 1)),
@@ -1512,6 +1513,20 @@ object GameCatalog {
         teams = LEAGUES[3].teams
     )
 
+    val MILB_AA_TRACK = WorldLeagueTrackItem(
+        id = "us_aa",
+        country = "US",
+        countryFlag = "🇺🇸",
+        shortName = "MiLB AA",
+        fullName = "MiLB 더블A",
+        gradeLabel = "마이너리그 AA",
+        gamesPerSeason = 138,
+        scaleLabel = "더블A 정규시즌 138경기",
+        reqOvr = 62,
+        targetLeagueIdx = 6,
+        teams = listOf("털사 드릴러스", "서머셋 패트리어츠", "몽고메리 비스킷츠", "아마릴로 소드푸들스", "빌록시 셔커스", "아칸소 트래블러스")
+    )
+
     val MILB_AAA_TRACK = WorldLeagueTrackItem(
         id = "us_aaa",
         country = "US",
@@ -1528,8 +1543,11 @@ object GameCatalog {
 
     fun resolveWorldLeagueTrack(state: GameState): WorldLeagueTrackItem {
         val p = state.player
+        if (p.worldLeagueId == "kr_2") return KBO_FUTURES_TRACK
+        if (p.worldLeagueId == "us_aa") return MILB_AA_TRACK
+        if (p.worldLeagueId == "us_aaa") return MILB_AAA_TRACK
         val byId = WORLD_LEAGUE_ROADMAP.find { it.id == p.worldLeagueId }
-        if (byId != null) {
+        if (byId != null && !(byId.id == "kr_hs" && p.leagueIdx >= 3)) {
             return if (byId.id == "kr_hs") {
                 val grade = p.gradeYear.coerceIn(1, 3)
                 byId.copy(gradeLabel = "고교 ${grade}학년")
@@ -1621,7 +1639,11 @@ object GameCatalog {
         val topRankCut: Int,
         val stages: List<String>,
         val championshipStage: String,
-        val milestoneHint: String
+        val milestoneHint: String,
+        val seasonStartMonth: Int = 3,
+        val postseasonMonth: Int = 10,
+        val isTopTierChampionship: Boolean = false,
+        val scheduleSummary: String = ""
     ) {
         fun stageForSeed(rank: Int): String = when (trackId) {
             "kr_pro" -> when {
@@ -1648,7 +1670,11 @@ object GameCatalog {
             topRankCut = 4,
             stages = listOf("전국고교 4강 준결승", "청룡기 전국고교 결승"),
             championshipStage = "청룡기 전국고교 결승",
-            milestoneHint = "🎓 고3 정규·전국대회 종료 후 9월 신인 드래프트 개최 → 계약 시 다음 연도 정식 입단!"
+            milestoneHint = "🎓 고3 정규·전국대회 종료 후 9월 신인 드래프트 개최 → 계약 시 다음 연도 정식 입단!",
+            seasonStartMonth = 3,
+            postseasonMonth = 8,
+            isTopTierChampionship = false,
+            scheduleSummary = "3~8월 주말리그·황금사자기 → 8월 청룡기 결승 → 9월 신인 드래프트"
         ),
         LeagueTournamentConfig(
             trackId = "kr_col",
@@ -1657,7 +1683,11 @@ object GameCatalog {
             topRankCut = 4,
             stages = listOf("대학 U-리그 4강 PO", "대학 U-리그 왕중왕전"),
             championshipStage = "대학 U-리그 왕중왕전",
-            milestoneHint = "🎓 대학 리그 종료 후 드래프트·프로 진출 협상 개방 → 다음 연도 입단 및 성적 반영!"
+            milestoneHint = "🎓 대학 U-리그 종료 후 10월 드래프트·프로 진출 협상 개방 → 다음 연도 입단 및 성적 반영!",
+            seasonStartMonth = 3,
+            postseasonMonth = 9,
+            isTopTierChampionship = false,
+            scheduleSummary = "3~9월 대학 U-리그 정규 → 9월 왕중왕전 → 10월 신인 드래프트"
         ),
         LeagueTournamentConfig(
             trackId = "kr_2",
@@ -1666,7 +1696,11 @@ object GameCatalog {
             topRankCut = 2,
             stages = listOf("퓨처스 챔피언십"),
             championshipStage = "퓨처스 챔피언십",
-            milestoneHint = "🏟️ KBO 2군 시즌(12경기) 및 퓨처스 챔피언십 종료 후 스토브리그·이적시장 개방!"
+            milestoneHint = "🏟️ KBO 2군 시즌(12경기) 및 10월 퓨처스 챔피언십 종료 후 11월 스토브리그 개방!",
+            seasonStartMonth = 4,
+            postseasonMonth = 10,
+            isTopTierChampionship = false,
+            scheduleSummary = "4~9월 퓨처스 정규 → 10월 퓨처스 챔피언십 → 11월 스토브리그"
         ),
         LeagueTournamentConfig(
             trackId = "kr_pro",
@@ -1675,16 +1709,24 @@ object GameCatalog {
             topRankCut = 5,
             stages = listOf("KBO 준플레이오프", "KBO 플레이오프", "한국시리즈"),
             championshipStage = "한국시리즈",
-            milestoneHint = "🏆 정규시즌(12경기) 상위 5강 시 준PO→PO→한국시리즈 진행! 포스트시즌 종료 후 FA·이적 개방 (익년 입단)"
+            milestoneHint = "🏆 KBO 1군 상위 5강 시 10월 준PO→PO→한국시리즈 진행! 종료 후 11월 FA·이적 개방 (익년 입단)",
+            seasonStartMonth = 3,
+            postseasonMonth = 10,
+            isTopTierChampionship = true,
+            scheduleSummary = "3~9월 KBO 정규 → 10월 준PO·PO·한국시리즈 → 11월 FA/이적"
         ),
         LeagueTournamentConfig(
             trackId = "jp_hs",
             regularGames = 10,
-            offseasonStartMonth = 9,
+            offseasonStartMonth = 10,
             topRankCut = 4,
             stages = listOf("고시엔 준결승", "고시엔 결승"),
             championshipStage = "고시엔 결승",
-            milestoneHint = "⚾ 지방예선·고시엔 일정(10경기) 종료 후 드래프트 개방 → 다음 연도 입단!"
+            milestoneHint = "⚾ 일본 지방예선·8월 고시엔 본선 종료 후 10월 NPB 드래프트 개방 → 다음 연도 입단!",
+            seasonStartMonth = 4,
+            postseasonMonth = 8,
+            isTopTierChampionship = false,
+            scheduleSummary = "4~7월 지방예선 → 8월 고시엔 결승 → 10월 NPB 드래프트"
         ),
         LeagueTournamentConfig(
             trackId = "jp_col",
@@ -1693,7 +1735,11 @@ object GameCatalog {
             topRankCut = 4,
             stages = listOf("전일본 대학 4강", "전일본 대학선수권 결승"),
             championshipStage = "전일본 대학선수권 결승",
-            milestoneHint = "🎓 도쿄6대학 리그 종료 후 NPB 드래프트 협상 개방 → 다음 연도 입단!"
+            milestoneHint = "🎓 도쿄6대학 리그·전일본 선수권 종료 후 10월 NPB 드래프트 개방 → 다음 연도 입단!",
+            seasonStartMonth = 4,
+            postseasonMonth = 10,
+            isTopTierChampionship = false,
+            scheduleSummary = "4~9월 도쿄6대학 리그 → 10월 대학선수권 → 10월 NPB 드래프트"
         ),
         LeagueTournamentConfig(
             trackId = "jp_pro",
@@ -1702,34 +1748,63 @@ object GameCatalog {
             topRankCut = 6,
             stages = listOf("클라이맥스 퍼스트", "클라이맥스 파이널", "일본시리즈"),
             championshipStage = "일본시리즈",
-            milestoneHint = "🏆 NPB 정규시즌(12경기) 상위권 시 클라이맥스 시리즈→일본시리즈 진행! 종료 후 스토브리그 개방"
+            milestoneHint = "🏆 NPB 최상위 1군 상위권 시 10월 클라이맥스 시리즈→일본시리즈 진행! 종료 후 11월 스토브리그 개방",
+            seasonStartMonth = 3,
+            postseasonMonth = 10,
+            isTopTierChampionship = true,
+            scheduleSummary = "3~9월 NPB 정규 → 10월 클라이맥스·일본시리즈 → 11월 FA/이적"
         ),
         LeagueTournamentConfig(
             trackId = "us_hs",
             regularGames = 10,
-            offseasonStartMonth = 9,
+            offseasonStartMonth = 7,
             topRankCut = 4,
             stages = listOf("리저널 결승", "전미 고교 내셔널 결승"),
             championshipStage = "전미 고교 내셔널 결승",
-            milestoneHint = "🎓 미국 고교 바시티 일정(10경기) 종료 후 MLB 드래프트·진학 오퍼 개방 (익년 합류)"
+            milestoneHint = "🎓 미국 고교 봄 시즌(2~6월) 종료 후 7월 MLB 신인 드래프트 개방 (익년 합류)",
+            seasonStartMonth = 2,
+            postseasonMonth = 6,
+            isTopTierChampionship = false,
+            scheduleSummary = "2~5월 봄 바시티 정규 → 6월 내셔널 결승 → 7월 MLB 드래프트"
         ),
         LeagueTournamentConfig(
             trackId = "us_col",
             regularGames = 10,
-            offseasonStartMonth = 10,
+            offseasonStartMonth = 7,
             topRankCut = 4,
             stages = listOf("NCAA 수퍼 리저널", "NCAA 전국 챔피언십"),
             championshipStage = "NCAA 전국 챔피언십",
-            milestoneHint = "🎓 NCAA D1 토너먼트 종료 후 프로 드래프트 개방! (월드시리즈는 MLB 최상위 리그 전용)"
+            milestoneHint = "🎓 NCAA D1 토너먼트(6월) 종료 후 7월 MLB 드래프트 개방! (월드시리즈는 MLB 최상위 전용)",
+            seasonStartMonth = 2,
+            postseasonMonth = 6,
+            isTopTierChampionship = false,
+            scheduleSummary = "2~5월 NCAA 정규 → 6월 수퍼리저널·전국 챔피언십 → 7월 MLB 드래프트"
+        ),
+        LeagueTournamentConfig(
+            trackId = "us_aa",
+            regularGames = 12,
+            offseasonStartMonth = 10,
+            topRankCut = 4,
+            stages = listOf("더블A 디비전 시리즈", "더블A 리그 챔피언십"),
+            championshipStage = "더블A 리그 챔피언십",
+            milestoneHint = "🏟️ 더블A 정규·포스트시즌 종료 후 10월 승격/FA 개방! (성적 우수 시 AAA→MLB 콜업)",
+            seasonStartMonth = 4,
+            postseasonMonth = 9,
+            isTopTierChampionship = false,
+            scheduleSummary = "4~9월 더블A 정규 → 9월 더블A 챔피언십 → 10월 승격/콜업"
         ),
         LeagueTournamentConfig(
             trackId = "us_aaa",
             regularGames = 12,
-            offseasonStartMonth = 11,
+            offseasonStartMonth = 10,
             topRankCut = 4,
             stages = listOf("트리플A 리그 챔피언십", "트리플A 내셔널 챔피언십"),
             championshipStage = "트리플A 내셔널 챔피언십",
-            milestoneHint = "🏟️ 트리플A 정규시즌(12경기) 및 챔피언십 종료 후 FA·콜업 시장 개방! (월드시리즈는 MLB 전용)"
+            milestoneHint = "🏟️ 트리플A 정규·9월 내셔널 챔피언십 종료 후 10월 스토브리그 개방! (월드시리즈는 MLB 최상위 전용)",
+            seasonStartMonth = 4,
+            postseasonMonth = 9,
+            isTopTierChampionship = false,
+            scheduleSummary = "4~9월 트리플A 정규 → 9월 내셔널 챔피언십 → 10월 FA/콜업"
         ),
         LeagueTournamentConfig(
             trackId = "us_pro",
@@ -1738,12 +1813,22 @@ object GameCatalog {
             topRankCut = 6,
             stages = listOf("MLB 와일드카드", "MLB 디비전 시리즈", "MLB 챔피언십 시리즈", "월드시리즈"),
             championshipStage = "월드시리즈",
-            milestoneHint = "🏆 MLB 정규시즌(12경기) 상위 6강 시 디비전·LCS→대망의 월드시리즈 진행! 종료 후 FA·이적 개방"
+            milestoneHint = "🏆 미국 최상위 MLB 상위 6강 시 10월 와일드카드→DS→LCS→월드시리즈! 종료 후 11월 FA 개방",
+            seasonStartMonth = 3,
+            postseasonMonth = 10,
+            isTopTierChampionship = true,
+            scheduleSummary = "3~9월 MLB 정규 → 10월 WC·DS·LCS·월드시리즈 → 11월 FA/이적"
         )
     ).associateBy { it.trackId }
 
     fun getLeagueTournamentConfig(trackId: String): LeagueTournamentConfig =
         TOURNAMENT_CONFIGS[trackId] ?: TOURNAMENT_CONFIGS.getValue("kr_pro")
+
+    fun isWorldSeriesEligible(state: GameState): Boolean =
+        resolveWorldLeagueTrack(state).id == "us_pro"
+
+    fun isTopTierLeague(state: GameState): Boolean =
+        getLeagueTournamentConfig(resolveWorldLeagueTrack(state).id).isTopTierChampionship
 
     fun resolveTeamCountry(teamName: String, fallbackCountry: String = "KR"): String {
         return when {
@@ -1752,7 +1837,7 @@ object GameCatalog {
             teamName.contains("대만") -> "TW"
             teamName.contains("대한민국") -> "KR"
             else -> {
-                val trackHit = (WORLD_LEAGUE_ROADMAP + listOf(KBO_FUTURES_TRACK, MILB_AAA_TRACK))
+                val trackHit = (WORLD_LEAGUE_ROADMAP + listOf(KBO_FUTURES_TRACK, MILB_AA_TRACK, MILB_AAA_TRACK))
                     .firstOrNull { tr -> tr.teams.any { it == teamName } }
                 if (trackHit != null) return trackHit.country
                 val leagueHit = LEAGUES.firstOrNull { lg -> lg.teams.any { it == teamName } }

@@ -139,7 +139,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
     BackHandler(enabled = uiState.showDeleteConfirmModal) {
         viewModel.closeDeleteConfirmModal()
     }
-    BackHandler(enabled = uiState.showCreateModal && !uiState.showDeleteConfirmModal) {
+    BackHandler(enabled = uiState.showCreateModal && !uiState.showDeleteConfirmModal && !uiState.isInitialSetup) {
         viewModel.closeCreateModal()
     }
     BackHandler(enabled = uiState.careerModalMode != null) {
@@ -384,6 +384,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
             CreatePlayerModal(
                 characterSlots = uiState.characterSlots,
                 activeSlotId = state.activeSlotId,
+                isInitialSetup = uiState.isInitialSetup,
                 onSelectSlot = viewModel::switchCharacterSlot,
                 onDismiss = viewModel::closeCreateModal,
                 onCreatePlayer = viewModel::createNewPlayer,

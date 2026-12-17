@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import com.example.ui.components.SecondaryDarkButton
 import com.example.data.GameCatalog
 import com.example.data.GameState
@@ -76,6 +78,7 @@ fun RecordsScreen(
     var batterSortAsc by remember { mutableStateOf(false) }
     var pitcherSortKey by remember { mutableStateOf("era") }
     var pitcherSortAsc by remember { mutableStateOf(true) }
+    var showCareerArchivePopup by remember { mutableStateOf(false) }
     LaunchedEffect(subTab) {
         listState.scrollToItem(0)
     }
@@ -355,59 +358,58 @@ fun RecordsScreen(
                         }
                     }
 
-                    // v15 연도별 커리어 기록실 (Career Archive)
+                    // v15 연도별 커리어 기록실 (클릭 시 팝업으로 열람)
                     item {
-                        SectionBox {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().testTag("records_career_archive_card"),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Surface3D(
+                            onClick = { showCareerArchivePopup = true },
+                            cornerRadius = 11.dp,
+                            topColor = SurfaceCard,
+                            bottomColor = Color(0xFF0E121B),
+                            borderColor = AccentCyan.copy(alpha = 0.55f),
+                            lipColor = Color(0xFF05070B),
+                            lipDepth = 2.dp,
+                            elevation = 4.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("records_career_archive_card")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 9.dp)
                             ) {
-                                Text("📚 연도별 커리어 기록실", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                Text("시즌별 누적", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = AccentCyan)
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            if (state.careerArchive.isEmpty()) {
-                                Text(
-                                    text = "아직 마감된 시즌 기록이 없습니다. 시즌을 완주하면 연도별 성적이 영구 보관됩니다.",
-                                    fontSize = 12.sp,
-                                    color = TextSecondary
-                                )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    state.careerArchive.reversed().forEach { rec ->
-                                        Surface3D(
-                                            cornerRadius = 9.dp,
-                                            topColor = Color(0xFF161E2E),
-                                            bottomColor = Color(0xFF0A0E17),
-                                            borderColor = Color(0xFF28354D),
-                                            lipColor = Color(0xFF04060A),
-                                            lipDepth = 2.dp,
-                                            elevation = 3.dp,
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) {
-                                            Column(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 8.dp, vertical = 5.dp)
-                                            ) {
-                                                Text(
-                                                    text = "${rec.year}년 (${rec.age}세) · ${rec.teamName} [${rec.leagueName}]",
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = AccentGold
-                                                )
-                                                Spacer(Modifier.height(2.dp))
-                                                Text(
-                                                    text = "${rec.games}G · 타율 ${rec.avg} · ${rec.hits}안타 · ${rec.hr}홈런 · ${rec.rbi}타점 · ERA ${rec.era}",
-                                                    fontSize = 11.sp,
-                                                    color = Color(0xFFE2E8F0),
-                                                    fontFamily = JetBrainsMonoFamily
-                                                )
-                                            }
-                                        }
-                                    }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "📚 연도별 커리어 기록실 (${state.careerArchive.size}시즌)",
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "팝업 보기 ▾",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = AccentCyan
+                                    )
                                 }
+                                Spacer(Modifier.height(4.dp))
+                                val latest = state.careerArchive.lastOrNull()
+                                Text(
+                                    text = if (latest == null) {
+                                        "아직 마감된 시즌 기록이 없습니다. 터치하여 연도별 기록실을 확인할 수 있습니다."
+                                    } else {
+                                        "최근 ${latest.year}년 (${latest.age}세) · ${latest.teamName} · ${latest.games}G 타율 ${latest.avg} / ERA ${latest.era}"
+                                    },
+                                    fontSize = 11.sp,
+                                    color = TextSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -1653,3 +1655,4 @@ private fun SaberGrid3(cells: List<Triple<String, String, Boolean>>) {
 
 private fun fmt(v: Double, decimals: Int): String =
     String.format(Locale.US, "%.${decimals}f", v)
+

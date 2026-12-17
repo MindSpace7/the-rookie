@@ -204,8 +204,9 @@ fun LeagueSchedulePopupDialog(
                                     cornerRadius = 4.dp,
                                     modifier = Modifier.fillMaxWidth()
                                 )
+                                val leagueCfg = GameCatalog.getLeagueTournamentConfig(track.id)
                                 Text(
-                                    text = track.scaleLabel + if (BaseballEngine.isAmateurLeague(state)) " · 단일 로스터(2군 없음)" else "",
+                                    text = "${track.scaleLabel} · ${leagueCfg.scheduleSummary}" + if (BaseballEngine.isAmateurLeague(state)) " · 단일 로스터(2군 없음)" else "",
                                     fontSize = 10.sp,
                                     color = TextSecondary
                                 )

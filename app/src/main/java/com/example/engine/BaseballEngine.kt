@@ -89,12 +89,7 @@ object BaseballEngine {
                 }
             }
             val btBonus = when (battingThrowing) {
-                "우투양타" -> when (key) {
-                    "vsLHP", "vsRHP" -> 2
-                    "eye", "reaction" -> 1
-                    else -> 0
-                }
-                "우투좌타" -> when (key) {
+                "우투 좌타", "우투좌타" -> when (key) {
                     "vsRHP" -> 2
                     "contact", "speed" -> 1
                     else -> 0
@@ -102,6 +97,16 @@ object BaseballEngine {
                 "좌투좌타" -> when (key) {
                     "vsRHP", "kRate" -> 2
                     "movement" -> 1
+                    else -> 0
+                }
+                "좌투우타" -> when (key) {
+                    "vsLHP", "kRate" -> 2
+                    "power", "movement" -> 1
+                    else -> 0
+                }
+                "우투양타" -> when (key) {
+                    "vsLHP", "vsRHP" -> 2
+                    "eye", "reaction" -> 1
                     else -> 0
                 }
                 else -> when (key) {
@@ -138,12 +143,22 @@ object BaseballEngine {
         }
         val finalHeight = if (height > 0) height.coerceIn(168, 202) else if (role == "pitcher") 184 else 179
         val finalWeight = if (weight > 0) weight.coerceIn(60, 112) else if (role == "pitcher") 82 else 77
-        val finalBT = battingThrowing.ifBlank {
-            if (role == "pitcher") {
-                if (pos.startsWith("좌완")) "좌투좌타" else "우투우타"
-            } else {
-                "우투우타"
+        val finalBT = when (battingThrowing.ifBlank {
+            if (role == "pitcher" && pos.startsWith("좌완")) "좌투좌타" else "우투우타"
+        }) {
+            "우투양타", "우투좌타", "우투 좌타" -> "우투 좌타"
+            else -> battingThrowing.ifBlank {
+                if (role == "pitcher" && pos.startsWith("좌완")) "좌투좌타" else "우투우타"
             }
+        }
+        val initialPitchingRole = if (role == "pitcher") {
+            when {
+                pos.contains("마무리") || pos == "CP" -> "CP"
+                pos.contains("사이드") || pos.contains("언더") -> "RP"
+                else -> "SP"
+            }
+        } else {
+            "SP"
         }
         val roleTrait = GameCatalog.findTraitById(trait)
         val traitName = roleTrait?.name ?: when (trait) {
@@ -205,12 +220,7 @@ object BaseballEngine {
                 stats[k] = ((stats[k] ?: 32) + v).coerceIn(1, 100)
             }
             when (finalBT) {
-                "우투양타" -> {
-                    stats["vsLHP"] = ((stats["vsLHP"] ?: 32) + 2).coerceIn(1, 100)
-                    stats["vsRHP"] = ((stats["vsRHP"] ?: 32) + 2).coerceIn(1, 100)
-                    stats["eye"] = ((stats["eye"] ?: 32) + 1).coerceIn(1, 100)
-                }
-                "우투좌타" -> {
+                "우투 좌타", "우투좌타" -> {
                     stats["vsRHP"] = ((stats["vsRHP"] ?: 32) + 2).coerceIn(1, 100)
                     stats["contact"] = ((stats["contact"] ?: 32) + 1).coerceIn(1, 100)
                     stats["speed"] = ((stats["speed"] ?: 32) + 1).coerceIn(1, 100)
@@ -218,6 +228,11 @@ object BaseballEngine {
                 "좌투좌타" -> {
                     stats["vsRHP"] = ((stats["vsRHP"] ?: 32) + 2).coerceIn(1, 100)
                     stats["kRate"] = ((stats["kRate"] ?: 32) + 2).coerceIn(1, 100)
+                }
+                "좌투우타" -> {
+                    stats["vsLHP"] = ((stats["vsLHP"] ?: 32) + 2).coerceIn(1, 100)
+                    stats["power"] = ((stats["power"] ?: 32) + 1).coerceIn(1, 100)
+                    stats["kRate"] = ((stats["kRate"] ?: 32) + 1).coerceIn(1, 100)
                 }
                 else -> {
                     stats["vsLHP"] = ((stats["vsLHP"] ?: 32) + 2).coerceIn(1, 100)
@@ -341,6 +356,7 @@ object BaseballEngine {
             allStarVoteRank = 99,
             allStarSelected = false,
             ownedClubName = pickedSchool,
+            pitchingRole = initialPitchingRole,
             careerMoments = listOf("${pickedSchool} 1학년 야구부 입단 · 신인 커리어 개시"),
             academyName = "${name.trim().ifEmpty { "이제한" }} 베이스볼 아카데미",
             academyDisciples = listOf(AcademyDisciple("서준호 (18세 · 유격수)", "S급 제자", "드래프트 대기")),
@@ -1201,6 +1217,7 @@ object BaseballEngine {
                         )
                     )
                     val newTrack = GameCatalog.resolveWorldLeagueTrack(pendingProbe)
+                    val newConfig = GameCatalog.getLeagueTournamentConfig(newTrack.id)
                     val oppPool = newTrack.teams.filter { it != pending.team }
                     nextOpp = if (oppPool.isNotEmpty()) oppPool[random.nextInt(oppPool.size)] else pending.team
                     nextPlayer = nextPlayer.copy(
@@ -1218,14 +1235,14 @@ object BaseballEngine {
                     nextSeasonStats = PlayerSeasonStats()
                     nextStandings = buildInitialStandingsForTeams(newTrack.teams, pending.team)
                     nextDaysToMatch = 6
-                    nextMatchDateStr = "1/7 · 개막전"
+                    nextMatchDateStr = "${newConfig.seasonStartMonth}월 개막 · 1/7 ${newTrack.shortName} 개막전"
                     nextPendingContract = null
 
                     val joinHeadline = "🆕 [${nextYear}시즌 개막 입단] ${nextPlayer.name}, ${pending.team}(${newTrack.shortName}) 공식 합류!"
                     val joinArticle = NewsArticle(
                         category = "개막 입단",
                         title = joinHeadline,
-                        body = "${nextYear}년 새 시즌을 맞아 ${pending.team} 소속으로 정식 등록되었습니다. 새 일정과 새 시즌 성적 기록이 시작됩니다.",
+                        body = "${nextYear}년 새 시즌(${newConfig.scheduleSummary})을 맞아 ${pending.team} 소속으로 정식 등록되었습니다. 새 일정과 새 시즌 성적 기록이 시작됩니다.",
                         dateStr = "$nextMonth/$nextDay"
                     )
                     nextNewsHeadline = joinHeadline
@@ -1233,6 +1250,7 @@ object BaseballEngine {
                     notice = joinHeadline
                 } else if (nextPlayer.leagueIdx >= 3 || nextPlayer.worldLeagueId != "kr_hs") {
                     val curTrack = GameCatalog.resolveWorldLeagueTrack(state.copy(player = nextPlayer))
+                    val curConfig = GameCatalog.getLeagueTournamentConfig(curTrack.id)
                     val oppPool = curTrack.teams.filter { it != nextPlayer.team }
                     nextOpp = if (oppPool.isNotEmpty()) oppPool[random.nextInt(oppPool.size)] else nextPlayer.team
                     nextPlayer = nextPlayer.copy(
@@ -1242,7 +1260,7 @@ object BaseballEngine {
                     nextSeasonStats = PlayerSeasonStats()
                     nextStandings = buildInitialStandingsForTeams(curTrack.teams, nextPlayer.team)
                     nextDaysToMatch = 6
-                    nextMatchDateStr = "1/7 · 개막전"
+                    nextMatchDateStr = "${curConfig.seasonStartMonth}월 개막 · 1/7 ${curTrack.shortName} 개막전"
                 }
 
                 // v13 38세 이후 에이징 커브 자동 적용
@@ -1422,31 +1440,45 @@ object BaseballEngine {
             state.worldRankings.toMutableMap()
         }
         val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val config = GameCatalog.getLeagueTournamentConfig(track.id)
         val s = state.seasonStats
         val ovr = calculateOVR(state)
+        val playedSeason = s.games > 0 || s.ab > 0 || s.ipOuts > 0
+        val tierWeight = when {
+            config.isTopTierChampionship -> 1.35
+            state.player.leagueIdx >= 3 -> 1.0
+            else -> 0.75
+        }
 
-        // 선수 해당 연도 성적 기여도 산출
-        val playerYearImpact = if (state.player.role == "batter") {
-            val avg = if (s.ab > 0) s.hits.toDouble() / s.ab else 0.250
-            val avgBonus = ((avg - 0.260) * 320.0).roundToInt()
-            (s.hr * 3 + s.hits / 3 + avgBonus + (ovr - 65).coerceAtLeast(0) * 2).coerceIn(-60, 220)
+        // 선수 해당 연도 실제 성적(타격 OPS/홈런/타점/도루 · 투구 ERA/승리/세이브/삼진) 기반 국대 랭킹 포인트 기여도 산출
+        val playerYearImpact = if (!playedSeason) {
+            0
+        } else if (state.player.role == "batter") {
+            val avg = if (s.ab > 0) s.hits.toDouble() / s.ab else 0.240
+            val ops = if (s.ab > 0) calculatePlayerOPS(state) else 0.680
+            val avgBonus = ((avg - 0.265) * 280.0).roundToInt()
+            val opsBonus = ((ops - 0.730) * 180.0).roundToInt()
+            val raw = s.hr * 3 + s.hits / 3 + s.rbi / 3 + s.sb / 2 + avgBonus + opsBonus + (ovr - 65).coerceAtLeast(0) * 2
+            (raw * tierWeight).roundToInt().coerceIn(-75, 240)
         } else {
             val era = if (s.ipOuts > 0) (s.er * 27.0) / s.ipOuts else 4.20
-            val eraBonus = ((4.00 - era) * 35.0).roundToInt()
-            (s.wins * 10 + s.saves * 4 + s.soPit / 4 + eraBonus + (ovr - 65).coerceAtLeast(0) * 2).coerceIn(-60, 220)
+            val eraBonus = ((3.90 - era) * 38.0).roundToInt()
+            val raw = s.wins * 11 + (s.saves + s.holds) * 4 + s.soPit / 4 + eraBonus + (ovr - 65).coerceAtLeast(0) * 2
+            (raw * tierWeight).roundToInt().coerceIn(-75, 240)
         }
         val yearTitleBonus = state.titles.count { it.contains("$completedYear") } * 65
-        val koreaPerfDelta = 40 + (playerYearImpact * 0.65).roundToInt() + yearTitleBonus + random.nextInt(-35, 55)
+        val koreaActivityBase = if (playedSeason) 15 else 0
+        val koreaPerfDelta = koreaActivityBase + (playerYearImpact * 0.75).roundToInt() + yearTitleBonus + random.nextInt(-25, 35)
 
-        val krTrackBoost = if (track.country == "KR") 25 else 0
-        val jpDelta = (if (track.country == "JP") 45 + (playerYearImpact * 0.4).roundToInt() else 15) + random.nextInt(-45, 70)
-        val usDelta = (if (track.country == "US") 45 + (playerYearImpact * 0.4).roundToInt() else 15) + random.nextInt(-45, 70)
-        val twDelta = random.nextInt(-40, 75) + (if (completedYear % 2 == 0) 20 else 5)
+        val krTrackBoost = if (playedSeason && track.country == "KR") 20 else 0
+        val jpDelta = (if (playedSeason && track.country == "JP") 25 + (playerYearImpact * 0.45).roundToInt() else 10) + random.nextInt(-35, 55)
+        val usDelta = (if (playedSeason && track.country == "US") 25 + (playerYearImpact * 0.45).roundToInt() else 10) + random.nextInt(-35, 55)
+        val twDelta = random.nextInt(-30, 60) + (if (completedYear % 2 == 0) 15 else 5)
 
-        val nextKr = ((baseMap["한국"] ?: 4890) + koreaPerfDelta + krTrackBoost).coerceIn(3500, 7600)
-        val nextJp = ((baseMap["일본"] ?: 5420) + jpDelta).coerceIn(3500, 7600)
-        val nextUs = ((baseMap["미국"] ?: 5180) + usDelta).coerceIn(3500, 7600)
-        val nextTw = ((baseMap["대만"] ?: 4610) + twDelta).coerceIn(3500, 7600)
+        val nextKr = ((baseMap["한국"] ?: 4890) + koreaPerfDelta + krTrackBoost).coerceIn(3500, 7800)
+        val nextJp = ((baseMap["일본"] ?: 5420) + jpDelta).coerceIn(3500, 7800)
+        val nextUs = ((baseMap["미국"] ?: 5180) + usDelta).coerceIn(3500, 7800)
+        val nextTw = ((baseMap["대만"] ?: 4610) + twDelta).coerceIn(3500, 7800)
 
         baseMap["한국"] = nextKr
         baseMap["일본"] = nextJp
@@ -1455,11 +1487,12 @@ object BaseballEngine {
 
         val sorted = baseMap.entries.sortedByDescending { it.value }
         val topSummary = sorted.joinToString(" · ") { "${it.key} ${GameCatalog.formatNumber(it.value)}pt" }
+        val perfSign = if (playerYearImpact >= 0) "+$playerYearImpact" else "$playerYearImpact"
         val headline = "🌐 [${completedYear}년 WBSC 세계랭킹 결산] 1위 ${sorted.first().key} (${GameCatalog.formatNumber(sorted.first().value)}pt)"
         val article = NewsArticle(
             category = "세계랭킹",
             title = headline,
-            body = "${completedYear}시즌 국내외 리그 및 국제 성적을 반영해 국대 세계랭킹 포인트가 갱신되었습니다. ($topSummary)",
+            body = "${completedYear}시즌 성적(기여도 ${perfSign}pt · 타이틀 ${yearTitleBonus}pt) 및 국내외 리그 결과를 반영해 매년 국대 랭킹 포인트가 갱신되었습니다. ($topSummary)",
             dateStr = "12/30"
         )
         return baseMap to article
@@ -1921,53 +1954,132 @@ object BaseballEngine {
     fun buildDraftOffers(state: GameState, random: Random = Random.Default): List<ContractOffer> {
         val ovr = calculateOVR(state)
         val avg = if (state.careerStats.ab > 0) state.careerStats.hits.toDouble() / state.careerStats.ab else 0.0
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
         val kboLeague = GameCatalog.LEAGUES[3]
-        val mlbLeague = GameCatalog.LEAGUES[6]
+        val npbLeague = GameCatalog.LEAGUES[5]
+        val aaaLeague = GameCatalog.LEAGUES[6]
+        val mlbLeague = GameCatalog.LEAGUES[7]
         val scoutBond = state.bonds.find { it.id == "b_scout" }?.aff ?: 0
         val bonusBoost = if (scoutBond >= 30) 1.15 else 1.0
 
         val isTopProspect = ovr >= 52 || avg >= 0.350
         val isMidProspect = ovr >= 42 || avg >= 0.270
 
-        return listOf(
-            enrichOffer(
-                ContractOffer(
-                    id = "off_kbo_1",
-                    leagueIdx = 3,
-                    team = kboLeague.teams[random.nextInt(kboLeague.teams.size)],
-                    round = when {
-                        isTopProspect -> "KBO 1라운드 전체 1순위"
-                        isMidProspect -> "KBO 2~3라운드 지명"
-                        else -> "KBO 육성선수 · 퓨처스 계약"
-                    },
-                    bonus = ((if (isTopProspect) 3_000_000L else 1_200_000L) * bonusBoost).roundToInt().toLong(),
-                    salary = 30_000_000L,
-                    options = listOf("1군 콜업 보장 조항", "신인왕 달성 시 +200만원")
-                )
-            ),
-            enrichOffer(
-                ContractOffer(
-                    id = "off_kbo_2",
-                    leagueIdx = 3,
-                    team = kboLeague.teams[random.nextInt(kboLeague.teams.size)],
-                    round = if (isMidProspect) "구단 적극 러브콜 지명" else "대학야구 U-리그 / KBO 육성 병행",
-                    bonus = ((if (ovr >= 45) 2_200_000L else 900_000L) * bonusBoost).roundToInt().toLong(),
-                    salary = 28_000_000L,
-                    options = listOf("전담 트레이닝 지원", "시즌 50경기 출장 보너스")
-                )
-            ),
-            enrichOffer(
-                ContractOffer(
-                    id = "off_us_1",
-                    leagueIdx = 6,
-                    team = mlbLeague.teams[0],
-                    round = if (isTopProspect) "MLB 국제 유망주 직행 계약" else "미국 마이너 스카우트 도전",
-                    bonus = ((if (ovr >= 55) 8_000_000L else 2_500_000L) * bonusBoost).roundToInt().toLong(),
-                    salary = 180_000_000L,
-                    options = listOf("미국 직행 메이저 도전", "통역 및 전용 숙소 제공")
+        val mlbFirstIdx = random.nextInt(mlbLeague.teams.size)
+        val mlbAltTeam = mlbLeague.teams.filterIndexed { i, _ -> i != mlbFirstIdx }.randomOrNull(random)
+            ?: mlbLeague.teams.last()
+
+        return when (track.country) {
+            "JP" -> listOf(
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_npb_1",
+                        leagueIdx = 5,
+                        team = npbLeague.teams[random.nextInt(npbLeague.teams.size)],
+                        round = if (isTopProspect) "NPB 드래프트 1순위 단독 지명" else "NPB 드래프트 상위 지명",
+                        bonus = ((if (isTopProspect) 12_000_000L else 5_000_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = npbLeague.salary,
+                        options = listOf("NPB 1군 스프링캠프 합류", "신인왕 보너스 조항")
+                    )
+                ),
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_npb_2",
+                        leagueIdx = 5,
+                        team = npbLeague.teams[random.nextInt(npbLeague.teams.size)],
+                        round = if (isMidProspect) "NPB 2~3순위 육성·실전 지명" else "NPB 육성 선수 계약",
+                        bonus = ((if (ovr >= 45) 7_000_000L else 3_000_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = (npbLeague.salary * 0.8).roundToLong(),
+                        options = listOf("전담 코치 육성 지원", "1군 승격 보너스")
+                    )
+                ),
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_us_1",
+                        leagueIdx = 7,
+                        team = mlbLeague.teams[mlbFirstIdx],
+                        round = if (isTopProspect) "MLB 구단 해외 포스팅 직행 입찰" else "MLB 구단 국제 스카우트 입찰 (마이너 배정)",
+                        bonus = ((if (ovr >= 55) 12_000_000L else 4_500_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = if (ovr >= 74) mlbLeague.salary else aaaLeague.salary,
+                        options = listOf("MLB 산하 마이너(AA/AAA) 승격 연동", "성적 달성 시 빅리그 즉시 콜업")
+                    )
                 )
             )
-        )
+            "US" -> listOf(
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_us_1",
+                        leagueIdx = 7,
+                        team = mlbLeague.teams[mlbFirstIdx],
+                        round = if (isTopProspect) "MLB 드래프트 1라운드 지명" else "MLB 드래프트 상위 라운드 지명",
+                        bonus = ((if (isTopProspect) 18_000_000L else 5_500_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = if (ovr >= 74) mlbLeague.salary else aaaLeague.salary,
+                        options = listOf("MLB 콜업 우선권 (AA/AAA 육성)", "성적 인센티브 옵션")
+                    )
+                ),
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_us_mlb",
+                        leagueIdx = 7,
+                        team = mlbAltTeam,
+                        round = if (ovr >= 68) "MLB 1라운드 전체 1순위 빅리그 입찰" else "MLB 구단 스프링캠프 초청 지명",
+                        bonus = ((if (ovr >= 68) 25_000_000L else 8_000_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = if (ovr >= 74) mlbLeague.salary else aaaLeague.salary,
+                        options = listOf("26인 로스터 경쟁 보장", "월드시리즈 우승 보너스")
+                    )
+                ),
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_us_3",
+                        leagueIdx = 7,
+                        team = mlbLeague.teams[(mlbFirstIdx + 3) % mlbLeague.teams.size],
+                        round = "MLB 내셔널·아메리칸 유망주 스카우트 지명",
+                        bonus = (6_000_000L * bonusBoost).roundToInt().toLong(),
+                        salary = aaaLeague.salary,
+                        options = listOf("마이너리그 AA→AAA→MLB 콜업 트랙", "전담 육성 코치 지원")
+                    )
+                )
+            )
+            else -> listOf(
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_kbo_1",
+                        leagueIdx = 3,
+                        team = kboLeague.teams[random.nextInt(kboLeague.teams.size)],
+                        round = when {
+                            isTopProspect -> "KBO 1라운드 전체 1순위"
+                            isMidProspect -> "KBO 2~3라운드 지명"
+                            else -> "KBO 육성선수 · 퓨처스 계약"
+                        },
+                        bonus = ((if (isTopProspect) 3_000_000L else 1_200_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = 30_000_000L,
+                        options = listOf("1군 콜업 보장 조항", "신인왕 달성 시 +200만원")
+                    )
+                ),
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_kbo_2",
+                        leagueIdx = 3,
+                        team = kboLeague.teams[random.nextInt(kboLeague.teams.size)],
+                        round = if (isMidProspect) "구단 적극 러브콜 지명" else "대학야구 U-리그 / KBO 육성 병행",
+                        bonus = ((if (ovr >= 45) 2_200_000L else 900_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = 28_000_000L,
+                        options = listOf("전담 트레이닝 지원", "시즌 50경기 출장 보너스")
+                    )
+                ),
+                enrichOffer(
+                    ContractOffer(
+                        id = "off_us_1",
+                        leagueIdx = 7,
+                        team = mlbLeague.teams[mlbFirstIdx],
+                        round = if (isTopProspect) "MLB 구단 해외 포스팅 직행 입찰" else "MLB 구단 국제 스카우트 입찰 (마이너 배정)",
+                        bonus = ((if (ovr >= 55) 10_000_000L else 3_500_000L) * bonusBoost).roundToInt().toLong(),
+                        salary = if (ovr >= 74) mlbLeague.salary else aaaLeague.salary,
+                        options = listOf("MLB 산하 AA/AAA 거쳐 빅리그 콜업", "통역 및 전용 숙소 제공")
+                    )
+                )
+            )
+        }
     }
 
     fun buildFreeAgentOffers(state: GameState, random: Random = Random.Default): List<ContractOffer> {
@@ -1975,67 +2087,117 @@ object BaseballEngine {
         val avg = if (state.careerStats.ab > 0) state.careerStats.hits.toDouble() / state.careerStats.ab else 0.0
         val curIdx = state.player.leagueIdx
         val curLeague = GameCatalog.LEAGUES[curIdx]
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
         val offers = mutableListOf<ContractOffer>()
+        val mlb = GameCatalog.LEAGUES[7]
+        val stayLeague = if (track.id in setOf("us_aa", "us_aaa")) mlb else curLeague
 
         offers.add(
             enrichOffer(
                 ContractOffer(
                     id = "fa_stay",
-                    leagueIdx = curIdx,
+                    leagueIdx = if (track.id in setOf("us_aa", "us_aaa")) 7 else curIdx,
                     team = state.player.team,
                     round = "원소속팀 비FA 다년 · 잔류 최고 대우",
                     bonus = ovr * 50_000L,
-                    salary = curLeague.salary + ovr * 30_000L,
+                    salary = stayLeague.salary + ovr * 30_000L,
                     options = listOf("주전 포지션 보장", "성적 인센티브 +20%")
                 )
             )
         )
 
-        val rivalTeam = curLeague.teams.firstOrNull { it != state.player.team } ?: curLeague.teams[0]
+        val domesticPool = if (track.id in setOf("us_aa", "us_aaa")) mlb.teams else curLeague.teams
+        val rivalTeam = domesticPool.firstOrNull { it != state.player.team } ?: domesticPool.first()
+        val rivalRoundLabel = when (track.id) {
+            "kr_2" -> "KBO 퓨처스 이적 영입 오퍼"
+            "kr_pro" -> "KBO A등급 외부 FA 영입 오퍼"
+            "jp_pro" -> "NPB A등급 외부 FA 영입 오퍼"
+            "us_aa", "us_aaa" -> "MLB 타 구단 FA 이적 오퍼"
+            "us_pro" -> "MLB FA 빅마켓 외부 영입 오퍼"
+            else -> "${track.shortName} 외부 FA 영입 오퍼"
+        }
         offers.add(
             enrichOffer(
                 ContractOffer(
                     id = "fa_rival",
-                    leagueIdx = curIdx,
+                    leagueIdx = if (track.id in setOf("us_aa", "us_aaa")) 7 else curIdx,
                     team = rivalTeam,
-                    round = "KBO A등급 외부 FA 영입 오퍼",
+                    round = rivalRoundLabel,
                     bonus = ovr * 85_000L,
-                    salary = (curLeague.salary * 1.25).roundToInt().toLong() + ovr * 40_000L,
-                    options = listOf("옵트아웃(해외진출 허용) 조항", "MVP/타이틀 보너스")
+                    salary = (stayLeague.salary * 1.25).roundToInt().toLong() + ovr * 40_000L,
+                    options = listOf("옵트아웃(해외포스팅 허용) 조항", "MVP/타이틀 보너스")
                 )
             )
         )
 
-        if (curIdx < 7) {
-            val nextIdx = curIdx + 1
-            val nextLeague = GameCatalog.LEAGUES[nextIdx]
+        // KBO 2군 -> KBO 1군 승격 FA 오퍼
+        if (curIdx == 3) {
+            val kbo1 = GameCatalog.LEAGUES[4]
+            val kboTeam = if (state.player.team in kbo1.teams) state.player.team else kbo1.teams[random.nextInt(kbo1.teams.size)]
             offers.add(
                 enrichOffer(
                     ContractOffer(
                         id = "fa_advance",
-                        leagueIdx = nextIdx,
-                        team = nextLeague.teams[random.nextInt(nextLeague.teams.size)],
-                        round = "${nextLeague.name} 진출 스카우트",
-                        bonus = (nextLeague.salary * 0.2).roundToInt().toLong(),
-                        salary = nextLeague.salary,
-                        options = listOf("상위 리그 콜업/로스터 보장", "에이전트 특별 옵션 반영")
+                        leagueIdx = 4,
+                        team = kboTeam,
+                        round = "${kbo1.name} 1군 정식 등록 스카우트",
+                        bonus = (kbo1.salary * 0.2).roundToInt().toLong(),
+                        salary = kbo1.salary,
+                        options = listOf("1군 콜업·주전 경쟁 보장", "성적 인센티브 옵션")
                     )
                 )
             )
         }
 
-        if (curIdx >= 4 && (ovr >= 62 || avg >= 0.330)) {
-            val mlb = GameCatalog.LEAGUES[7]
+        // 해외 포스팅(FA) 시 해외 리그는 MLB 팀만 포스팅 입찰 (AA/AAA/NPB 제외)
+        val postingQualified = ovr >= 60 || avg >= 0.300 || state.seasonStats.hr >= 12 || state.seasonStats.wins >= 6
+        if (curIdx in 3..5 && postingQualified) {
+            val postingTitle = when (track.country) {
+                "JP" -> "미·일 포스팅 시스템 MLB 구단 단독 입찰"
+                else -> "한·미 포스팅 시스템 MLB 구단 단독 입찰"
+            }
+            val mlbTeam = mlb.teams[random.nextInt(mlb.teams.size)]
             offers.add(
                 enrichOffer(
                     ContractOffer(
                         id = "fa_mlb",
                         leagueIdx = 7,
-                        team = mlb.teams[random.nextInt(mlb.teams.size)],
-                        round = "한·미 포스팅 시스템 MLB 보장 계약",
+                        team = mlbTeam,
+                        round = postingTitle,
                         bonus = 15_000_000L,
                         salary = mlb.salary,
-                        options = listOf("메이저리그 26인 로스터 보장", "월드시리즈 우승 보너스")
+                        options = listOf("성적 기반 AAA/AA ↔ MLB 콜업·로스터 연동", "월드시리즈 우승 보너스")
+                    )
+                )
+            )
+        } else if (curIdx == 6) {
+            val mlbTeam = if (state.player.team in mlb.teams) state.player.team else mlb.teams[random.nextInt(mlb.teams.size)]
+            offers.add(
+                enrichOffer(
+                    ContractOffer(
+                        id = "fa_mlb",
+                        leagueIdx = 7,
+                        team = mlbTeam,
+                        round = "MLB 빅리그 콜업 · 40인 로스터 계약",
+                        bonus = 12_000_000L,
+                        salary = mlb.salary,
+                        options = listOf("메이저리그 콜업 보장 옵션", "월드시리즈 우승 보너스")
+                    )
+                )
+            )
+        } else if (curIdx == 7) {
+            val altMlbTeam = mlb.teams.filter { it != state.player.team && it != rivalTeam }.randomOrNull(random)
+                ?: mlb.teams.last()
+            offers.add(
+                enrichOffer(
+                    ContractOffer(
+                        id = "fa_mlb_mega",
+                        leagueIdx = 7,
+                        team = altMlbTeam,
+                        round = "MLB 슈퍼스타 초대형 장기 FA 오퍼",
+                        bonus = 25_000_000L,
+                        salary = (mlb.salary * 1.45).roundToLong(),
+                        options = listOf("전 구단 트레이드 거부권", "월드시리즈 우승 보너스")
                     )
                 )
             )
@@ -2103,7 +2265,7 @@ object BaseballEngine {
         requestedSalary: Long,
         selectedClauses: List<String>,
         agentExtraOption: Boolean = false,
-        isDraft: Boolean = state.player.leagueIdx <= 2,
+        isDraft: Boolean = isAmateurLeague(state),
         random: Random = Random.Default,
         incentiveTier: String = "std"
     ): NegotiationResult {
@@ -2133,15 +2295,39 @@ object BaseballEngine {
         val newLeague = GameCatalog.LEAGUES[offer.leagueIdx]
         val clauseSummary = selectedClauses.joinToString(", ").ifBlank { "기본 조항" }
         val effCon = getEffectiveStat(state, "contact")
-        val enterFutures = offer.leagueIdx in 3..4 && effCon < 60 && state.player.role == "batter"
-        val nextOrder = when {
-            offer.leagueIdx <= 2 -> state.battingOrder.coerceIn(1, 9)
-            enterFutures -> 8
-            else -> 4
+        val enterKboFutures = offer.leagueIdx in 3..4 && effCon < 60 && state.player.role == "batter"
+        val isMlbSigning = offer.leagueIdx == 7
+        val (effectiveLeagueIdx, updatedWorldId, enterMinor, nextOrder) = when {
+            isMlbSigning && (isDraft || ovr < 60) -> listOf(6, "us_aa", true, 8)
+            isMlbSigning && ovr < 74 -> listOf(6, "us_aaa", true, 7)
+            isMlbSigning -> listOf(7, "us_pro", false, 5)
+            else -> {
+                val wId = when (offer.leagueIdx) {
+                    in 0..2 -> "kr_hs"
+                    3 -> "kr_2"
+                    4 -> "kr_pro"
+                    5 -> "jp_pro"
+                    6 -> "us_aaa"
+                    else -> "kr_hs"
+                }
+                val order = when {
+                    offer.leagueIdx <= 2 -> state.battingOrder.coerceIn(1, 9)
+                    enterKboFutures -> 8
+                    else -> 4
+                }
+                listOf(offer.leagueIdx, wId, enterKboFutures, order)
+            }
         }
+        val safeLeagueIdx = effectiveLeagueIdx as Int
+        val safeWorldId = updatedWorldId as String
+        val safeMinor = enterMinor as Boolean
+        val safeOrder = nextOrder as Int
         val squadTag = when {
-            offer.leagueIdx <= 2 -> ""
-            enterFutures -> " (익년 2군 퓨처스리그에서 1군 콜업 도전)"
+            safeLeagueIdx <= 2 -> ""
+            safeWorldId == "us_aa" -> " (익년 MLB 산하 더블A 배정 · 성적에 따라 AAA/MLB 콜업)"
+            safeWorldId == "us_aaa" -> " (익년 MLB 산하 트리플A 배정 · 성적에 따라 MLB 콜업)"
+            safeWorldId == "us_pro" -> " (익년 MLB 메이저리그 로스터 합류 예정)"
+            safeMinor -> " (익년 2군 퓨처스리그에서 1군 콜업 도전)"
             else -> " (익년 1군 주전 합류 예정)"
         }
         val effectiveYear = state.date.year + 1
@@ -2154,25 +2340,16 @@ object BaseballEngine {
             dateStr = "${state.date.month}/${state.date.day}"
         )
 
-        val updatedWorldId = when (offer.leagueIdx) {
-            in 0..2 -> "kr_hs"
-            3 -> "kr_2"
-            4 -> "kr_pro"
-            5 -> "jp_pro"
-            6 -> "us_aaa"
-            7 -> "us_pro"
-            else -> "kr_hs"
-        }
         val pending = PendingContractOffer(
             effectiveYear = effectiveYear,
-            leagueIdx = offer.leagueIdx,
-            worldLeagueId = updatedWorldId,
+            leagueIdx = safeLeagueIdx,
+            worldLeagueId = safeWorldId,
             team = offer.team,
             contractYears = contractYears.coerceIn(1, 10),
             salary = requestedSalary.coerceAtLeast(0L),
             contractOptions = selectedClauses,
-            isFuturesLeague = if (offer.leagueIdx <= 2 || updatedWorldId in AMATEUR_WORLD_TRACK_IDS) false else enterFutures,
-            battingOrder = nextOrder,
+            isFuturesLeague = if (safeLeagueIdx <= 2 || safeWorldId in AMATEUR_WORLD_TRACK_IDS) false else safeMinor,
+            battingOrder = safeOrder,
             isDraft = isDraft,
             bonus = finalBonus
         )
@@ -2389,6 +2566,9 @@ object BaseballEngine {
         return when {
             track.id.endsWith("_hs") -> 54
             track.id.endsWith("_col") -> 58
+            track.id == "us_aa" -> 64
+            track.id == "us_aaa" -> 70
+            track.id == "us_pro" -> 78
             else -> getLeagueAverageOvr(state.player.leagueIdx)
         }
     }
@@ -2506,7 +2686,7 @@ object BaseballEngine {
         state: GameState,
         offer: ContractOffer,
         agentExtraOption: Boolean,
-        isDraft: Boolean = state.player.leagueIdx <= 2,
+        isDraft: Boolean = isAmateurLeague(state),
         random: Random = Random.Default
     ): Pair<GameState, String> {
         val res = negotiateContractOffer(
@@ -2799,18 +2979,19 @@ object BaseballEngine {
     ): Boolean {
         val p = state.player
         val ovr = precomputedOvr ?: calculateOVR(state)
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
         return when (trophyId) {
             "tr_hs_win" -> state.seasonStats.wins >= 3 ||
                 (p.role == "batter" && state.seasonStats.games >= 6 && state.seasonStats.hits >= 6) ||
                 state.titles.any { it.contains("전국고교야구") }
-            "tr_draft_1" -> p.leagueIdx >= 3
-            "tr_kbo_rookie" -> p.leagueIdx >= 4 && state.seasonStats.games >= 10
-            "tr_kbo_mvp" -> p.leagueIdx >= 4 && (ovr >= 60 || state.titles.any { it.contains("한국시리즈") })
+            "tr_draft_1" -> p.leagueIdx >= 3 && !isAmateurLeague(state)
+            "tr_kbo_rookie" -> p.leagueIdx >= 4 && track.country == "KR" && state.seasonStats.games >= 10
+            "tr_kbo_mvp" -> (track.id == "kr_pro" || p.leagueIdx >= 4) && (ovr >= 60 || state.titles.any { it.contains("한국시리즈") })
             "tr_gold_glove" -> p.leagueIdx >= 4 && ((precomputedHandling ?: getEffectiveStat(state, "handling")) >= 65 || state.careerStats.games >= 30)
-            "tr_npb_champ" -> p.leagueIdx in 5..7 && (state.seasonStats.games >= 8 || state.titles.any { it.contains("일본시리즈") })
-            "tr_mlb_allstar" -> p.leagueIdx == 7 && ovr >= 72
-            "tr_mlb_mvp" -> p.leagueIdx == 7 && ovr >= 82
-            "tr_ws_ring" -> p.leagueIdx == 7 && (state.seasonStats.games >= 12 || state.titles.any { it.contains("월드시리즈") })
+            "tr_npb_champ" -> track.id == "jp_pro" && (state.titles.any { it.contains("일본시리즈") } || state.postseasonChampionships > 0 || state.seasonStats.games >= 8)
+            "tr_mlb_allstar" -> (track.id == "us_pro" || p.leagueIdx == 7) && ovr >= 72
+            "tr_mlb_mvp" -> (track.id == "us_pro" || p.leagueIdx == 7) && ovr >= 82
+            "tr_ws_ring" -> track.id == "us_pro" && (state.titles.any { it.contains("월드시리즈") } || state.postseasonChampionships > 0)
             "tr_hof" -> ovr >= 90 || state.hofScore >= 600
             else -> false
         }
@@ -2864,6 +3045,17 @@ object BaseballEngine {
             }
         }
 
+        val claimedOneTimeSet = state.oneTimeMissionsClaimed.toHashSet()
+        val addedOneTimeIds = mutableListOf<String>()
+        GameCatalog.ONE_TIME_MISSIONS_DB.forEach { def ->
+            if (def.id !in claimedOneTimeSet && getOneTimeMissionProgress(state, def) >= def.reqVal) {
+                claimedOneTimeSet.add(def.id)
+                addedOneTimeIds.add(def.id)
+                totalExp += def.rewardExp
+                claimedCount++
+            }
+        }
+
         val addedAchIds = mutableListOf<String>()
         val unlockedAchSet = state.unlockedAchievementIds.toHashSet()
         val addedMoments = mutableListOf<String>()
@@ -2889,6 +3081,7 @@ object BaseballEngine {
             missions = nextMissions,
             trophies = nextTrophies,
             claimedQuestIds = state.claimedQuestIds + addedQuestIds,
+            oneTimeMissionsClaimed = (withHardExp.oneTimeMissionsClaimed + addedOneTimeIds).distinct(),
             unlockedAchievementIds = (withHardExp.unlockedAchievementIds + addedAchIds).distinct(),
             hofScore = withHardExp.hofScore + addedAchIds.size,
             careerMoments = (addedMoments + withHardExp.careerMoments).take(20),
@@ -3070,6 +3263,7 @@ object BaseballEngine {
             "kr_2" -> "KBO 2군"
             "kr_pro" -> "KBO 프로"
             "jp_pro" -> "NPB 1군"
+            "us_aa" -> "마이너리그 AA"
             "us_aaa" -> "마이너리그 AAA"
             "us_pro" -> "MLB 메이저리거"
             else -> track.gradeLabel
@@ -3286,7 +3480,11 @@ object BaseballEngine {
         trackId: String,
         random: Random = Random.Default
     ): Pair<GameState, String> {
-        val track = GameCatalog.WORLD_LEAGUE_ROADMAP.find { it.id == trackId }
+        val track = (GameCatalog.WORLD_LEAGUE_ROADMAP + listOf(
+            GameCatalog.KBO_FUTURES_TRACK,
+            GameCatalog.MILB_AA_TRACK,
+            GameCatalog.MILB_AAA_TRACK
+        )).find { it.id == trackId }
             ?: return state to "리그 정보를 찾을 수 없습니다."
         val ovr = calculateOVR(state)
         if (ovr < track.reqOvr) {
@@ -3315,6 +3513,12 @@ object BaseballEngine {
             body = "${state.player.name} 선수가 종합 OVR ${ovr}의 기량을 인정받아 ${track.fullName}(${track.gamesPerSeason}경기제) 소속 ${chosenTeam}에 공식 합류했습니다.",
             dateStr = "${state.date.month}/${state.date.day}"
         )
+        val config = GameCatalog.getLeagueTournamentConfig(track.id)
+        val localizedRival = if (track.country == "KR") {
+            state.rivalName
+        } else {
+            GameCatalog.generateLocalizedPlayerName(track.country, track.id.hashCode() + state.date.year)
+        }
         val updated = state.copy(
             player = state.player.copy(
                 leagueIdx = targetIdx,
@@ -3324,8 +3528,14 @@ object BaseballEngine {
                 worldLeagueId = track.id
             ),
             resources = state.resources.copy(money = state.resources.money + bonus),
-            date = state.date.copy(nextOpponent = opp),
+            date = state.date.copy(
+                nextOpponent = opp,
+                nextMatchDateStr = "${config.seasonStartMonth}월 개막 · ${track.shortName}"
+            ),
             teamStandings = buildInitialStandingsForTeams(track.teams, chosenTeam),
+            rivalName = localizedRival,
+            activePostseasonStage = null,
+            seasonCompletedYear = null,
             isFuturesLeague = false,
             newsHeadline = headline,
             newsArchive = (listOf(article) + state.newsArchive).take(25)
@@ -3644,19 +3854,69 @@ object BaseballEngine {
             val c3: String,
             val statSummary: String
         )
-        val prospects = listOf(
-            RawProspect("정우진", "전주고", "SP", 72, 74.0, false, true, "1.32", "9승", "112K", "ERA 1.32 · 9승 · 112K"),
-            RawProspect("정현민", "덕수고", "SP", 70, 68.5, false, true, "1.68", "8승", "98K", "ERA 1.68 · 8승 · 98K"),
-            RawProspect("김태훈", "덕수고", "SP", 68, 62.0, false, true, "1.95", "7승", "84K", "ERA 1.95 · 7승 · 84K"),
-            RawProspect("배찬우", "대구상원고", "SP", 66, 56.5, false, true, "2.24", "6승", "79K", "ERA 2.24 · 6승 · 79K"),
-            RawProspect("김영훈", "서울고", "RP", 64, 51.0, false, true, "2.40", "5승", "64K", "ERA 2.40 · 5승 · 64K"),
-            RawProspect("박준수", "덕수고", "2B", 63, 46.5, false, false, ".386", "6HR", "1.084", ".386 · 6HR · OPS 1.084"),
-            RawProspect("심재현", "유신고", "2B", 61, 41.0, false, false, ".362", "5HR", "1.012", ".362 · 5HR · OPS 1.012"),
-            RawProspect("염승우", "휘문고", "SS", 58, 34.5, false, false, ".341", "4HR", ".948", ".341 · 4HR · OPS .948"),
-            RawProspect("양현준", "경남고", "OF", 54, 27.0, false, false, ".318", "3HR", ".882", ".318 · 3HR · OPS .882"),
-            RawProspect("이율민", "강릉고", "C", 50, 19.5, false, false, ".294", "2HR", ".815", ".294 · 2HR · OPS .815"),
-            RawProspect("${state.player.name} (나)", state.player.team, state.player.pos, ovr, (myStatScore * 10.0).roundToInt() / 10.0, true, myIsPitcher, myC1, myC2, myC3, mySum)
-        ).sortedByDescending { it.statScore }
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val draftTeams = track.teams.ifEmpty { listOf("전주고", "덕수고", "대구상원고", "서울고", "유신고", "휘문고", "경남고", "강릉고") }
+        val prospectTemplates = listOf(
+            Triple("정우진", "SP", 72 to 74.0),
+            Triple("정현민", "SP", 70 to 68.5),
+            Triple("김태훈", "SP", 68 to 62.0),
+            Triple("배찬우", "SP", 66 to 56.5),
+            Triple("김영훈", "RP", 64 to 51.0),
+            Triple("박준수", "2B", 63 to 46.5),
+            Triple("심재현", "2B", 61 to 41.0),
+            Triple("염승우", "SS", 58 to 34.5),
+            Triple("양현준", "OF", 54 to 27.0),
+            Triple("이율민", "C", 50 to 19.5)
+        )
+        val defaultKrTeams = listOf("전주고", "덕수고", "덕수고", "대구상원고", "서울고", "덕수고", "유신고", "휘문고", "경남고", "강릉고")
+        val rawStats = listOf(
+            listOf("1.32", "9승", "112K", "ERA 1.32 · 9승 · 112K"),
+            listOf("1.68", "8승", "98K", "ERA 1.68 · 8승 · 98K"),
+            listOf("1.95", "7승", "84K", "ERA 1.95 · 7승 · 84K"),
+            listOf("2.24", "6승", "79K", "ERA 2.24 · 6승 · 79K"),
+            listOf("2.40", "5승", "64K", "ERA 2.40 · 5승 · 64K"),
+            listOf(".386", "6HR", "1.084", ".386 · 6HR · OPS 1.084"),
+            listOf(".362", "5HR", "1.012", ".362 · 5HR · OPS 1.012"),
+            listOf(".341", "4HR", ".948", ".341 · 4HR · OPS .948"),
+            listOf(".318", "3HR", ".882", ".318 · 3HR · OPS .882"),
+            listOf(".294", "2HR", ".815", ".294 · 2HR · OPS .815")
+        )
+        val aiProspects = prospectTemplates.mapIndexed { idx, (krName, pos, ovrAndScore) ->
+            val teamLabel = if (track.id == "kr_hs") defaultKrTeams[idx] else draftTeams[idx % draftTeams.size]
+            val country = GameCatalog.resolveTeamCountry(teamLabel, track.country)
+            val displayName = if (country == "KR") {
+                krName
+            } else {
+                GameCatalog.generateLocalizedPlayerName(country, idx * 43 + track.id.hashCode() + 701)
+            }
+            val st = rawStats[idx]
+            RawProspect(
+                name = displayName,
+                team = teamLabel,
+                pos = pos,
+                ovr = ovrAndScore.first,
+                statScore = ovrAndScore.second,
+                isMe = false,
+                isPitcher = idx < 5,
+                c1 = st[0],
+                c2 = st[1],
+                c3 = st[2],
+                statSummary = st[3]
+            )
+        }
+        val prospects = (aiProspects + RawProspect(
+            "${state.player.name} (나)",
+            state.player.team,
+            state.player.pos,
+            ovr,
+            (myStatScore * 10.0).roundToInt() / 10.0,
+            true,
+            myIsPitcher,
+            myC1,
+            myC2,
+            myC3,
+            mySum
+        )).sortedByDescending { it.statScore }
 
         return prospects.mapIndexed { idx, item ->
             val rank = idx + 1
@@ -4297,6 +4557,7 @@ object BaseballEngine {
 
     fun getUpcomingLeagueSchedule(state: GameState, count: Int = 6): List<LeagueScheduleEntry> {
         val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val config = GameCatalog.getLeagueTournamentConfig(track.id)
         val pool = track.teams.filter { it != state.player.team }.ifEmpty {
             GameCatalog.LEAGUES.getOrElse(state.player.leagueIdx) { GameCatalog.LEAGUES[0] }
                 .teams.filter { it != state.player.team }
@@ -4311,9 +4572,9 @@ object BaseballEngine {
         if (isOffseasonWait) {
             val waitOpp = pending?.team ?: "${track.shortName} 스토브리그"
             val waitTag = if (pending != null) {
-                "✍️ ${pending.effectiveYear}년 ${pending.team} 합류 대기"
+                "✍️ ${pending.effectiveYear}년 ${pending.team} 합류 대기 (${config.seasonStartMonth}월 개막)"
             } else {
-                "📣 시즌 종료 · 드래프트/FA 협상 가능"
+                "📣 시즌 종료 · ${config.offseasonStartMonth}월 드래프트/FA 협상 가능"
             }
             return listOf(
                 LeagueScheduleEntry(
@@ -4335,19 +4596,32 @@ object BaseballEngine {
             if (curMonth > 12) curMonth = 1
         }
         val entries = mutableListOf<LeagueScheduleEntry>()
+        val activeStage = state.activePostseasonStage
+        var projectedStage = activeStage
         for (i in 0 until count) {
             val opp = if (i == 0) firstOpp else pool[(firstOppIdx + i) % pool.size]
             val roundNum = state.seasonStats.games + 1 + i
             val stageTag = when {
                 i == 0 && state.activeIntlEvent != null -> "🇰🇷 ${state.activeIntlEvent}"
-                i == 0 && state.activePostseasonStage != null -> "🏆 ${state.activePostseasonStage}"
-                else -> "${track.shortName} ${roundNum}차전"
+                activeStage != null -> {
+                    val label = projectedStage ?: "${config.championshipStage} 종료 (${config.offseasonStartMonth}월 FA)"
+                    projectedStage = projectedStage?.let { config.nextStageAfter(it) }
+                    "🏆 $label"
+                }
+                roundNum <= config.regularGames -> "${track.shortName} ${roundNum}차전 (${config.seasonStartMonth}~${config.postseasonMonth}월)"
+                roundNum == config.regularGames + 1 -> "🏆 ${config.championshipStage} 포스트시즌 (${config.postseasonMonth}월)"
+                else -> "📣 ${config.offseasonStartMonth}월 드래프트·FA 시장 개방"
+            }
+            val displayDateStr = if (activeStage != null) {
+                "${max(curMonth, config.postseasonMonth)}/$curDay"
+            } else {
+                "$curMonth/$curDay"
             }
             val venueName = if (i % 2 == 0) state.venue.ifBlank { "${state.player.team} 홈구장" } else "$opp 원정구장"
             entries.add(
                 LeagueScheduleEntry(
                     round = roundNum,
-                    dateStr = "$curMonth/$curDay",
+                    dateStr = displayDateStr,
                     opponent = opp,
                     venue = venueName,
                     isNextMatch = i == 0,
@@ -4440,7 +4714,11 @@ object BaseballEngine {
     }
 
     fun activateFrontOfficeCareer(state: GameState, roleChoice: String): Pair<GameState, String> {
-        val club = state.ownedClubName.ifBlank { state.player.team }
+        val club = if (state.frontOfficeActive && state.ownedClubName.isNotBlank()) {
+            state.ownedClubName
+        } else {
+            state.player.team
+        }
         val (title, budgetAdd) = when (roleChoice) {
             "OWNER" -> "구단주 ($club 인수 완료)" to 50_000L
             "GM" -> "단장 (프런트 총괄)" to 20_000L
@@ -4462,11 +4740,15 @@ object BaseballEngine {
     fun runFrontOfficeAction(state: GameState, actionType: String): Pair<GameState, String> {
         val base = if (!state.frontOfficeActive) activateFrontOfficeCareer(state, "OWNER").first else state
         val club = base.ownedClubName.ifBlank { base.player.team }
+        val track = GameCatalog.resolveWorldLeagueTrack(base)
+        val clubCountry = GameCatalog.resolveTeamCountry(club, track.country)
         return when (actionType) {
             "DRAFT" -> {
                 if (base.clubBudgetMan < 8_000L) return base to "구단 운영 예산이 부족합니다! (필요: 8,000만)"
-                val rookies = listOf("황준민 (좌완 파이어볼러)", "김택훈2세 (특급 마무리)", "정우진 (156km 우완)", "배찬우 (좌완 에이스)")
-                val pick = rookies[base.foRookiePicks.size % rookies.size]
+                val roles = listOf("좌완 파이어볼러", "특급 마무리", "156km 우완", "5툴 유격수")
+                val idx = base.foRookiePicks.size
+                val playerName = GameCatalog.generateLocalizedPlayerName(clubCountry, club.hashCode() + idx * 37 + 101)
+                val pick = "$playerName (${roles[idx % roles.size]})"
                 val msg = "🎯 [프런트 신인 지명] $pick (-8,000만 · 팬 +450)"
                 base.copy(
                     clubBudgetMan = base.clubBudgetMan - 8_000L,
@@ -4477,8 +4759,15 @@ object BaseballEngine {
             }
             "FOREIGN" -> {
                 if (base.clubBudgetMan < 15_000L) return base to "구단 운영 예산이 부족합니다! (필요: 15,000만)"
-                val mercs = listOf("에릭 페디스급 에이스 (SP)", "테임스급 거포 외야수 (RF)", "폰세스급 탈삼진 머신 (SP)")
-                val signed = mercs[base.foForeignSignings.size % mercs.size]
+                val foreignCountry = when (clubCountry) {
+                    "US" -> if (base.foForeignSignings.size % 2 == 0) "JP" else "KR"
+                    "JP" -> if (base.foForeignSignings.size % 2 == 0) "US" else "TW"
+                    else -> if (base.foForeignSignings.size % 2 == 0) "US" else "TW"
+                }
+                val roles = listOf("특급 에이스 (SP)", "거포 외야수 (RF)", "탈삼진 머신 (SP)")
+                val idx = base.foForeignSignings.size
+                val mercName = GameCatalog.generateLocalizedPlayerName(foreignCountry, club.hashCode() + idx * 53 + 202)
+                val signed = "$mercName (${roles[idx % roles.size]})"
                 val msg = "✈️ [특급 외국인 영입] $signed (-15,000만 · 팬 +700)"
                 base.copy(
                     clubBudgetMan = base.clubBudgetMan - 15_000L,
@@ -4547,8 +4836,12 @@ object BaseballEngine {
                 newsHeadline = msg
             ) to msg
         } else {
-            val prospects = listOf("김도윤2세 (S급 유격수)", "문동우2세 (S급 우완)", "이정훈2세 (S급 중견수)", "안우민2세 (S급 에이스)")
-            val nextP = prospects[base.farmProspects.size % prospects.size]
+            val track = GameCatalog.resolveWorldLeagueTrack(base)
+            val clubCountry = GameCatalog.resolveTeamCountry(base.player.team, track.country)
+            val roles = listOf("S급 유격수", "S급 우완", "S급 중견수", "S급 에이스")
+            val idx = base.farmProspects.size
+            val prospectName = GameCatalog.generateLocalizedPlayerName(clubCountry, base.player.team.hashCode() + idx * 41 + 303)
+            val nextP = "$prospectName (${roles[idx % roles.size]})"
             val nextChem = min(100, base.teamChemistry + 4)
             val msg = "🌱 [팜 유망주 콜업] $nextP 1군 합류! (케미스트리 ${nextChem}점)"
             base.copy(
@@ -4637,8 +4930,12 @@ object BaseballEngine {
     fun executeFaCompAndSalaryCap(state: GameState, action: String): Pair<GameState, String> {
         return if (action == "SIGN_BIG_FA") {
             val nextPayroll = state.currentPayrollMan + 22_000L
-            val compPool = listOf("박해민수급 외야 백업", "임찬규진급 4선발 투수", "유영찬호급 필승 불펜", "문보훈급 코너 내야수")
-            val lostPlayer = compPool[state.compPlayersReleased.size % compPool.size]
+            val track = GameCatalog.resolveWorldLeagueTrack(state)
+            val clubCountry = GameCatalog.resolveTeamCountry(state.player.team, track.country)
+            val roles = listOf("주전급 외야 백업", "4선발 투수", "필승 불펜", "코너 내야수")
+            val idx = state.compPlayersReleased.size
+            val compName = GameCatalog.generateLocalizedPlayerName(clubCountry, state.player.team.hashCode() + idx * 47 + 404)
+            val lostPlayer = "$compName (${roles[idx % roles.size]})"
             val overCap = nextPayroll > state.salaryCapLimitMan
             val log = if (overCap) {
                 "샐러리캡 초과! 경쟁균형세 부과 · 보상선수 [$lostPlayer] 이적"
@@ -4677,14 +4974,13 @@ object BaseballEngine {
             ) to msg
         } else {
             val nextLv = min(5, state.academyLevel + 1)
-            val pool = listOf(
-                "한태양 (18세 · 157km 우완)",
-                "최민성 (18세 · 거포 3루수)",
-                "김유찬 (18세 · 5툴 중견수)",
-                "박도현 (18세 · 좌완 에이스)"
-            )
+            val track = GameCatalog.resolveWorldLeagueTrack(state)
+            val clubCountry = GameCatalog.resolveTeamCountry(state.player.team, track.country)
+            val roles = listOf("18세 · 157km 우완", "18세 · 거포 3루수", "18세 · 5툴 중견수", "18세 · 좌완 에이스")
+            val idx = state.academyDisciples.size
+            val discipleName = GameCatalog.generateLocalizedPlayerName(clubCountry, state.player.team.hashCode() + idx * 59 + 505)
             val disciple = AcademyDisciple(
-                name = pool[state.academyDisciples.size % pool.size],
+                name = "$discipleName (${roles[idx % roles.size]})",
                 grade = "S+급 수석 제자",
                 status = "1라운드 지명 확정"
             )
@@ -4710,10 +5006,16 @@ object BaseballEngine {
     fun startMultiUniverseCareer(state: GameState, originId: String, random: Random = Random.Default): Pair<GameState, String> {
         val track = GameCatalog.WORLD_LEAGUE_ROADMAP.find { it.id == originId }
             ?: GameCatalog.WORLD_LEAGUE_ROADMAP.first()
+        val config = GameCatalog.getLeagueTournamentConfig(track.id)
         val chosenTeam = track.teams.firstOrNull() ?: state.player.team
         val nextOpp = track.teams.firstOrNull { it != chosenTeam } ?: chosenTeam
+        val localizedRival = if (track.country == "KR") {
+            GameCatalog.RIVAL_NAMES[random.nextInt(GameCatalog.RIVAL_NAMES.size)]
+        } else {
+            GameCatalog.generateLocalizedPlayerName(track.country, track.id.hashCode() + 909)
+        }
         val msg = "🌐 [멀티 유니버스] ${track.countryFlag} ${track.fullName} ($chosenTeam) 출발점 전환!"
-        val article = NewsArticle("멀티 유니버스", msg, "${track.gamesPerSeason}경기제 ${track.fullName}에서 새 도전을 시작합니다.", "${state.date.month}/${state.date.day}")
+        val article = NewsArticle("멀티 유니버스", msg, "${track.gamesPerSeason}경기제 ${track.fullName}(${config.scheduleSummary})에서 새 도전을 시작합니다.", "${config.seasonStartMonth}/1")
         val updated = state.copy(
             selectedUniverseOrigin = track.id,
             player = state.player.copy(
@@ -4722,8 +5024,16 @@ object BaseballEngine {
                 worldLeagueId = track.id,
                 gradeYear = if (track.id == "kr_hs") 1 else 0
             ),
-            date = state.date.copy(nextOpponent = nextOpp),
+            date = state.date.copy(
+                month = config.seasonStartMonth,
+                nextOpponent = nextOpp,
+                nextMatchDateStr = "${config.seasonStartMonth}/7 · 정규 개막"
+            ),
             teamStandings = buildInitialStandingsForTeams(track.teams, chosenTeam),
+            rivalName = localizedRival,
+            activePostseasonStage = null,
+            seasonCompletedYear = null,
+            pendingContract = null,
             seasonStats = PlayerSeasonStats(),
             newsHeadline = msg,
             newsArchive = (listOf(article) + state.newsArchive).take(25),

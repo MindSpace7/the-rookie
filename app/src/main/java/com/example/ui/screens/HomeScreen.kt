@@ -84,7 +84,19 @@ fun HomeScreen(
         BaseballEngine.getRadarAxes(state, effStatsMap)
     }
     val isMatchToday = d.daysToNextMatch <= 0
-    val isTransferOpen = remember(p.leagueIdx, p.gradeYear, s.games, d.daysToNextMatch) {
+    val isTransferOpen = remember(
+        p.leagueIdx,
+        p.gradeYear,
+        p.worldLeagueId,
+        s.games,
+        d.daysToNextMatch,
+        d.month,
+        d.year,
+        state.activePostseasonStage,
+        state.activeIntlEvent,
+        state.pendingContract,
+        state.seasonCompletedYear
+    ) {
         BaseballEngine.getTransferWindowStatus(state).isOpen
     }
     val activeClubTeam = if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team
@@ -529,7 +541,7 @@ fun HomeScreen(
                         Spacer(Modifier.width(4.dp))
 
                         Surface3D(
-                            modifier = Modifier.width(122.dp).testTag("home_radar_pod"),
+                            modifier = Modifier.width(144.dp).testTag("home_radar_pod"),
                             cornerRadius = 10.dp,
                             topColor = Color(0xE0181E2B),
                             bottomColor = Color(0xE00B0E15),
@@ -541,9 +553,15 @@ fun HomeScreen(
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp)
                             ) {
-                                RadarChart(axes = radarAxes, ovr = ovr, showOvrCenter = false, chartSize = 96.dp)
+                                RadarChart(
+                                    axes = radarAxes,
+                                    ovr = ovr,
+                                    showOvrCenter = false,
+                                    canvasWidth = 132.dp,
+                                    canvasHeight = 64.dp
+                                )
                             }
                         }
                     }
@@ -1093,8 +1111,8 @@ fun HomeScreen(
             Surface3D(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
-                    .heightIn(min = 56.dp)
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                    .heightIn(min = 63.7.dp)
                     .testTag("train_card_$index"),
                 cornerRadius = 10.dp,
                 topColor = cardTopCol,

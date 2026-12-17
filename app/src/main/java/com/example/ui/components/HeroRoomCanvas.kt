@@ -1599,13 +1599,16 @@ fun RadarChart(
     ovr: Int,
     modifier: Modifier = Modifier,
     showOvrCenter: Boolean = true,
-    chartSize: Dp = 84.dp
+    chartSize: Dp = 84.dp,
+    canvasWidth: Dp = chartSize,
+    canvasHeight: Dp = chartSize
 ) {
     val textMeasurer = rememberTextMeasurer()
-    Canvas(modifier = modifier.size(chartSize)) {
+    Canvas(modifier = modifier.size(width = canvasWidth, height = canvasHeight)) {
+        val isCompactPod = size.minDimension < 78.dp.toPx()
         val cx = size.width / 2f
-        val cy = size.height / 2f + 1.5f
-        val maxR = size.minDimension * 0.335f
+        val cy = size.height / 2f + if (isCompactPod) 1f else 1.5f
+        val maxR = size.minDimension * if (isCompactPod) 0.285f else 0.335f
 
         fun point(idx: Int, ratio: Float): Offset {
             val angle = (-90.0 + idx * 72.0) * PI / 180.0
@@ -1678,18 +1681,18 @@ fun RadarChart(
             axes.forEachIndexed { i, axis ->
                 val r = (axis.value / 100f).coerceIn(0.18f, 1.0f)
                 val vPt = point(i, r)
-                drawCircle(color = AccentLime.copy(alpha = 0.45f), radius = 4.6f, center = vPt)
-                drawCircle(color = Color.White, radius = 2.3f, center = vPt)
+                drawCircle(color = AccentLime.copy(alpha = 0.45f), radius = if (isCompactPod) 3.6f else 4.6f, center = vPt)
+                drawCircle(color = Color.White, radius = if (isCompactPod) 1.8f else 2.3f, center = vPt)
 
                 val angle = (-90.0 + i * 72.0) * PI / 180.0
-                val labelRadius = maxR + size.minDimension * 0.13f
+                val labelRadius = maxR + size.minDimension * if (isCompactPod) 0.145f else 0.13f
                 val lx = cx + (labelRadius * cos(angle)).toFloat()
                 val ly = cy + (labelRadius * sin(angle)).toFloat()
                 val measured = textMeasurer.measure(
                     axis.label,
                     TextStyle(
                         color = Color(0xFFF3F4F6),
-                        fontSize = 8.4.sp,
+                        fontSize = if (isCompactPod) 7.sp else 8.4.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = OutfitFontFamily
                     )

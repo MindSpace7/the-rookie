@@ -45,6 +45,7 @@ data class RookieV1UiState(
     val activeOffers: List<ContractOffer> = emptyList(),
     val lastClauseProposal: ClauseProposalResult? = null,
     val showCreateModal: Boolean = false,
+    val isInitialSetup: Boolean = false,
     val showNewsModal: Boolean = false,
     val showLeagueModal: Boolean = false,
     val showHallOfFameModal: Boolean = false,
@@ -78,17 +79,31 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     init {
         viewModelScope.launch {
             val loaded = repository.loadGame()
-            val activeState = if (loaded != null) {
+            if (loaded != null) {
                 soundEngine.enabled = loaded.soundEnabled
-                loaded
+                val slots = repository.loadCharacterSlots(loaded)
+                _uiState.update {
+                    it.copy(
+                        isLoaded = true,
+                        gameState = loaded,
+                        characterSlots = slots,
+                        showCreateModal = false,
+                        isInitialSetup = false
+                    )
+                }
             } else {
-                val fresh = BaseballEngine.createDefaultState()
-                soundEngine.enabled = fresh.soundEnabled
-                repository.saveGame(fresh)
-                fresh
+                val draftState = BaseballEngine.createDefaultState()
+                soundEngine.enabled = draftState.soundEnabled
+                _uiState.update {
+                    it.copy(
+                        isLoaded = true,
+                        gameState = draftState,
+                        characterSlots = emptyList(),
+                        showCreateModal = true,
+                        isInitialSetup = true
+                    )
+                }
             }
-            val slots = repository.loadCharacterSlots(activeState)
-            _uiState.update { it.copy(isLoaded = true, gameState = activeState, characterSlots = slots) }
         }
     }
 
@@ -306,7 +321,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
                 return
             }
         }
-        val isDraft = st.player.leagueIdx <= 2
+        val isDraft = BaseballEngine.isAmateurLeague(st)
         val offers = if (isDraft) {
             BaseballEngine.buildDraftOffers(st)
         } else {
@@ -962,10 +977,11 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openCreateModal() {
         soundEngine.playClick()
-        _uiState.update { it.copy(showCreateModal = true) }
+        _uiState.update { it.copy(showCreateModal = true, isInitialSetup = false) }
     }
 
     fun closeCreateModal() {
+        if (_uiState.value.isInitialSetup) return
         soundEngine.playClick()
         _uiState.update { it.copy(showCreateModal = false) }
     }
@@ -1593,6 +1609,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         weight: Int = 0,
         battingThrowing: String = ""
     ) {
+        val wasInitialSetup = _uiState.value.isInitialSetup
         val prev = _uiState.value.gameState
         val preservedSound = prev.soundEnabled
         val newSlotId = "slot_${System.currentTimeMillis()}"
@@ -1616,6 +1633,7 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 gameState = next,
                 showCreateModal = false,
+                isInitialSetup = false,
                 activeTab = MainTab.HOME,
                 selectedCombineUids = emptyList(),
                 matchSim = null,
@@ -1624,7 +1642,9 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
         }
         showToast("🎉 #${next.player.jerseyNumber} ${next.player.name} 생성 완료! [${next.almaMater} · ${next.player.traitName} · ${next.player.growthStyle}]")
         viewModelScope.launch {
-            repository.saveSlotState(prev)
+            if (!wasInitialSetup) {
+                repository.saveSlotState(prev)
+            }
             repository.saveGame(next)
             val slots = repository.saveSlotState(next)
             _uiState.update { it.copy(characterSlots = slots) }

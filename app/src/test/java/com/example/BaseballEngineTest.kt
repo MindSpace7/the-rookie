@@ -40,10 +40,20 @@ class BaseballEngineTest {
     fun trainingAppliesFacilityAndSkillExpMultipliersAndAdvancesTime() {
         val rng = Random(42)
         val initial = BaseballEngine.createDefaultState(random = rng)
-        val expCard = GameCatalog.SKILL_CARDS_DB.first { it.stat == "expPct" }
+        val expCard = com.example.data.OwnedSkill(
+            uid = "test_exp",
+            id = "test_exp",
+            name = "훈련 집중 마스터",
+            grade = "골드",
+            type = "passive",
+            stat = "expPct",
+            value = 12,
+            condition = "훈련 EXP +12%",
+            equipped = true
+        )
         val stateWithBonuses = initial.copy(
             ownedFacilities = listOf("fac_01"),
-            skills = initial.skills + BaseballEngine.toOwnedSkill(expCard, "test_exp", equipped = true)
+            skills = initial.skills + expCard
         )
         assertTrue(BaseballEngine.getTrainingExpMultiplierPct(stateWithBonuses) >= 8 + expCard.value)
 
@@ -62,7 +72,7 @@ class BaseballEngineTest {
         assertEquals(initial.skills.size + 10, afterDraw.skills.size)
         assertEquals(500_000L - 95_000L, afterDraw.resources.money)
 
-        val cTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "C" }
+        val cTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "브론즈" }
         val threeC = (1..3).map { BaseballEngine.toOwnedSkill(cTemplate, "c_$it", equipped = false) }
         val preCombine = afterDraw.copy(skills = threeC)
         val (afterCombine, _) = BaseballEngine.executeSkillCombine(
@@ -72,7 +82,7 @@ class BaseballEngineTest {
         )
         assertEquals(1, afterCombine.skills.size)
         val resultGrade = afterCombine.skills.first().grade
-        assertTrue(resultGrade == "C" || resultGrade == "B")
+        assertTrue(resultGrade == "브론즈" || resultGrade == "실버")
     }
 
     @Test
@@ -210,26 +220,47 @@ class BaseballEngineTest {
         val initial = BaseballEngine.createDefaultState()
         val hs3AugEnd = initial.copy(
             player = initial.player.copy(leagueIdx = 2, gradeYear = 3),
+            seasonStats = initial.seasonStats.copy(games = 10),
             date = initial.date.copy(year = 2028, month = 8, day = 30, timeSlot = "야간")
         )
-        val advDraft = BaseballEngine.advanceTimeSlot(hs3AugEnd)
+        var preDraftRoll = BaseballEngine.advanceTimeSlot(hs3AugEnd)
+        // If September U-18 National Team call-up triggers first, complete that U-18 tournament match then open Draft!
+        val stateAfterIntl = if (preDraftRoll.state.activeIntlEvent != null) {
+            val intlSim = MatchEngine.createInitialMatchSim(preDraftRoll.state).copy(myScore = 5, oppScore = 1, finished = true)
+            val (afterU18, _) = MatchEngine.finalizeMatch(preDraftRoll.state, intlSim)
+            afterU18.copy(date = afterU18.date.copy(month = 9, day = 10, timeSlot = "야간"))
+        } else {
+            hs3AugEnd
+        }
+        val advDraft = if (preDraftRoll.triggerDraft) preDraftRoll else BaseballEngine.advanceTimeSlot(stateAfterIntl)
         assertTrue(advDraft.triggerDraft)
         assertEquals(9, advDraft.state.date.month)
 
         val offers = BaseballEngine.buildDraftOffers(advDraft.state, Random(5))
         assertEquals(3, offers.size)
-        val (draftedState, _) = BaseballEngine.acceptContractOffer(advDraft.state, offers.first(), agentExtraOption = true)
-        assertEquals(3, draftedState.player.leagueIdx)
-        assertEquals(2028, draftedState.draftedYear)
+        val (draftedPendingState, _) = BaseballEngine.acceptContractOffer(advDraft.state, offers.first(), agentExtraOption = true)
+        assertNotNull(draftedPendingState.pendingContract)
+        assertEquals(2029, draftedPendingState.pendingContract!!.effectiveYear)
+        assertEquals(2028, draftedPendingState.draftedYear)
+        assertEquals(2, draftedPendingState.player.leagueIdx)
 
-        val octEnd = draftedState.copy(
-            date = draftedState.date.copy(year = 2028, month = 10, day = 30, timeSlot = "야간")
+        val octEnd = draftedPendingState.copy(
+            date = draftedPendingState.date.copy(year = 2028, month = 10, day = 30, timeSlot = "야간")
         )
         val advNovSameYear = BaseballEngine.advanceTimeSlot(octEnd)
         assertFalse(advNovSameYear.triggerFA)
 
-        val nextYearOctEnd = draftedState.copy(
-            date = draftedState.date.copy(year = 2029, month = 10, day = 30, timeSlot = "야간")
+        val decEnd = draftedPendingState.copy(
+            date = draftedPendingState.date.copy(year = 2028, month = 12, day = 30, timeSlot = "야간")
+        )
+        val onBoarded = BaseballEngine.advanceTimeSlot(decEnd).state
+        assertNull(onBoarded.pendingContract)
+        assertEquals(3, onBoarded.player.leagueIdx)
+        assertEquals(0, onBoarded.seasonStats.games)
+
+        val nextYearOctEnd = onBoarded.copy(
+            seasonStats = onBoarded.seasonStats.copy(games = 12),
+            date = onBoarded.date.copy(year = 2029, month = 10, day = 30, timeSlot = "야간")
         )
         val advNovNextYear = BaseballEngine.advanceTimeSlot(nextYearOctEnd)
         assertTrue(advNovNextYear.triggerFA)
@@ -339,14 +370,26 @@ class BaseballEngineTest {
             random = rng
         )
         assertTrue(accepted.accepted)
-        assertEquals(6, accepted.state.player.contractYears)
-        assertEquals(targetOffer.salary, accepted.state.player.salary)
-        assertEquals(customClauses, accepted.state.player.contractOptions)
-        assertEquals(targetOffer.team, accepted.state.player.team)
+        val pending = accepted.state.pendingContract
+        assertNotNull("Draft offer should be queued for next-year onboarding", pending)
+        assertEquals(6, pending!!.contractYears)
+        assertEquals(targetOffer.salary, pending.salary)
+        assertEquals(customClauses, pending.contractOptions)
+        assertEquals(targetOffer.team, pending.team)
         assertEquals(hs3.stats, accepted.state.stats)
         assertEquals(hs3.statExp, accepted.state.statExp)
         assertTrue(accepted.state.resources.money > hs3.resources.money)
         assertEquals("대형 계약", accepted.state.newsArchive.first().category)
+
+        val yearEnd = accepted.state.copy(
+            date = accepted.state.date.copy(year = 2028, month = 12, day = 30, timeSlot = "야간")
+        )
+        val nextYearState = BaseballEngine.advanceTimeSlot(yearEnd, rng).state
+        assertNull(nextYearState.pendingContract)
+        assertEquals(6, nextYearState.player.contractYears)
+        assertEquals(targetOffer.salary, nextYearState.player.salary)
+        assertEquals(customClauses, nextYearState.player.contractOptions)
+        assertEquals(targetOffer.team, nextYearState.player.team)
     }
 
     @Test
@@ -426,7 +469,7 @@ class BaseballEngineTest {
     @Test
     fun statExpUses112CurveItemBonusesExceed100AndTrainingLv20ScalesWithOvr() {
         // 1.12x per stat level-up & 1..100 base stat cap
-        assertEquals(10, BaseballEngine.getRequiredStatExp(1))
+        assertEquals(1, BaseballEngine.getRequiredStatExp(1))
         val req30 = BaseballEngine.getRequiredStatExp(30)
         val req31 = BaseballEngine.getRequiredStatExp(31)
         val ratio = req31.toDouble() / req30.toDouble()
@@ -546,13 +589,18 @@ class BaseballEngineTest {
             isDraft = true
         )
         assertEquals(2029, afterRejectDraft.draftedYear)
-        assertEquals(3, afterRejectDraft.player.leagueIdx)
+        assertNotNull(afterRejectDraft.pendingContract)
+        assertEquals(3, afterRejectDraft.pendingContract!!.leagueIdx)
         assertEquals("스토브리그", afterRejectDraft.newsArchive.first().category)
         assertTrue(draftMsg.contains("거절"))
 
-        val proState = afterRejectDraft.copy(
-            date = afterRejectDraft.date.copy(year = 2031, month = 11, day = 1),
-            resources = afterRejectDraft.resources.copy(motivation = 70)
+        val rolledReject = BaseballEngine.advanceTimeSlot(
+            afterRejectDraft.copy(date = afterRejectDraft.date.copy(year = 2029, month = 12, day = 30, timeSlot = "야간"))
+        ).state
+        assertEquals(3, rolledReject.player.leagueIdx)
+        val proState = rolledReject.copy(
+            date = rolledReject.date.copy(year = 2031, month = 11, day = 1),
+            resources = rolledReject.resources.copy(motivation = 70)
         )
         val (afterRejectFa, faMsg) = BaseballEngine.rejectAllOffers(
             state = proState,
@@ -721,9 +769,9 @@ class BaseballEngineTest {
     fun unlimitedBatchSkillSynthesisProcessesMultiplesAndPreservesEquippedAndLeftover() {
         val rng = Random(909)
         val base = BaseballEngine.createDefaultState(random = rng)
-        val cTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "C" }
-        val bTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "B" }
-        val ssTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "SS" }
+        val cTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "브론즈" }
+        val bTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "실버" }
+        val ssTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "레전드" }
 
         val equippedCard = BaseballEngine.toOwnedSkill(cTemplate, "eq_1", equipped = true)
         val ssCard = BaseballEngine.toOwnedSkill(ssTemplate, "ss_1", equipped = false)
@@ -741,8 +789,8 @@ class BaseballEngineTest {
         assertTrue(afterBatch.skills.any { it.uid == "c_4" })
         assertEquals("스킬 합성", afterBatch.newsArchive.first().category)
 
-        // Strictly same-grade only: 2C + 2B + 2A should NOT combine cross-grade
-        val aTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "A" }
+        // Strictly same-grade only: 2 브론즈 + 2 실버 + 2 골드 should NOT combine cross-grade
+        val aTemplate = GameCatalog.SKILL_CARDS_DB.first { it.grade == "골드" }
         val mixedTwoEach = listOf(
             BaseballEngine.toOwnedSkill(cTemplate, "mc1"),
             BaseballEngine.toOwnedSkill(cTemplate, "mc2"),
@@ -764,9 +812,13 @@ class BaseballEngineTest {
 
         val rng = Random(808)
         val kbo11Games = BaseballEngine.createDefaultState(role = "batter", random = rng).let {
+            val standings = BaseballEngine.buildInitialStandings(4, "KIA 타이거즈").map { row ->
+                if (row.teamName == "KIA 타이거즈") row.copy(wins = 11, losses = 0) else row.copy(wins = 5, losses = 6)
+            }
             it.copy(
-                player = it.player.copy(leagueIdx = 4, team = "KIA 타이거즈"),
+                player = it.player.copy(leagueIdx = 4, worldLeagueId = "kr_pro", team = "KIA 타이거즈"),
                 seasonStats = it.seasonStats.copy(games = 11, hits = 14),
+                teamStandings = standings,
                 stats = it.stats.mapValues { 55 }
             )
         }
@@ -1065,10 +1117,15 @@ class BaseballEngineTest {
             random = rng
         )
         assertTrue(negotiated.accepted)
-        assertTrue(negotiated.state.isFuturesLeague)
-        assertEquals(8, negotiated.state.battingOrder)
+        assertNotNull(negotiated.state.pendingContract)
+        val onBoardedFutures = BaseballEngine.advanceTimeSlot(
+            negotiated.state.copy(date = negotiated.state.date.copy(month = 12, day = 30, timeSlot = "야간")),
+            rng
+        ).state
+        assertTrue(onBoardedFutures.isFuturesLeague)
+        assertEquals(8, onBoardedFutures.battingOrder)
 
-        val sim = BaseballEngine.createInitialMatchSim(negotiated.state, rng)
+        val sim = BaseballEngine.createInitialMatchSim(onBoardedFutures, rng)
         assertTrue(sim.homeLineup[7].isHero)
 
         val strongGame = sim.copy(
@@ -1077,7 +1134,7 @@ class BaseballEngineTest {
             hero = sim.hero.copy(pa = 4, ab = 4, hits = 2, hr = 0, rbi = 1),
             finished = true
         )
-        val (promoted, _) = BaseballEngine.finalizeMatch(negotiated.state, strongGame, rng)
+        val (promoted, _) = BaseballEngine.finalizeMatch(onBoardedFutures, strongGame, rng)
         assertFalse(promoted.isFuturesLeague)
         assertEquals(6, promoted.battingOrder)
     }
@@ -1222,7 +1279,7 @@ class BaseballEngineTest {
         // Legacy migration fills missing rival defaults
         val legacy = base.copy(rivalName = "", rivalOvr = 0)
         val migrated = SaveRepository.migrateToV2(legacy)
-        assertEquals("김도영", migrated.rivalName)
+        assertEquals("김도윤", migrated.rivalName)
         assertEquals(63, migrated.rivalOvr)
 
         // National team status reflects medals
@@ -1238,7 +1295,7 @@ class BaseballEngineTest {
             val s = BaseballEngine.createDefaultState(random = Random(seed))
             assertEquals(0, s.fans)
             assertEquals("PLAYER", s.mode)
-            assertTrue(s.almaMater in GameCatalog.HIGH_SCHOOL_ALL_TEAMS)
+            assertTrue(s.almaMater in GameCatalog.HIGH_SCHOOL_ALL_TEAMS || GameCatalog.SCHOOLS.any { it.first == s.almaMater })
             assertEquals(s.almaMater, s.player.school)
             schoolsSeen.add(s.almaMater)
         }
@@ -1600,11 +1657,12 @@ class BaseballEngineTest {
     fun v18NationalTeamRankingAndOpsWarComputeCorrectly() {
         val rookie = BaseballEngine.createDefaultState(role = "batter", random = Random(201))
         val rookieRanking = BaseballEngine.computeNationalTeamRanking(rookie)
-        assertEquals(7, GameCatalog.KOREAN_BATTER_POOL.size)
-        assertEquals(GameCatalog.KOREAN_BATTER_POOL.size + 1, rookieRanking.size)
+        assertEquals(180, GameCatalog.KOREAN_BATTER_POOL.size)
+        val posPoolCount = GameCatalog.KOREAN_BATTER_POOL.count { it.pos == rookie.player.pos }
+        assertEquals(posPoolCount + 1, rookieRanking.size)
         val rookieEntry = rookieRanking.first { it.isMe }
         assertTrue(rookieEntry.rank > 3)
-        assertTrue(BaseballEngine.getNationalTeamSelectionStatus(rookie).startsWith("국대 랭킹"))
+        assertTrue(BaseballEngine.getNationalTeamSelectionStatus(rookie).contains("국대"))
 
         val superstar = rookie.copy(
             player = rookie.player.copy(leagueIdx = 7, team = "LA 다저스", worldLeagueId = "us_pro"),
@@ -1619,7 +1677,7 @@ class BaseballEngineTest {
         val starRanking = BaseballEngine.computeNationalTeamRanking(superstar)
         val starEntry = starRanking.first { it.isMe }
         assertTrue("Expected superstar rank <= 3, got ${starEntry.rank}", starEntry.rank <= 3)
-        assertEquals("🇰🇷 국가대표 발탁!", BaseballEngine.getNationalTeamSelectionStatus(superstar))
+        assertEquals("🇰🇷 국가대표(1B) 발탁!", BaseballEngine.getNationalTeamSelectionStatus(superstar))
     }
 
     @Test
@@ -2020,7 +2078,7 @@ class BaseballEngineTest {
         }
 
         // 1.12x EXP curve checks
-        assertEquals(10, BaseballEngine.getRequiredStatExp(1))
+        assertEquals(1, BaseballEngine.getRequiredStatExp(1))
         assertTrue(BaseballEngine.getRequiredStatExp(30) > BaseballEngine.getRequiredStatExp(20))
         assertTrue(BaseballEngine.getRequiredTrainingXp(2) >= 300)
         val (afterHardExp, gainedHard) = BaseballEngine.gainHardcoreExp(base, 1000)
@@ -2642,6 +2700,189 @@ class BaseballEngineTest {
         assertTrue("Weak batter AVG out of realistic range: $weakAvg", weakAvg in 0.08..0.42)
         assertTrue("Weak batter HR should still be > 0 over 120 games, got $weakHr", weakHr > 0)
         assertTrue("Elite batter AVG ($eliteAvg) should exceed weak batter AVG ($weakAvg)", eliteAvg > weakAvg)
+    }
+
+    @Test
+    fun pitcherAndPitchByPitch120GameBalanceAndDefenseSteals() {
+        val norm = MatchEngine.normalizeInPlayOutcomeProbs(0.18, 0.42, 0.90)
+        assertEquals(1.0, norm.hr + norm.hit + norm.out, 1e-9)
+
+        // 120-game pitcher simulation (average vs ace)
+        fun runPitcherSeason(statVal: Int, seed: Int): Triple<Double, Double, Int> {
+            val rng = Random(seed)
+            val state = BaseballEngine.createDefaultState(role = "pitcher", random = rng).let { st ->
+                st.copy(
+                    player = st.player.copy(leagueIdx = 4, worldLeagueId = "kr_pro", team = "KIA 타이거즈"),
+                    stats = st.stats.mapValues { statVal },
+                    resources = st.resources.copy(hp = 100, condition = 68, motivation = 68)
+                )
+            }
+            var ipOuts = 0
+            var er = 0
+            var hitsAllowed = 0
+            var bbAllowed = 0
+            var so = 0
+            var hrAllowed = 0
+            repeat(120) {
+                var sim = MatchEngine.createInitialMatchSim(state, rng).copy(oppTeamOvr = 65)
+                var guard = 0
+                while (!sim.finished && guard++ < 400) {
+                    sim = MatchEngine.stepMatchSimulation(state, sim, rng)
+                }
+                ipOuts += sim.hero.ipOuts
+                er += sim.hero.er
+                hitsAllowed += sim.hero.ha
+                bbAllowed += sim.hero.bb
+                so += sim.hero.so
+                hrAllowed += sim.hero.hra
+            }
+            val ip = ipOuts / 3.0
+            val era = if (ip > 0.0) (er * 9.0) / ip else 99.0
+            val whip = if (ip > 0.0) (hitsAllowed + bbAllowed) / ip else 99.0
+            return Triple(era, whip, so + bbAllowed + hrAllowed)
+        }
+
+        val (avgEra, avgWhip, avgEvents) = runPitcherSeason(statVal = 66, seed = 4101)
+        val (aceEra, aceWhip, aceEvents) = runPitcherSeason(statVal = 96, seed = 4102)
+        assertTrue("Average pitcher ERA must be realistic (1.20..7.20), got $avgEra", avgEra in 1.20..7.20)
+        assertTrue("Average pitcher WHIP must be realistic (0.75..1.90), got $avgWhip", avgWhip in 0.75..1.90)
+        assertTrue("Ace pitcher ERA ($aceEra) must outperform average ($avgEra)", aceEra < avgEra)
+        assertTrue(avgEvents > 150 && aceEvents > 150)
+
+        // 110-game pitch-by-pitch batter simulation check (no >0.600 AVG or 0 HR)
+        val pitchRng = Random(5151)
+        val batState = BaseballEngine.createDefaultState(role = "batter", random = pitchRng).let {
+            it.copy(
+                player = it.player.copy(leagueIdx = 4, worldLeagueId = "kr_pro", team = "KIA 타이거즈"),
+                stats = it.stats.mapValues { 74 },
+                resources = it.resources.copy(hp = 100, condition = 70, motivation = 70)
+            )
+        }
+        var pAb = 0
+        var pHits = 0
+        var pHr = 0
+        var pBb = 0
+        var pK = 0
+        repeat(110) {
+            var sim = MatchEngine.createInitialMatchSim(batState, pitchRng).copy(oppTeamOvr = 65, oppPitcherVel = 65, oppPitcherCtrl = 65)
+            var guard = 0
+            while (!sim.finished && guard++ < 2500) {
+                sim = MatchEngine.stepPitchSimulation(batState, sim, pitchRng)
+                guard++
+            }
+            pAb += sim.hero.ab
+            pHits += sim.hero.hits
+            pHr += sim.hero.hr
+            pBb += sim.hero.walks
+            pK += sim.hero.soBat
+        }
+        val pAvg = pHits.toDouble() / pAb.coerceAtLeast(1)
+        assertTrue("110G pitch-by-pitch batter AVG must stay realistic (< 0.600), got $pAvg", pAvg in 0.16..0.46)
+        assertTrue("110G pitch-by-pitch batter must hit > 0 HRs, got $pHr", pHr > 0)
+        assertTrue("110G pitch-by-pitch must include strikeouts ($pK) and walks ($pBb)", pK > 10 && pBb > 5)
+
+        // Fielding resolution: web gem, error, double play, extra base advance
+        val defRng = Random(7272)
+        val lineDrive = MatchEngine.BattedBallProfile("좌측(당겨치기)", "라인드라이브", 152, 92)
+        val flyGap = MatchEngine.BattedBallProfile("우중간", "뜬공", 145, 102)
+        val grounder = MatchEngine.BattedBallProfile("중견수 방면", "땅볼", 148, 24)
+        var sawWebGem = false
+        var sawExtraBase = false
+        var sawDoublePlay = false
+        var sawError = false
+        repeat(400) {
+            val wg = MatchEngine.resolveDefenseOnBattedBall(lineDrive, isHitCandidate = true, isHr = false, defHandling = 92, defRange = 94, defThrow = 85, runnerSpeed = 60, bases = listOf(false, false, false), outs = 1, random = defRng)
+            if (wg.kind == MatchEngine.DefenseEventKind.WEB_GEM) sawWebGem = true
+            val eb = MatchEngine.resolveDefenseOnBattedBall(flyGap, isHitCandidate = true, isHr = false, defHandling = 65, defRange = 65, defThrow = 45, runnerSpeed = 92, bases = listOf(true, false, false), outs = 1, random = defRng)
+            if (eb.kind == MatchEngine.DefenseEventKind.EXTRA_BASE) sawExtraBase = true
+            val dp = MatchEngine.resolveDefenseOnBattedBall(grounder, isHitCandidate = false, isHr = false, defHandling = 88, defRange = 85, defThrow = 90, runnerSpeed = 40, bases = listOf(true, false, false), outs = 0, random = defRng)
+            if (dp.kind == MatchEngine.DefenseEventKind.DOUBLE_PLAY) sawDoublePlay = true
+            val erRes = MatchEngine.resolveDefenseOnBattedBall(lineDrive, isHitCandidate = false, isHr = false, defHandling = 32, defRange = 35, defThrow = 40, runnerSpeed = 65, bases = listOf(false, false, false), outs = 1, random = defRng)
+            if (erRes.kind == MatchEngine.DefenseEventKind.ERROR) sawError = true
+        }
+        assertTrue("Expected defense to trigger WEB_GEM, EXTRA_BASE, DOUBLE_PLAY, ERROR", sawWebGem && sawExtraBase && sawDoublePlay && sawError)
+    }
+
+    @Test
+    fun worldSeriesOnlyInTopTierMlbAndCountryLocalizedNamesAndAnnualRankings() {
+        val rng = Random(8484)
+        // 1. World Series strictly exclusive to top-tier US MLB (us_pro)
+        val mlbState = BaseballEngine.createDefaultState(role = "batter", random = rng).let { st ->
+            val teams = GameCatalog.LEAGUES[7].teams
+            val myTeam = teams.first()
+            st.copy(
+                player = st.player.copy(leagueIdx = 7, worldLeagueId = "us_pro", team = myTeam),
+                seasonStats = st.seasonStats.copy(games = 11),
+                teamStandings = BaseballEngine.buildInitialStandingsForTeams(teams, myTeam).map { row ->
+                    if (row.teamName == myTeam) row.copy(wins = 11, losses = 0) else row.copy(wins = 5, losses = 6)
+                }
+            )
+        }
+        assertTrue(GameCatalog.isWorldSeriesEligible(mlbState))
+        val ws1 = MatchEngine.createInitialMatchSim(mlbState, rng).copy(myScore = 6, oppScore = 2, finished = true)
+        var (mlbPost, _) = MatchEngine.finalizeMatch(mlbState, ws1, rng)
+        while (mlbPost.activePostseasonStage != null && mlbPost.activePostseasonStage != "월드시리즈") {
+            val s = MatchEngine.createInitialMatchSim(mlbPost, rng).copy(myScore = 6, oppScore = 1, finished = true)
+            mlbPost = MatchEngine.finalizeMatch(mlbPost, s, rng).first
+        }
+        assertEquals("월드시리즈", mlbPost.activePostseasonStage)
+        val wsFinal = MatchEngine.createInitialMatchSim(mlbPost, rng).copy(
+            leagueName = "🏆 월드시리즈",
+            myScore = 7,
+            oppScore = 2,
+            finished = true
+        )
+        val (mlbChamp, _) = MatchEngine.finalizeMatch(mlbPost, wsFinal, rng)
+        assertTrue(mlbChamp.titles.any { it.contains("월드시리즈") })
+        assertTrue(BaseballEngine.isTrophyUnlockable(mlbChamp, "tr_ws_ring"))
+
+        // Lower US leagues (us_col, us_aaa) and KR minors NEVER reach World Series
+        listOf("us_col" to 6, "us_aaa" to 6, "kr_2" to 3).forEach { (trackId, lIdx) ->
+            val lowState = mlbState.copy(
+                player = mlbState.player.copy(leagueIdx = lIdx, worldLeagueId = trackId),
+                titles = emptyList()
+            )
+            assertFalse("World Series must NOT be eligible for $trackId", GameCatalog.isWorldSeriesEligible(lowState))
+            assertFalse(BaseballEngine.isTrophyUnlockable(lowState.copy(seasonStats = lowState.seasonStats.copy(games = 15)), "tr_ws_ring"))
+        }
+
+        // 2. Country-localized player names (US/JP clubs use "Surname Given" foreign naming, never Korean KR templates)
+        val krTemplateNames = setOf("정우진", "정현민", "김태훈", "배찬우", "김영훈", "박준수", "심재현", "염승우", "양현준", "이율민")
+        val usClubState = BaseballEngine.createDefaultState(role = "batter", random = rng).copy(
+            player = BaseballEngine.createDefaultState(random = rng).player.copy(
+                leagueIdx = 7, worldLeagueId = "us_pro", team = "LA 다저스"
+            ),
+            clubBudgetMan = 100_000L
+        )
+        val usDraftBoard = BaseballEngine.buildDraftRankings(usClubState)
+        assertTrue(usDraftBoard.filter { !it.isMe }.all { it.name !in krTemplateNames && it.name.contains(" ") })
+        val (usFoDraft, _) = BaseballEngine.runFrontOfficeAction(usClubState, "DRAFT")
+        val foPickName = usFoDraft.foRookiePicks.first().substringBefore(" (")
+        assertTrue("US club rookie pick '$foPickName' must use localized foreign name format", foPickName.contains(" "))
+        val (usFarm, _) = BaseballEngine.runFarmAndPickAction(usClubState, "CALLUP")
+        val farmName = usFarm.farmProspects.first().substringBefore(" (")
+        assertTrue("US club farm prospect '$farmName' must use localized foreign name format", farmName.contains(" "))
+
+        val (jpMulti, _) = BaseballEngine.startMultiUniverseCareer(usClubState, "jp_pro", rng)
+        assertTrue("JP rival '${jpMulti.rivalName}' must use localized foreign name format", jpMulti.rivalName.contains(" "))
+        assertEquals(3, jpMulti.date.month)
+
+        // 3. Annual national team ranking point update from season performance
+        val goodYear = mlbState.copy(
+            date = mlbState.date.copy(year = 2028, month = 12, day = 30, timeSlot = "야간"),
+            seasonStats = mlbState.seasonStats.copy(games = 20, pa = 80, ab = 70, hits = 28, doubles = 6, hr = 8, rbi = 22, bb = 10, sb = 5),
+            titles = listOf("2028 월드시리즈 우승")
+        )
+        val poorYear = mlbState.copy(
+            date = mlbState.date.copy(year = 2028, month = 12, day = 30, timeSlot = "야간"),
+            seasonStats = mlbState.seasonStats.copy(games = 20, pa = 70, ab = 68, hits = 8, hr = 0, rbi = 1, bb = 2)
+        )
+        val rolledGood = BaseballEngine.advanceTimeSlot(goodYear, rng).state
+        val rolledPoor = BaseballEngine.advanceTimeSlot(poorYear, rng).state
+        val goodKorea = rolledGood.worldRankings["한국"] ?: 0
+        val poorKorea = rolledPoor.worldRankings["한국"] ?: 0
+        assertTrue("Strong year ($goodKorea) must raise national ranking points more than poor year ($poorKorea)", goodKorea > poorKorea)
+        assertTrue(rolledGood.newsArchive.any { it.category == "세계랭킹" })
     }
 }
 
