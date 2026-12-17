@@ -367,7 +367,7 @@ fun LeagueSystemModal(
                                     )
                                     Spacer(Modifier.height(4.dp))
                                     Text(
-                                        text = "국제대회(U-18, APBC, 아시안게임, WBC) 승패에 따라 국가별 세계 랭킹 포인트가 실시간 변동됩니다.",
+                                        text = "국제대회 승패와 매년 연말 리그·개인 성적 결산에 따라 국가별 세계 랭킹 포인트가 자동 변동됩니다.",
                                         fontSize = 10.sp,
                                         color = TextSecondary
                                     )

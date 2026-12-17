@@ -24,8 +24,11 @@ import com.example.audio.MatchSoundCue
 import com.example.data.GameCatalog
 import com.example.data.GameState
 import com.example.engine.BaseballEngine
+import com.example.ui.components.ClubHudPalette
+import com.example.ui.components.HudActionIcon3D
 import com.example.ui.components.SportsEmblemCrestCanvas
 import com.example.ui.components.Surface3D
+import com.example.ui.components.rememberClubHudPalette
 import com.example.ui.theme.*
 
 @Composable
@@ -51,6 +54,7 @@ fun SettingsScreen(
     onPreviewSound: (MatchSoundCue) -> Unit = {},
     onOpenLeagueModal: () -> Unit = {}
 ) {
+    val clubPalette = rememberClubHudPalette(state)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -60,7 +64,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
-            CompactSettingsCard {
+            CompactSettingsCard(clubPalette = clubPalette) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -105,17 +109,20 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     CompactSettingsActionButton(
-                        text = "💾 백업 저장",
+                        text = "백업 저장",
+                        iconKind = "save",
                         modifier = Modifier.weight(1f),
                         onClick = onExportSave
                     )
                     CompactSettingsActionButton(
-                        text = "📂 불러오기",
+                        text = "불러오기",
+                        iconKind = "load",
                         modifier = Modifier.weight(1f),
                         onClick = onImportSave
                     )
                     CompactSettingsActionButton(
-                        text = "🗑️ 삭제",
+                        text = "삭제",
+                        iconKind = "delete",
                         borderColor = AccentRed.copy(alpha = 0.55f),
                         textColor = Color(0xFFFCA5A5),
                         modifier = Modifier
@@ -130,14 +137,16 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     CompactSettingsActionButton(
-                        text = "🏛️ 명예의 전당",
+                        text = "명예의 전당",
+                        iconKind = "trophy",
                         modifier = Modifier
                             .weight(1f)
                             .testTag("settings_hof_button"),
                         onClick = onOpenHallOfFame
                     )
                     CompactSettingsActionButton(
-                        text = "🎖️ 은퇴 · 2회차 감독",
+                        text = "은퇴 · 2회차 감독",
+                        iconKind = "profile",
                         modifier = Modifier
                             .weight(1.15f)
                             .testTag("settings_retirement_button"),
@@ -226,7 +235,18 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🔊 사운드", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        HudActionIcon3D(
+                            kind = if (state.soundEnabled) "sound_on" else "sound_off",
+                            tint = if (state.soundEnabled) AccentLime else TextMuted,
+                            size = 14.dp,
+                            active = state.soundEnabled
+                        )
+                        Text("사운드", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
                     Text(
                         text = if (state.soundEnabled) "효과음 ON" else "음소거",
                         fontSize = 9.5.sp,
@@ -236,7 +256,8 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(5.dp))
                 CompactSettingsActionButton(
-                    text = if (state.soundEnabled) "🔊 사운드 효과 켜짐 (타구·투구·판정·함성)" else "🔇 사운드 효과 음소거 중",
+                    text = if (state.soundEnabled) "사운드 효과 켜짐 (타구·투구·판정·함성)" else "사운드 효과 음소거 중",
+                    iconKind = if (state.soundEnabled) "sound_on" else "sound_off",
                     active = state.soundEnabled,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -311,15 +332,16 @@ private fun CompactSettingsHubButton(
 
 @Composable
 private fun CompactSettingsCard(
+    clubPalette: ClubHudPalette? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface3D(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 12.dp,
-        topColor = Color(0xFF1D2230),
-        bottomColor = Color(0xFF10131B),
-        borderColor = BorderColor,
-        lipColor = Color(0xFF05070B),
+        topColor = clubPalette?.panelTop ?: Color(0xFF1D2230),
+        bottomColor = clubPalette?.panelBottom ?: Color(0xFF10131B),
+        borderColor = clubPalette?.borderAccent?.copy(alpha = 0.65f) ?: BorderColor,
+        lipColor = clubPalette?.lipShadow ?: Color(0xFF05070B),
         lipDepth = 4.dp,
         elevation = 6.dp,
         metallicStitch = true
@@ -334,6 +356,7 @@ private fun CompactSettingsCard(
 @Composable
 private fun CompactSettingsActionButton(
     text: String,
+    iconKind: String? = null,
     isPrimary: Boolean = false,
     active: Boolean = false,
     borderColor: Color? = null,
@@ -379,12 +402,17 @@ private fun CompactSettingsActionButton(
         elevation = 4.dp,
         onClick = onClick
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
+            if (iconKind != null) {
+                HudActionIcon3D(kind = iconKind, tint = fg, size = 13.dp)
+                Spacer(Modifier.width(4.dp))
+            }
             Text(
                 text = text,
                 fontSize = 11.sp,

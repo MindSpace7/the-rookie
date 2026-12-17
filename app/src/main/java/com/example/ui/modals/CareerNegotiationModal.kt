@@ -69,9 +69,9 @@ fun CareerNegotiationModal(
     val isDraft = mode == "DRAFT"
     val title = if (isDraft) "KBO 신인 드래프트 & 해외 직행 오퍼" else "스토브리그 FA & 해외 리그 이적 협상"
     val sub = if (isDraft) {
-        "영입 구단을 선택하고 세부 옵션 조항을 제안하세요. 요구가 과도하면 구단이 자동 조율된 역제안을 보냅니다."
+        "계약 체결 시 현재 시즌 종료 후 다음 연도(year+1)부터 새 구단 일정과 성적이 시작됩니다. 영입 구단과 세부 조항을 선택하세요."
     } else {
-        "다년 계약 기간, 희망 연봉, 세부 옵션 조항을 선택해 구단 단장과 협상하세요."
+        "계약 체결 시 현재 시즌 종료 후 다음 연도(year+1)부터 새 구단 일정과 성적이 시작됩니다. 계약 기간, 희망 연봉, 옵션을 협상하세요."
     }
 
     var selectedOfferId by remember(offers) { mutableStateOf(offers.first().id) }

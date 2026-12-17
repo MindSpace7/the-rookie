@@ -10,13 +10,13 @@ import kotlin.random.Random
 
 object MatchEngine {
 
-    private val OPP_PITCHER_SURNAMES = listOf("김", "이", "박", "최", "강", "윤", "정", "한", "조", "오")
-    private val OPP_PITCHER_GIVEN = listOf("민수", "준영", "태훈", "도현", "지성", "성민", "재원", "우진", "현수", "승호")
     private val LINEUP_POS = listOf("SS", "CF", "LF", "3B", "C", "DH", "2B", "RF", "1B")
 
     private fun generateLineup(
         state: GameState,
         isHome: Boolean,
+        teamName: String,
+        trackCountry: String,
         random: Random
     ): List<LineupPlayer> {
         val p = state.player
@@ -32,6 +32,12 @@ object MatchEngine {
             state.isFuturesLeague -> "2군"
             else -> "1군"
         }
+        val teamCountry = if (isHome && state.activeIntlEvent != null) {
+            "KR"
+        } else {
+            GameCatalog.resolveTeamCountry(teamName, trackCountry)
+        }
+        val usedNames = mutableSetOf(p.name)
         val heroSlotIdx = if (p.role == "batter") (state.battingOrder - 1).coerceIn(0, 8) else 8
         return LINEUP_POS.mapIndexed { idx, pos ->
             if (isHome && idx == heroSlotIdx) {
@@ -44,12 +50,23 @@ object MatchEngine {
                     isHero = true
                 )
             } else {
-                val surname = OPP_PITCHER_SURNAMES.random(random)
-                val given = OPP_PITCHER_GIVEN.random(random)
+                var genName = GameCatalog.generateLocalizedPlayerName(
+                    teamCountry,
+                    random.nextInt(1_000_000) + idx * 97
+                )
+                var guard = 0
+                while (genName in usedNames && guard < 8) {
+                    genName = GameCatalog.generateLocalizedPlayerName(
+                        teamCountry,
+                        random.nextInt(1_000_000) + guard * 313 + idx
+                    )
+                    guard++
+                }
+                usedNames.add(genName)
                 val baseAvg = (0.215 + random.nextDouble() * 0.165)
                 LineupPlayer(
                     pos = pos,
-                    name = "$surname$given",
+                    name = genName,
                     yr = if (p.leagueIdx <= 2) listOf("2학년", "3학년").random(random) else "프로",
                     avg = baseAvg,
                     lastTag = "0-0",
@@ -61,7 +78,6 @@ object MatchEngine {
 
     fun createInitialMatchSim(state: GameState, random: Random = Random.Default): MatchSimState {
         val p = state.player
-        val league = GameCatalog.LEAGUES.getOrElse(p.leagueIdx) { GameCatalog.LEAGUES[0] }
         val isIntl = state.activeIntlEvent != null
         val postseasonStage = if (!isIntl) state.activePostseasonStage else null
         val intlOpponents = listOf("일본 대표팀", "미국 대표팀", "대만 대표팀")
@@ -73,6 +89,8 @@ object MatchEngine {
         val myTeam = if (isIntl) "대한민국 대표팀" else p.team
         val ovr = BaseballEngine.calculateOVR(state)
         val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val myCountry = if (isIntl) "KR" else GameCatalog.resolveTeamCountry(myTeam, track.country)
+        val oppCountry = GameCatalog.resolveTeamCountry(oppTeam, track.country)
         val leagueTitle = when {
             isIntl -> state.activeIntlEvent.orEmpty()
             postseasonStage != null -> "🏆 $postseasonStage"
@@ -99,14 +117,15 @@ object MatchEngine {
             .roundToInt()
             .coerceIn(32, 94)
         val oppTeamOvr = (leagueBaseOpp + stageOppMod + random.nextInt(-3, 4)).coerceIn(32, 95)
-        val oppPitcherName = "$oppTeam 에이스 ${OPP_PITCHER_SURNAMES.random(random)}${OPP_PITCHER_GIVEN.random(random)}"
+        val oppAceName = GameCatalog.generateLocalizedPlayerName(oppCountry, random.nextInt(1_000_000))
+        val oppPitcherName = "$oppTeam 에이스 $oppAceName"
         val oppVel = (oppTeamOvr + random.nextInt(-3, 5)).coerceIn(32, 97)
         val oppCtrl = (oppTeamOvr + random.nextInt(-4, 4)).coerceIn(32, 96)
         val eraNum = (4.95 - (oppTeamOvr - 40) * 0.048).coerceIn(1.75, 5.60)
         val myPitcherName = if (p.role == "pitcher") {
             p.name
         } else {
-            "${OPP_PITCHER_SURNAMES.random(random)}${OPP_PITCHER_GIVEN.random(random)}"
+            GameCatalog.generateLocalizedPlayerName(myCountry, random.nextInt(1_000_000) + 419)
         }
         val myEraNum = if (p.role == "pitcher" && state.seasonStats.ipOuts > 0) {
             ((state.seasonStats.er * 27.0) / state.seasonStats.ipOuts).coerceIn(0.0, 9.99)
@@ -131,8 +150,8 @@ object MatchEngine {
             oppWalks = 0,
             awayInnings = List(9) { 0 },
             homeInnings = List(9) { 0 },
-            awayLineup = generateLineup(state, isHome = false, random = random),
-            homeLineup = generateLineup(state, isHome = true, random = random),
+            awayLineup = generateLineup(state, isHome = false, teamName = oppTeam, trackCountry = track.country, random = random),
+            homeLineup = generateLineup(state, isHome = true, teamName = myTeam, trackCountry = track.country, random = random),
             awayBatterIdx = 0,
             homeBatterIdx = 0,
             recentPills = emptyList(),
@@ -166,8 +185,82 @@ object MatchEngine {
             lastPitchZoneIdx = 4,
             lastPitchSpeedKmh = (132 + (oppVel - 35) * 0.34).roundToInt().coerceIn(124, 158),
             lastSoundCue = MatchSoundCue.CROWD_CHEER,
-            logs = listOf(MatchPlayLog("🏟️ $leagueTitle [$myTeam vs $oppTeam] 경기 시작!", "hero-event"))
+            logs = listOf(MatchPlayLog("🏟️ $leagueTitle [$myTeam vs $oppTeam] 경기 시작!", "hero-event")),
+            activeTriggeredSkills = evaluateLiveTriggeredSkills(
+                gameState = state,
+                sim = MatchSimState(
+                    inning = 1,
+                    isBottom = false,
+                    oppTeam = oppTeam,
+                    myTeam = myTeam,
+                    oppPitcherName = oppPitcherName,
+                    lastPitchType = "포심",
+                    lastPitchCourse = "한가운데",
+                    lastPitchZoneIdx = 4
+                ),
+                delivery = null,
+                isHeroInvolved = true
+            )
         )
+    }
+
+    fun evaluateLiveTriggeredSkills(
+        gameState: GameState,
+        sim: MatchSimState,
+        delivery: PitchDelivery?,
+        isHeroInvolved: Boolean
+    ): List<TriggeredSkillInfo> {
+        val equipped = gameState.skills.filter { it.equipped }.take(4)
+        if (equipped.isEmpty()) return emptyList()
+        val oppIsLefty = resolveOppPitcherIsLefty(
+            oppTeam = sim.oppTeam,
+            oppPitchCount = sim.oppPitcherPitches,
+            inning = sim.inning,
+            batterIdx = sim.homeBatterIdx,
+            random = Random(sim.oppTeam.hashCode() * 31 + sim.inning * 17 + sim.oppPitcherPitches)
+        )
+        val hasRunners = sim.bases.any { it }
+        val isClutch = hasRunners || sim.inning >= 7 || kotlin.math.abs(sim.myScore - sim.oppScore) <= 2
+        val pitchType = delivery?.pitchType ?: sim.lastPitchType
+        val isCornerOrHigh = delivery?.isCornerPaint == true || (delivery?.zoneIdx ?: sim.lastPitchZoneIdx) in listOf(0, 1, 2, 6, 8)
+        return equipped.map { sk ->
+            val grade = GameCatalog.normalizeSkillGrade(sk.grade)
+            val cat = GameCatalog.resolveSkillTriggerCategory(sk)
+            val activated = when (cat) {
+                GameCatalog.SkillTriggerCategory.ALWAYS -> isHeroInvolved
+                GameCatalog.SkillTriggerCategory.SITUATION -> isHeroInvolved && (isClutch || sim.strikes >= 2 || sim.outs == 0)
+                GameCatalog.SkillTriggerCategory.COURSE_PITCH -> isHeroInvolved && (
+                    pitchType != "포심" || isCornerOrHigh || sk.stat == "movement" || sk.stat == "control"
+                    )
+                GameCatalog.SkillTriggerCategory.MATCHUP -> isHeroInvolved && (
+                    gameState.player.battingThrowing == "우투양타" ||
+                        (sk.stat == "vsLHP" && oppIsLefty) ||
+                        (sk.stat == "vsRHP" && !oppIsLefty) ||
+                        sk.name.contains("스위치")
+                    )
+            }
+            val effect = when (sk.type) {
+                "income" -> "+${sk.value}% 수익"
+                "train" -> when (sk.stat) {
+                    "expPct" -> "EXP +${sk.value}%"
+                    "hpSave" -> "체력 -${sk.value}%"
+                    else -> "${GameCatalog.getStatKoreanName(sk.stat)} +${sk.value}"
+                }
+                else -> "${GameCatalog.getStatKoreanName(sk.stat)} +${sk.value}"
+            }
+            TriggeredSkillInfo(
+                uid = sk.uid,
+                id = sk.id,
+                name = sk.name,
+                grade = grade,
+                triggerLabel = cat.label,
+                motif = cat.motif,
+                icon = sk.icon,
+                effectText = effect,
+                condition = sk.condition,
+                isActivatedNow = activated
+            )
+        }
     }
 
     data class PitchDelivery(
@@ -581,36 +674,51 @@ object MatchEngine {
         pitcherVel: Int,
         pitcherMove: Int,
         delivery: PitchDelivery?,
-        random: Random = Random.Default
+        random: Random = Random.Default,
+        contact: Int = power,
+        pitcherStuff: Int = pitcherMove,
+        tiredPenalty: Double = 0.0
     ): BattedBallProfile {
         val dirPool = listOf("좌측(당겨치기)", "좌중간", "중견수 방면", "우중간", "우측(밀어치기)")
-        val direction = dirPool[random.nextInt(dirPool.size)]
-        val powMult = computeMatchupMultiplier(power.toDouble(), pitcherVel.toDouble(), scale = 65.0)
-        val gbBias = (delivery?.gbBonus ?: 0.0) + ((pitcherMove - launchAngle) * 0.0022)
+        val conEdge = computeMatchupMultiplier(contact.toDouble(), pitcherStuff.toDouble(), scale = 60.0)
+        val dirRoll = random.nextDouble()
+        val direction = when {
+            conEdge >= 1.12 && dirRoll < 0.44 -> if (random.nextBoolean()) "좌중간" else "우중간"
+            powPullBias(power, contact) && dirRoll < 0.34 -> "좌측(당겨치기)"
+            else -> dirPool[random.nextInt(dirPool.size)]
+        }
+        val powMult = computeMatchupMultiplier(
+            myStat = power * 0.72 + contact * 0.28,
+            oppStat = pitcherVel * 0.54 + pitcherStuff * 0.46 - tiredPenalty * 28.0,
+            scale = 60.0
+        )
+        val gbBias = (delivery?.gbBonus ?: 0.0) + ((pitcherMove - launchAngle) * 0.0022) - (conEdge - 1.0) * 0.06
         val typeRoll = random.nextDouble()
         val gbCutoff = (0.43 + gbBias).coerceIn(0.24, 0.62)
-        val ldCutoff = (gbCutoff + 0.24).coerceIn(gbCutoff + 0.15, 0.84)
+        val ldCutoff = (gbCutoff + 0.24 + (conEdge - 1.0) * 0.05).coerceIn(gbCutoff + 0.15, 0.86)
         val ballType = when {
             typeRoll < gbCutoff -> "땅볼"
             typeRoll < ldCutoff -> "라인드라이브"
             else -> "뜬공"
         }
         val baseEv = when (ballType) {
-            "라인드라이브" -> 148.0
-            "뜬공" -> 139.0
+            "라인드라이브" -> 149.0
+            "뜬공" -> 140.0
             else -> 132.0
         }
-        val exitVelocity = (baseEv * (0.86 + (powMult - 0.65) * 0.34) + random.nextInt(-8, 10))
-            .roundToInt().coerceIn(106, 186)
+        val exitVelocity = (baseEv * (0.85 + (powMult - 0.65) * 0.36) + random.nextInt(-8, 10))
+            .roundToInt().coerceIn(106, 188)
         val baseDist = when (ballType) {
             "땅볼" -> 22.0 + random.nextInt(0, 26)
-            "라인드라이브" -> 66.0 + (launchAngle - 40) * 0.38 + random.nextInt(-8, 18)
-            else -> 86.0 + (launchAngle - 40) * 0.56 + random.nextInt(-10, 26)
+            "라인드라이브" -> 67.0 + (launchAngle - 40) * 0.38 + random.nextInt(-8, 18)
+            else -> 87.0 + (launchAngle - 40) * 0.56 + random.nextInt(-10, 26)
         }
-        val distMult = if (ballType == "땅볼") 1.0 else (0.84 + (powMult - 0.65) * 0.36)
-        val distanceM = (baseDist * distMult).roundToInt().coerceIn(10, 146)
+        val distMult = if (ballType == "땅볼") 1.0 else (0.84 + (powMult - 0.65) * 0.38)
+        val distanceM = (baseDist * distMult).roundToInt().coerceIn(10, 148)
         return BattedBallProfile(direction, ballType, exitVelocity, distanceM)
     }
+
+    private fun powPullBias(power: Int, contact: Int): Boolean = power >= contact + 8
 
     fun resolveDefenseOnBattedBall(
         profile: BattedBallProfile,
@@ -625,41 +733,63 @@ object MatchEngine {
         random: Random = Random.Default
     ): DefenseResolution {
         if (isHr) return DefenseResolution(DefenseEventKind.NONE, "")
-        val defCore = defHandling * 0.52 + defRange * 0.48
+        val defCore = defHandling * 0.50 + defRange * 0.50
         val evLoad = 35.0 + ((profile.exitVelocityKmh - 110).coerceAtLeast(0) * 0.85)
         val defMult = computeMatchupMultiplier(defCore, evLoad, scale = 55.0)
+        val rangeMult = computeMatchupMultiplier(defRange.toDouble(), evLoad, scale = 55.0)
         val speedVsThrow = computeMatchupMultiplier(runnerSpeed.toDouble(), defThrow.toDouble(), scale = 55.0)
+        val isGap = profile.direction == "좌중간" || profile.direction == "우중간"
+        val isLine = profile.direction == "좌측(당겨치기)" || profile.direction == "우측(밀어치기)"
+        val isMiddle = profile.direction == "중견수 방면"
 
         if (isHitCandidate) {
-            // 호수비: 빠른 타구/라인드라이브/뜬공에 대해 수비범위+핸들링 우위 시 아웃 처리
-            val webGemProb = when (profile.ballType) {
-                "라인드라이브", "뜬공" -> (0.045 * defMult).coerceIn(0.015, 0.11)
-                else -> (0.025 * defMult).coerceIn(0.008, 0.065)
+            // 호수비: 타구 방향(센터/라인/갭)·속도 대비 야수 수비력·수비범위 비교
+            val dirWebScale = when {
+                isGap -> 0.86
+                isMiddle -> 1.14
+                else -> 1.02
             }
+            val baseWeb = when (profile.ballType) {
+                "라인드라이브", "뜬공" -> 0.044 * (defMult * 0.55 + rangeMult * 0.45) * dirWebScale
+                else -> 0.025 * defMult * (if (isMiddle) 1.15 else 0.95)
+            }
+            val webGemProb = baseWeb.coerceIn(0.010, 0.12)
             if (random.nextDouble() < webGemProb) {
                 return DefenseResolution(DefenseEventKind.WEB_GEM, "🛡️ ${profile.direction} 호수비 캐치!")
             }
-            // 추가 진루: 주자가 있고 외야 타구일 때 주력 vs 송구력 비교
+            // 추가 진루: 주자가 있고 외야/갭 타구일 때 주자 주력 vs 외야 송구력 비교
             val hasLeadRunner = bases[0] || bases[1]
             if (hasLeadRunner && profile.ballType != "땅볼") {
-                val extraProb = (0.14 * speedVsThrow).coerceIn(0.05, 0.34)
+                val gapExtraBoost = when {
+                    isGap -> 1.30
+                    isLine -> 1.12
+                    else -> 0.85
+                }
+                val distBonus = if (profile.distanceM >= 95) 1.15 else 1.0
+                val extraProb = (0.14 * speedVsThrow * gapExtraBoost * distBonus).coerceIn(0.05, 0.36)
                 if (random.nextDouble() < extraProb) {
                     return DefenseResolution(DefenseEventKind.EXTRA_BASE, "🏃 빠른 주루로 추가 진루!")
                 }
             }
             return DefenseResolution(DefenseEventKind.NONE, "")
         } else {
-            // 병살타: 1루 주자 + 2아웃 미만 + 땅볼일 때 수비력/송구력 vs 타자주자 주력 비교
+            // 병살타: 1루 주자 + 2아웃 미만 + 땅볼일 때 내야 수비력·송구력 vs 타자주자 주력 비교
             if (profile.ballType == "땅볼" && bases[0] && outs < 2) {
-                val dpArmVsSpd = computeMatchupMultiplier(defHandling * 0.5 + defThrow * 0.5, runnerSpeed.toDouble(), scale = 55.0)
-                val dpProb = (0.28 * dpArmVsSpd).coerceIn(0.12, 0.52)
+                val dpArmVsSpd = computeMatchupMultiplier(defHandling * 0.52 + defThrow * 0.48, runnerSpeed.toDouble(), scale = 55.0)
+                val dirDpScale = when {
+                    isMiddle -> 1.18
+                    isLine -> 1.05
+                    else -> 0.82
+                }
+                val dpProb = (0.28 * dpArmVsSpd * dirDpScale).coerceIn(0.11, 0.54)
                 if (random.nextDouble() < dpProb) {
                     return DefenseResolution(DefenseEventKind.DOUBLE_PLAY, "⚡ 병살타(더블플레이)!")
                 }
             }
-            // 실책: 강한 타구 대비 낮은 수비 핸들링 시 출루 허용 (안타 미인정)
+            // 실책: 강한 타구(특히 라인/핫코너) 대비 낮은 수비 핸들링 시 출루 허용
             val errRiskMult = computeMatchupMultiplier(evLoad, defHandling.toDouble(), scale = 55.0)
-            val errProb = (0.032 * errRiskMult).coerceIn(0.010, 0.095)
+            val errDirScale = if (isLine && profile.exitVelocityKmh >= 145) 1.24 else if (isGap) 0.90 else 1.0
+            val errProb = (0.032 * errRiskMult * errDirScale).coerceIn(0.010, 0.105)
             if (random.nextDouble() < errProb) {
                 return DefenseResolution(DefenseEventKind.ERROR, "❗ 수비 실책 출루!")
             }
@@ -758,7 +888,10 @@ object MatchEngine {
         } else {
             0.0
         }
-        val fatiguePen = if (isPitchingHalf) getPitcherFatiguePenalty(m.myStaffPitches) else 0.0
+        val fatiguePen = if (isPitchingHalf) {
+            getPitcherFatiguePenalty(m.myStaffPitches, if (p.role == "pitcher") pitStam else 55)
+        } else 0.0
+        val oppFatiguePen = if (!isPitchingHalf) getPitcherFatiguePenalty(m.oppPitcherPitches) else 0.0
         val manualBatHitAdd = when {
             !isPitchingHalf && manualBoost == "contact" -> 0.13
             !isPitchingHalf && manualBoost == "power" -> 0.06
@@ -788,7 +921,7 @@ object MatchEngine {
             pitchesKnown = pitcherKnown,
             balls = m.balls,
             strikes = m.strikes,
-            tiredPenalty = if (isPitchingHalf) fatiguePen else getPitcherFatiguePenalty(m.oppPitcherPitches),
+            tiredPenalty = if (isPitchingHalf) fatiguePen else oppFatiguePen,
             manualBoost = manualBoost,
             isPitchingHalf = isPitchingHalf,
             random = random
@@ -968,16 +1101,21 @@ object MatchEngine {
             else -> {
                 val hitSupEdge = if (isPitchingHalf && p.role == "pitcher") ((hitSup - m.oppTeamOvr) * 0.0014).coerceIn(-0.03, 0.04) else 0.0
                 val inPlayPower = if (!isPitchingHalf && p.role == "batter") pow else m.oppTeamOvr
+                val inPlayContact = if (!isPitchingHalf && p.role == "batter") con else m.oppTeamOvr
                 val inPlayLaunch = if (!isPitchingHalf && p.role == "batter") launchAngle else inPlayPower
                 val inPlayVel = if (isPitchingHalf && p.role == "pitcher") vel else m.oppPitcherVel
                 val inPlayMove = if (isPitchingHalf && p.role == "pitcher") mov else m.oppTeamOvr
+                val inPlayStuff = if (isPitchingHalf && p.role == "pitcher") ((kStat + breaking) / 2) else m.oppTeamOvr
                 val bbProfile = generateBattedBallProfile(
                     power = inPlayPower,
                     launchAngle = inPlayLaunch,
                     pitcherVel = inPlayVel,
                     pitcherMove = inPlayMove,
                     delivery = delivery,
-                    random = random
+                    random = random,
+                    contact = inPlayContact,
+                    pitcherStuff = inPlayStuff,
+                    tiredPenalty = if (isPitchingHalf) fatiguePen else oppFatiguePen
                 )
                 val ballSpecTag = "${bbProfile.direction} ${bbProfile.ballType} (${bbProfile.exitVelocityKmh}km/h · ${bbProfile.distanceM}m)"
                 val defHand = if (isPitchingHalf) hnd else m.oppTeamOvr
@@ -1169,6 +1307,12 @@ object MatchEngine {
             }
         }
 
+        val liveSkills = evaluateLiveTriggeredSkills(
+            gameState = gameState,
+            sim = m,
+            delivery = delivery,
+            isHeroInvolved = isHeroAtPlate || (isPitchingHalf && p.role == "pitcher")
+        )
         return m.copy(
             hero = h,
             batterLog = batterLog,
@@ -1182,7 +1326,8 @@ object MatchEngine {
             ballAnimActive = animActive,
             ballAnimType = animType,
             lastSoundCue = soundCue,
-            finished = isMatchComplete(m)
+            finished = isMatchComplete(m),
+            activeTriggeredSkills = liveSkills
         )
     }
 
@@ -1247,7 +1392,11 @@ object MatchEngine {
                 h = h.copy(pitches = nextPitches, stamina = nextStam)
                 m = m.copy(myStaffPitches = m.myStaffPitches + pitchesThisAB)
 
-                val tiredPenalty = if (nextStam < 28f) 0.06 else 0.0
+                val pitStam = eff["pitchStamina"] ?: 55
+                val tiredPenalty = max(
+                    if (nextStam < 28f) 0.06 else 0.0,
+                    getPitcherFatiguePenalty(nextPitches, pitStam) * 0.65
+                )
                 val heroPitches = gameState.pitches.map { it.name }
                 lastDelivery = selectPitchDelivery(
                     pitcherVel = eff["velocity"] ?: 50,
@@ -1373,7 +1522,10 @@ object MatchEngine {
                             pitcherVel = eff["velocity"] ?: 50,
                             pitcherMove = eff["movement"] ?: 50,
                             delivery = lastDelivery,
-                            random = random
+                            random = random,
+                            contact = m.oppTeamOvr,
+                            pitcherStuff = ((eff["kRate"] ?: 50) + (eff["breaking"] ?: 50)) / 2,
+                            tiredPenalty = tiredPenalty
                         )
                         val defRes = resolveDefenseOnBattedBall(
                             profile = bbProf,
@@ -1434,11 +1586,19 @@ object MatchEngine {
                     tiredPenalty = getPitcherFatiguePenalty(m.myStaffPitches),
                     random = random
                 )
-                val edge = ((m.oppTeamOvr - m.myTeamOvr) * 0.0024 - teamDiff * 0.7).coerceIn(-0.08, 0.08)
-                val aiBb = (0.084 + edge * 0.35 + lastDelivery.ballTilt * 0.06).coerceIn(0.04, 0.15)
-                val aiK = (0.205 - edge * 0.45 + lastDelivery.whiffBonus * 0.45).coerceIn(0.11, 0.32)
-                val aiHr = ((0.023 + edge * 0.25) * lastDelivery.hrMult).coerceIn(0.006, 0.055)
-                val aiHit = (0.218 + edge * 0.60 + lastDelivery.hitQualityBonus * 0.35).coerceIn(0.13, 0.34)
+                val oppVsMyMult = computeMatchupMultiplier(m.oppTeamOvr.toDouble(), m.myTeamOvr.toDouble(), scale = 60.0)
+                val teamMult = (1.0 - teamDiff * 0.85).coerceIn(0.85, 1.15)
+                val aiNorm = normalizeOutcomeProbs(
+                    bbRaw = (0.084 + lastDelivery.ballTilt * 0.06) * oppVsMyMult * teamMult,
+                    kRaw = (0.205 + lastDelivery.whiffBonus * 0.45) / oppVsMyMult / teamMult,
+                    hrRaw = (0.023 * lastDelivery.hrMult) * oppVsMyMult * teamMult,
+                    hitRaw = (0.218 + lastDelivery.hitQualityBonus * 0.35 - lastDelivery.gbBonus * 0.10) * oppVsMyMult * teamMult,
+                    outRaw = (1.0 - 0.084 - 0.205 - 0.023 - 0.218) / (0.85 + oppVsMyMult * 0.15)
+                )
+                val aiBb = aiNorm.bb
+                val aiHr = aiNorm.hr
+                val aiHit = aiNorm.hit
+                val aiK = aiNorm.k
                 val r = random.nextDouble()
                 when {
                     r < aiBb -> {
@@ -1516,14 +1676,16 @@ object MatchEngine {
             val pitchTag = "${lastDelivery.pitchType} ${lastDelivery.speedKmh}km/h · ${lastDelivery.courseLabel}"
 
             if (isHeroBatting) {
+                val con = eff["contact"] ?: 20
                 val pow = eff["power"] ?: 20
                 val eye = eff["eye"] ?: 20
                 val spd = eff["speed"] ?: 20
                 val launch = eff["launchAngle"] ?: pow
                 val hasRisp = m.bases[1] || m.bases[2]
 
-                val reaction = eff["reaction"] ?: (eff["contact"] ?: 20)
+                val reaction = eff["reaction"] ?: con
                 val oppIsLefty = resolveOppPitcherIsLefty(m.oppTeam, m.oppPitcherPitches, m.inning, m.homeBatterIdx, random)
+                val oppFatiguePen = getPitcherFatiguePenalty(m.oppPitcherPitches)
                 val probs = computeBatterMatchupProbs(
                     eff = eff,
                     oppPitcherVel = m.oppPitcherVel,
@@ -1532,7 +1694,8 @@ object MatchEngine {
                     hasRisp = hasRisp,
                     delivery = lastDelivery,
                     battingThrowing = p.battingThrowing,
-                    oppPitcherIsLefty = oppIsLefty
+                    oppPitcherIsLefty = oppIsLefty,
+                    oppTiredPenalty = oppFatiguePen
                 )
                 val bbProb = probs.bbProb
                 val hrProb = probs.hrProb
@@ -1582,7 +1745,10 @@ object MatchEngine {
                             pitcherVel = m.oppPitcherVel,
                             pitcherMove = m.oppTeamOvr,
                             delivery = lastDelivery,
-                            random = random
+                            random = random,
+                            contact = con,
+                            pitcherStuff = m.oppPitcherVel,
+                            tiredPenalty = oppFatiguePen
                         )
                         val ballSpec = "${bbProf.direction} ${bbProf.ballType} (${bbProf.exitVelocityKmh}km/h · ${bbProf.distanceM}m)"
                         val defRes = resolveDefenseOnBattedBall(
@@ -1664,7 +1830,10 @@ object MatchEngine {
                                 pitcherVel = m.oppPitcherVel,
                                 pitcherMove = m.oppTeamOvr,
                                 delivery = lastDelivery,
-                                random = random
+                                random = random,
+                                contact = con,
+                                pitcherStuff = m.oppPitcherVel,
+                                tiredPenalty = oppFatiguePen
                             )
                             val defRes = resolveDefenseOnBattedBall(
                                 profile = bbProf,
@@ -1714,11 +1883,19 @@ object MatchEngine {
                     }
                 }
             } else {
-                val edge = ((m.myTeamOvr - m.oppTeamOvr) * 0.0024 + teamDiff * 0.7).coerceIn(-0.08, 0.08)
-                val aiBb = (0.084 + edge * 0.35 + lastDelivery.ballTilt * 0.06).coerceIn(0.04, 0.15)
-                val aiK = (0.205 - edge * 0.45 + lastDelivery.whiffBonus * 0.45).coerceIn(0.11, 0.32)
-                val aiHr = ((0.023 + edge * 0.25) * lastDelivery.hrMult).coerceIn(0.006, 0.055)
-                val aiHit = (0.218 + edge * 0.60 + lastDelivery.hitQualityBonus * 0.35).coerceIn(0.13, 0.34)
+                val myVsOppMult = computeMatchupMultiplier(m.myTeamOvr.toDouble(), m.oppTeamOvr.toDouble(), scale = 60.0)
+                val teamMult = (1.0 + teamDiff * 0.85).coerceIn(0.85, 1.15)
+                val aiNorm = normalizeOutcomeProbs(
+                    bbRaw = (0.084 + lastDelivery.ballTilt * 0.06) * myVsOppMult * teamMult,
+                    kRaw = (0.205 + lastDelivery.whiffBonus * 0.45) / myVsOppMult / teamMult,
+                    hrRaw = (0.023 * lastDelivery.hrMult) * myVsOppMult * teamMult,
+                    hitRaw = (0.218 + lastDelivery.hitQualityBonus * 0.35 - lastDelivery.gbBonus * 0.10) * myVsOppMult * teamMult,
+                    outRaw = (1.0 - 0.084 - 0.205 - 0.023 - 0.218) / (0.85 + myVsOppMult * 0.15)
+                )
+                val aiBb = aiNorm.bb
+                val aiHr = aiNorm.hr
+                val aiHit = aiNorm.hit
+                val aiK = aiNorm.k
                 val r = random.nextDouble()
                 when {
                     r < aiBb -> {
@@ -1782,6 +1959,12 @@ object MatchEngine {
             }
         }
 
+        val liveSkills = evaluateLiveTriggeredSkills(
+            gameState = gameState,
+            sim = m,
+            delivery = lastDelivery,
+            isHeroInvolved = (!isTop && p.role == "batter") || (isTop && p.role == "pitcher")
+        )
         return m.copy(
             hero = h,
             batterLog = batterLog,
@@ -1795,7 +1978,8 @@ object MatchEngine {
             ballAnimActive = animActive,
             ballAnimType = animType,
             lastSoundCue = soundCue,
-            finished = isMatchComplete(m)
+            finished = isMatchComplete(m),
+            activeTriggeredSkills = liveSkills
         )
     }
 
@@ -2011,6 +2195,8 @@ object MatchEngine {
         val updatedOvr = BaseballEngine.calculateOVR(state.copy(stats = workingStats))
         var nextIntlEvent: String? = null
         var nextPostseasonStage: String? = if (wasIntl) state.activePostseasonStage else null
+        var nextSeasonCompletedYear: Int? = state.seasonCompletedYear
+        val tournamentConfig = GameCatalog.getLeagueTournamentConfig(track.id)
         val newsList = state.newsArchive.toMutableList()
         val resultWord = when {
             isWin -> "짜릿한 승리!"
@@ -2032,23 +2218,39 @@ object MatchEngine {
 
         if (wasPostseason != null) {
             if (isWin) {
-                nextTitles.add("${state.date.year} $wasPostseason 우승 · MVP")
-                newsList.add(
-                    0,
-                    NewsArticle(
-                        category = "포스트시즌",
-                        title = "🏆 [$wasPostseason 우승] ${p.team} 정상 등극 · ${p.name} MVP 수상!",
-                        body = "${p.team}이(가) 대망의 $wasPostseason 무대를 제패했습니다! ${p.name} 선수는 시리즈 MVP 영예와 함께 명예의 전당 포인트 +1점을 획득했습니다.",
-                        dateStr = dateStr
+                val advancedStage = tournamentConfig.nextStageAfter(wasPostseason)
+                if (advancedStage != null) {
+                    nextPostseasonStage = advancedStage
+                    newsList.add(
+                        0,
+                        NewsArticle(
+                            category = "포스트시즌",
+                            title = "🔥 [$wasPostseason 돌파!] ${p.team}, 대망의 $advancedStage 진출!",
+                            body = "${p.team}이(가) $wasPostseason 승리를 거두며 다음 라운드($advancedStage)로 진출했습니다!",
+                            dateStr = dateStr
+                        )
                     )
-                )
+                } else {
+                    nextTitles.add("${state.date.year} $wasPostseason 우승 · MVP")
+                    nextSeasonCompletedYear = state.date.year
+                    newsList.add(
+                        0,
+                        NewsArticle(
+                            category = "포스트시즌",
+                            title = "🏆 [$wasPostseason 우승] ${p.team} 정상 등극 · ${p.name} MVP 수상!",
+                            body = "${p.team}이(가) 대망의 $wasPostseason 무대를 제패했습니다! ${p.name} 선수는 시리즈 MVP 영예와 함께 명예의 전당 포인트 +1점을 획득했습니다.",
+                            dateStr = dateStr
+                        )
+                    )
+                }
             } else {
+                nextSeasonCompletedYear = state.date.year
                 newsList.add(
                     0,
                     NewsArticle(
                         category = "포스트시즌",
-                        title = "🔥 [$wasPostseason 종료] ${p.team}, 치열한 승부 끝 준우승",
-                        body = "${p.team}의 $wasPostseason 도전이 막을 내렸습니다. 다음 시즌 더 강한 모습으로 복귀를 다짐합니다.",
+                        title = "🔥 [$wasPostseason 종료] ${p.team}, 치열한 승부 끝 시즌 마감",
+                        body = "${p.team}의 $wasPostseason 도전이 막을 내렸습니다. 스토브리그 및 다음 시즌을 준비합니다.",
                         dateStr = dateStr
                     )
                 )
@@ -2083,25 +2285,34 @@ object MatchEngine {
                         dateStr = dateStr
                     )
                 )
-            } else if (wasPostseason == null && nextPostseasonStage == null) {
-                val triggeredStage = when {
-                    p.leagueIdx <= 2 && gamesDone == 10 -> "전국고교야구 결승"
-                    p.leagueIdx in 3..4 && gamesDone > 0 && gamesDone % 12 == 0 -> "한국시리즈"
-                    p.leagueIdx == 5 && gamesDone > 0 && gamesDone % 12 == 0 -> "일본시리즈"
-                    p.leagueIdx in 6..7 && gamesDone > 0 && gamesDone % 12 == 0 -> "월드시리즈"
-                    else -> null
-                }
-                if (triggeredStage != null) {
-                    nextPostseasonStage = triggeredStage
-                    newsList.add(
-                        0,
-                        NewsArticle(
-                            category = "포스트시즌",
-                            title = "🔥 [포스트시즌 진출] ${p.team}, 대망의 $triggeredStage 돌입!",
-                            body = "정규 라운드 순위 경쟁을 돌파한 ${p.team}이(가) $triggeredStage 단기전 우승에 도전합니다!",
-                            dateStr = dateStr
+            } else if (wasPostseason == null && nextPostseasonStage == null && nextSeasonCompletedYear != state.date.year) {
+                if (gamesDone >= tournamentConfig.regularGames) {
+                    val standingIdx = updatedStandings.indexOfFirst { it.teamName == p.team }
+                    val teamRank = if (standingIdx >= 0) standingIdx + 1 else 1
+                    if (teamRank <= tournamentConfig.topRankCut) {
+                        val triggeredStage = tournamentConfig.stageForSeed(teamRank)
+                        nextPostseasonStage = triggeredStage
+                        newsList.add(
+                            0,
+                            NewsArticle(
+                                category = "포스트시즌",
+                                title = "🔥 [포스트시즌 진출] ${p.team} (정규 ${teamRank}위), 대망의 $triggeredStage 돌입!",
+                                body = "정규시즌 ${teamRank}위 상위권 자격으로 ${p.team}이(가) $triggeredStage 단기전 우승에 도전합니다!",
+                                dateStr = dateStr
+                            )
                         )
-                    )
+                    } else {
+                        nextSeasonCompletedYear = state.date.year
+                        newsList.add(
+                            0,
+                            NewsArticle(
+                                category = "정규시즌 종료",
+                                title = "📊 [정규시즌 종료] ${p.team}, 리그 ${teamRank}위로 시즌 마감",
+                                body = "포스트시즌 진출권(${tournamentConfig.topRankCut}위 이내) 진입에 아쉽게 실패하며 정규 일정을 마감했습니다. 곧 드래프트·FA 시장이 열립니다.",
+                                dateStr = dateStr
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -2114,6 +2325,10 @@ object MatchEngine {
         val nextDateNote = when {
             nextIntlEvent != null -> "${state.date.month}/${min(30, state.date.day + 6)} · 🇰🇷 $nextIntlEvent"
             nextPostseasonStage != null -> "${state.date.month}/${min(30, state.date.day + 6)} · 🏆 $nextPostseasonStage"
+            nextSeasonCompletedYear == state.date.year && state.pendingContract != null ->
+                "${state.date.month}/${min(30, state.date.day + 6)} · ✍️ ${state.pendingContract.effectiveYear}년 ${state.pendingContract.team} 합류 대기"
+            nextSeasonCompletedYear == state.date.year ->
+                "${state.date.month}/${min(30, state.date.day + 6)} · 비시즌(드래프트·이적 대기)"
             else -> "${state.date.month}/${min(30, state.date.day + 6)} · 정규전"
         }
         val latestHeadline = newsList.firstOrNull()?.title ?: matchTitle
@@ -2336,6 +2551,7 @@ object MatchEngine {
             pitcherRestDays = nextPitcherRestDays,
             activeIntlEvent = nextIntlEvent,
             activePostseasonStage = nextPostseasonStage,
+            seasonCompletedYear = nextSeasonCompletedYear,
             goldMedals = nextGoldMedals,
             hofScore = state.hofScore + hofDelta,
             titles = nextTitles,
@@ -2464,7 +2680,8 @@ object MatchEngine {
         hasRisp: Boolean = false,
         delivery: PitchDelivery? = null,
         battingThrowing: String = "우투우타",
-        oppPitcherIsLefty: Boolean = false
+        oppPitcherIsLefty: Boolean = false,
+        oppTiredPenalty: Double = 0.0
     ): BatterMatchupProbs {
         val con = eff["contact"] ?: 20
         val pow = eff["power"] ?: 20
@@ -2477,14 +2694,14 @@ object MatchEngine {
         val vsPlatoon = computePlatoonAdjustedVsScore(eff, battingThrowing, oppPitcherIsLefty)
         val rispBonus = if (hasRisp) ((clutch - 45.0) * 0.08).coerceIn(-1.5, 4.5) else 0.0
         val myBatScore = con * 0.33 + pow * 0.24 + eye * 0.16 + patience * 0.06 + reaction * 0.06 + vsPlatoon * 0.06 + clutch * 0.09 + rispBonus
-        val oppPitScore = oppPitcherVel * 0.50 + oppPitcherCtrl * 0.50
+        val oppPitScore = (oppPitcherVel * 0.50 + oppPitcherCtrl * 0.50) * (1.0 - oppTiredPenalty * 0.42)
         val delta = myBatScore - oppPitScore
 
         // 내 능력치(A) vs 상대 능력치(B) 1.0 기준 보정 배율 (0.65 ~ 1.45배 상한선 적용)
         val overallMult = computeMatchupMultiplier(myBatScore, oppPitScore, scale = 60.0)
-        val eyeMult = computeMatchupMultiplier(eye * 0.72 + patience * 0.28, oppPitcherCtrl.toDouble(), scale = 60.0)
-        val powMult = computeMatchupMultiplier(pow * 0.75 + launch * 0.25, oppPitcherVel.toDouble(), scale = 60.0)
-        val conMult = computeMatchupMultiplier(con * 0.72 + reaction * 0.28, oppPitcherVel.toDouble(), scale = 60.0)
+        val eyeMult = computeMatchupMultiplier(eye * 0.72 + patience * 0.28, oppPitcherCtrl * (1.0 - oppTiredPenalty * 0.45), scale = 60.0)
+        val powMult = computeMatchupMultiplier(pow * 0.75 + launch * 0.25, oppPitcherVel * (1.0 - oppTiredPenalty * 0.35), scale = 60.0)
+        val conMult = computeMatchupMultiplier(con * 0.72 + reaction * 0.28, oppPitcherVel * (1.0 - oppTiredPenalty * 0.35), scale = 60.0)
 
         val powRatio = ((pow - 20) / 80.0).coerceIn(0.0, 1.35)
         val spdRatio = ((spd - 20) / 80.0).coerceIn(0.0, 1.35)
@@ -2498,7 +2715,7 @@ object MatchEngine {
         val dDoubleMult = delivery?.doubleMult ?: 1.0
         val dTripleMult = delivery?.tripleMult ?: 1.0
 
-        val formMult = (1.0 + formBonus * 0.85).coerceIn(0.85, 1.18)
+        val formMult = (1.0 + formBonus * 0.85 + oppTiredPenalty * 0.35).coerceIn(0.85, 1.22)
         val bbRaw = (0.084 + dBallTilt * 0.06) * eyeMult * formMult
         val hrRaw = 0.025 * powMult * dHrMult * formMult
         val hitRaw = (0.222 + dHitQual * 0.35 - dGb * 0.10) * overallMult * formMult
@@ -2542,8 +2759,10 @@ object MatchEngine {
         val gbStat = eff["gbRate"] ?: mov
         val hrSup = eff["hrSuppress"] ?: 20
         val hitSup = eff["hitSuppress"] ?: ((mov + ctrl) / 2)
+        val pitStam = eff["pitchStamina"] ?: 55
         val handEdge = computePitcherHandednessEdge(battingThrowing)
-        val myPitScore = vel * 0.28 + ctrl * 0.24 + kStat * 0.17 + mov * 0.13 + breaking * 0.08 + pitchCtrl * 0.05 + gbStat * 0.05 + handEdge
+        val stamFactor = ((pitStam - 55) * 0.04).coerceIn(-1.5, 2.0)
+        val myPitScore = vel * 0.28 + ctrl * 0.24 + kStat * 0.17 + mov * 0.13 + breaking * 0.08 + pitchCtrl * 0.05 + gbStat * 0.05 + handEdge + stamFactor
         val oppBatScore = oppTeamOvr.toDouble()
         val delta = myPitScore - oppBatScore
 
@@ -2589,9 +2808,11 @@ object MatchEngine {
         )
     }
 
-    fun getPitcherFatiguePenalty(pitchCount: Int): Double {
-        if (pitchCount <= 75) return 0.0
-        return min(0.22, (pitchCount - 75) * 0.0045)
+    fun getPitcherFatiguePenalty(pitchCount: Int, pitchStamina: Int = 55): Double {
+        val threshold = (75 + ((pitchStamina - 55) * 0.35).roundToInt()).coerceIn(60, 95)
+        if (pitchCount <= threshold) return 0.0
+        val decayRate = (0.0045 * (1.0 - (pitchStamina - 55) * 0.006)).coerceIn(0.0028, 0.0060)
+        return min(0.22, (pitchCount - threshold) * decayRate)
     }
 
     private fun computeFameRank(fp: Int): String = when {

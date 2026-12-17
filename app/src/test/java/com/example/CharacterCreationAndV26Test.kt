@@ -319,4 +319,55 @@ class CharacterCreationAndV26Test {
         assertTrue("Switch hitter should always keep positive bonus", switchVsL > 60.0 && switchVsR > 60.0)
         assertTrue("우투좌타 should perform better vs RHP than vs LHP", leftBatVsR > leftBatVsL)
     }
+
+    @Test
+    fun skillTriggerCategoriesAndLiveMatchEvaluationWork() {
+        val alwaysSkill = com.example.data.OwnedSkill(id = "always", name = "타격감각", grade = "골드", type = "action", stat = "contact", value = 5, condition = "타격 시 상시 발동", uid = "s1", icon = "bat_hit", equipped = true)
+        val situationSkill = com.example.data.OwnedSkill(id = "sit", name = "클러치 히터", grade = "플래티넘", type = "action", stat = "clutch", value = 7, condition = "득점권 주자 시 발동", uid = "s2", icon = "clutch", equipped = true)
+        val courseSkill = com.example.data.OwnedSkill(id = "crs", name = "라이징 패스트볼", grade = "레전드", type = "action", stat = "velocity", value = 9, condition = "하이 패스트볼 코스 구사 시", uid = "s3", icon = "fireball", equipped = true)
+        val matchupSkill = com.example.data.OwnedSkill(id = "mch", name = "좌투수 킬러", grade = "실버", type = "action", stat = "vsLHP", value = 4, condition = "좌완 투수 상대 시 발동", uid = "s4", icon = "shield", equipped = true)
+
+        assertEquals(GameCatalog.SkillTriggerCategory.ALWAYS, GameCatalog.resolveSkillTriggerCategory(alwaysSkill))
+        assertEquals("diamond", GameCatalog.resolveSkillTriggerCategory(alwaysSkill).motif)
+        assertEquals(GameCatalog.SkillTriggerCategory.SITUATION, GameCatalog.resolveSkillTriggerCategory(situationSkill))
+        assertEquals("bat", GameCatalog.resolveSkillTriggerCategory(situationSkill).motif)
+        assertEquals(GameCatalog.SkillTriggerCategory.COURSE_PITCH, GameCatalog.resolveSkillTriggerCategory(courseSkill))
+        assertEquals("seam", GameCatalog.resolveSkillTriggerCategory(courseSkill).motif)
+        assertEquals(GameCatalog.SkillTriggerCategory.MATCHUP, GameCatalog.resolveSkillTriggerCategory(matchupSkill))
+        assertEquals("shield", GameCatalog.resolveSkillTriggerCategory(matchupSkill).motif)
+
+        val baseState = BaseballEngine.createDefaultState(role = "batter", random = Random(99)).copy(
+            skills = listOf(alwaysSkill, situationSkill, courseSkill, matchupSkill)
+        )
+        val sim = com.example.data.MatchSimState(
+            inning = 8,
+            isBottom = true,
+            bases = listOf(false, true, false),
+            oppTeam = "두산",
+            myTeam = "LG",
+            oppPitcherName = "투수",
+            lastPitchType = "슬라이더",
+            lastPitchZoneIdx = 2
+        )
+        val live = com.example.engine.MatchEngine.evaluateLiveTriggeredSkills(
+            gameState = baseState,
+            sim = sim,
+            delivery = null,
+            isHeroInvolved = true
+        )
+        assertEquals(4, live.size)
+        assertTrue(live.first { it.uid == "s1" }.isActivatedNow)
+        assertTrue(live.first { it.uid == "s2" }.isActivatedNow)
+        assertTrue(live.first { it.uid == "s3" }.isActivatedNow)
+    }
+
+    @Test
+    fun clubHudPaletteDerivesConsistentReadableThemeColors() {
+        listOf("KIA", "두산", "LA", "소프트뱅크", "대한민국 대표팀").forEach { team ->
+            val palette = com.example.ui.components.buildClubHudPalette(team)
+            assertEquals(team, palette.teamName)
+            assertTrue("Rim color should have strong visibility", palette.rimBright.alpha == 1f)
+            assertTrue("Surface bottom should remain dark for HUD legibility", palette.surfaceBottom.red < 0.25f && palette.surfaceBottom.green < 0.25f)
+        }
+    }
 }

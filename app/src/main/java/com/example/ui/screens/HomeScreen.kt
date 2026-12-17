@@ -35,12 +35,14 @@ import com.example.engine.BaseballEngine
 import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.CrestVariant
 import com.example.ui.components.HeroRoomCanvas
+import com.example.ui.components.HudActionIcon3D
 import com.example.ui.components.MatchBadgeIcon3DCanvas
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.RadarChart
 import com.example.ui.components.SportsEmblemCrestCanvas
 import com.example.ui.components.Surface3D
 import com.example.ui.components.TrainingIcon3DCanvas
+import com.example.ui.components.rememberClubHudPalette
 import com.example.ui.theme.*
 import java.util.Locale
 
@@ -87,6 +89,7 @@ fun HomeScreen(
     }
     val activeClubTeam = if (state.activeIntlEvent != null) "대한민국 대표팀" else p.team
     val brand = remember(activeClubTeam) { GameCatalog.getTeamBrand(activeClubTeam) }
+    val clubPalette = rememberClubHudPalette(activeClubTeam)
     val isAmateur = BaseballEngine.isAmateurLeague(state)
     val isInjured = state.injuryWeeks > 0
     val scheduleTrackPrefix = when {
@@ -260,26 +263,62 @@ fun HomeScreen(
                             }
                         }
 
-                        Surface3D(
-                            modifier = Modifier.testTag("home_money_pill"),
-                            cornerRadius = 18.dp,
-                            topColor = Color(0xFF1B202E),
-                            bottomColor = Color(0xFF0A0D14),
-                            borderColor = Color(0x33FFFFFF),
-                            lipColor = Color(0xFF040508),
-                            lipDepth = 2.dp,
-                            elevation = 5.dp
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Text(
-                                text = "🪙 ${GameCatalog.formatNumber(r.money)}",
-                                color = AccentGold,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = JetBrainsMonoFamily,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
-                            )
+                            Surface3D(
+                                onClick = onToggleSound,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("home_sound_toggle"),
+                                cornerRadius = 16.dp,
+                                topColor = clubPalette.panelTop,
+                                bottomColor = clubPalette.panelBottom,
+                                borderColor = if (state.soundEnabled) AccentLime.copy(alpha = 0.65f) else BorderColor,
+                                lipColor = clubPalette.lipShadow,
+                                lipDepth = 2.dp,
+                                elevation = 4.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    HudActionIcon3D(
+                                        kind = if (state.soundEnabled) "sound_on" else "sound_off",
+                                        tint = if (state.soundEnabled) AccentLime else TextMuted,
+                                        size = 13.dp,
+                                        active = state.soundEnabled
+                                    )
+                                }
+                            }
+                            Surface3D(
+                                modifier = Modifier.testTag("home_money_pill"),
+                                cornerRadius = 18.dp,
+                                topColor = clubPalette.panelTop,
+                                bottomColor = clubPalette.panelBottom,
+                                borderColor = clubPalette.borderAccent.copy(alpha = 0.45f),
+                                lipColor = clubPalette.lipShadow,
+                                lipDepth = 2.dp,
+                                elevation = 5.dp
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    HudActionIcon3D(kind = "coin", tint = AccentGold, size = 12.dp)
+                                    Text(
+                                        text = GameCatalog.formatNumber(r.money),
+                                        color = AccentGold,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = JetBrainsMonoFamily,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -623,10 +662,10 @@ fun HomeScreen(
             }
             Surface3D(
                 cornerRadius = 11.dp,
-                topColor = Color(0xFF1E2332),
-                bottomColor = Color(0xFF10131C),
-                borderColor = BorderColor,
-                lipColor = Color(0xFF05070B),
+                topColor = clubPalette.surfaceTop,
+                bottomColor = clubPalette.surfaceBottom,
+                borderColor = clubPalette.borderAccent.copy(alpha = 0.6f),
+                lipColor = clubPalette.lipShadow,
                 lipDepth = 3.dp,
                 elevation = 5.dp,
                 metallicStitch = true,
@@ -645,8 +684,9 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            HudActionIcon3D(kind = "recover", tint = AccentEmerald, size = 14.dp)
                             Text(
-                                text = "🔋 선수 컨디션 리포트 (OVR $ovr)",
+                                text = "선수 컨디션 리포트 (OVR $ovr)",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Black,
                                 color = Color.White
@@ -848,6 +888,25 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
+                state.pendingContract?.let { pc ->
+                    Surface3D(
+                        cornerRadius = 7.dp,
+                        topColor = Color(0xFF1F2D14),
+                        bottomColor = Color(0xFF101909),
+                        borderColor = AccentLime.copy(alpha = 0.78f),
+                        lipColor = Color(0xFF060B04),
+                        lipDepth = 2.dp,
+                        elevation = 3.dp
+                    ) {
+                        Text(
+                            text = "✍️ ${pc.effectiveYear}년 ${pc.team} 합류 대기",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Black,
+                            color = AccentLime,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
                 if (state.mode == "PLAYER" && p.age >= 38) {
                     Surface3D(
                         cornerRadius = 7.dp,
@@ -947,7 +1006,13 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text("NEWS", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = TextSecondary)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            HudActionIcon3D(kind = "news", tint = AccentCyan, size = 11.dp)
+                            Text("NEWS", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = TextSecondary)
+                        }
                         Spacer(Modifier.height(1.dp))
                         Text(
                             text = state.newsHeadline,
@@ -978,14 +1043,14 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text("↻", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFC084FC))
+                        HudActionIcon3D(kind = "reroll", tint = Color(0xFFC084FC), size = 14.dp)
                         Text("${r.rerollLeft}", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFC084FC))
                     }
                 }
             }
         }
 
-        // 4. 훈련 4종 카드 리스트 (세로 높이 10% 확대 + Lv.1~10 랜덤 경험치 바 + 3D 벡터 아이콘)
+        // 4. 훈련 4종 카드 리스트 (세로 높이 +15% 확대 + Lv.1~20 랜덤 경험치 바 + 3D 벡터 아이콘)
         itemsIndexed(state.currentTrainings) { index, tr ->
             val isHeal = tr.hpDelta > 0
             val iconKind = when {
@@ -1028,8 +1093,8 @@ fun HomeScreen(
             Surface3D(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 1.dp)
-                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                    .heightIn(min = 56.dp)
                     .testTag("train_card_$index"),
                 cornerRadius = 10.dp,
                 topColor = cardTopCol,
@@ -1045,7 +1110,7 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

@@ -40,11 +40,23 @@ fun MatchSimulationModal(
     onToggleAutoPlay: () -> Unit,
     onSetSpeed: (Int) -> Unit,
     onSkipToEnd: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onManualPlay: (String) -> Unit = {},
+    onToggleSound: () -> Unit = {}
 ) {
+    val clubPalette = rememberClubHudPalette(sim.myTeam)
+    var inspectedMatchSkill by remember { mutableStateOf<TriggeredSkillInfo?>(null) }
+    inspectedMatchSkill?.let { info ->
+        SkillCardTooltipDialog(
+            info = info,
+            isEquipped = true,
+            onDismiss = { inspectedMatchSkill = null }
+        )
+    }
+
     FullScreenModalOverlay(backgroundColor = Color(0xF5050608)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Compact Header
+            // Compact Header with Club HUD Styling & Sound Toggle
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -59,7 +71,13 @@ fun MatchSimulationModal(
                 ) {
                     ClubLogoBadge(teamName = sim.oppTeam, size = 24.dp, variant = CrestVariant.SCOREBOARD)
                     Column(modifier = Modifier.weight(1f, fill = false)) {
-                        Text(sim.leagueName, fontSize = 8.sp, lineHeight = 9.5.sp, color = AccentLime, fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = sim.leagueName,
+                            fontSize = 8.sp,
+                            lineHeight = 9.5.sp,
+                            color = clubPalette.rimBright,
+                            fontWeight = FontWeight.ExtraBold
+                        )
                         Text(
                             text = "${sim.oppTeam} vs ${sim.myTeam}",
                             fontSize = 11.5.sp,
@@ -72,28 +90,57 @@ fun MatchSimulationModal(
                     }
                     ClubLogoBadge(teamName = sim.myTeam, size = 24.dp, variant = CrestVariant.SCOREBOARD)
                 }
-                Surface3D(
-                    cornerRadius = 6.dp,
-                    topColor = Color(0xFF1A2233),
-                    bottomColor = Color(0xFF0D1119),
-                    borderColor = AccentCyan.copy(alpha = 0.55f),
-                    lipDepth = 1.5.dp,
-                    elevation = 2.dp
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = "동기 ${state.resources.motivation}% · 컨디션 ${state.resources.condition}%",
-                        fontSize = 8.sp,
-                        fontFamily = NumericFontFamily,
-                        color = AccentCyan,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Surface3D(
+                        onClick = onToggleSound,
+                        cornerRadius = 6.dp,
+                        topColor = clubPalette.panelTop,
+                        bottomColor = clubPalette.panelBottom,
+                        borderColor = if (state.soundEnabled) AccentLime.copy(alpha = 0.7f) else BorderColor,
+                        lipDepth = 1.dp,
+                        elevation = 2.dp,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("match_sound_toggle")
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            HudActionIcon3D(
+                                kind = if (state.soundEnabled) "sound_on" else "sound_off",
+                                tint = if (state.soundEnabled) AccentLime else TextMuted,
+                                size = 13.dp,
+                                active = state.soundEnabled
+                            )
+                        }
+                    }
+                    Surface3D(
+                        cornerRadius = 6.dp,
+                        topColor = clubPalette.panelTop,
+                        bottomColor = clubPalette.panelBottom,
+                        borderColor = clubPalette.borderAccent.copy(alpha = 0.65f),
+                        lipDepth = 1.5.dp,
+                        elevation = 2.dp
+                    ) {
+                        Text(
+                            text = "동기 ${state.resources.motivation}% · 컨디션 ${state.resources.condition}%",
+                            fontSize = 8.sp,
+                            fontFamily = NumericFontFamily,
+                            color = AccentCyan,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
             }
 
-            // Adaptive Broadcast Body (compact top scoreboard + full team lineups always visible + live text broadcast)
+            // Adaptive Broadcast Body
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -109,16 +156,24 @@ fun MatchSimulationModal(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        InningLinescoreTable(sim)
-                        WinProbabilityAndBsoHud(sim = sim, state = state)
+                        InningLinescoreTable(sim = sim, clubPalette = clubPalette)
+                        WinProbabilityAndBsoHud(sim = sim, state = state, clubPalette = clubPalette)
+                        LiveTriggeredSkillsBar(
+                            skills = sim.activeTriggeredSkills,
+                            clubPalette = clubPalette,
+                            onInspectSkill = { inspectedMatchSkill = it }
+                        )
                         MatchLineupSplitPanel(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
+                            equippedSkills = sim.activeTriggeredSkills,
+                            clubPalette = clubPalette,
                             modifier = Modifier.fillMaxWidth()
                         )
                         TextBroadcastSection(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
+                            clubPalette = clubPalette,
                             modifier = Modifier.fillMaxWidth().height(110.dp)
                         )
                     }
@@ -127,16 +182,24 @@ fun MatchSimulationModal(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        InningLinescoreTable(sim)
-                        WinProbabilityAndBsoHud(sim = sim, state = state)
+                        InningLinescoreTable(sim = sim, clubPalette = clubPalette)
+                        WinProbabilityAndBsoHud(sim = sim, state = state, clubPalette = clubPalette)
+                        LiveTriggeredSkillsBar(
+                            skills = sim.activeTriggeredSkills,
+                            clubPalette = clubPalette,
+                            onInspectSkill = { inspectedMatchSkill = it }
+                        )
                         MatchLineupSplitPanel(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
+                            equippedSkills = sim.activeTriggeredSkills,
+                            clubPalette = clubPalette,
                             modifier = Modifier.fillMaxWidth()
                         )
                         TextBroadcastSection(
                             sim = sim,
                             isPitcherRole = isPitcherRole,
+                            clubPalette = clubPalette,
                             modifier = Modifier.fillMaxWidth().weight(1f)
                         )
                     }
@@ -144,13 +207,13 @@ fun MatchSimulationModal(
             }
 
             // Dedicated Sticky Footer (always pinned and visible above system navigation bar)
-            HorizontalDivider(color = BorderColor, modifier = Modifier.padding(top = 2.dp))
+            HorizontalDivider(color = clubPalette.borderAccent.copy(alpha = 0.5f), modifier = Modifier.padding(top = 2.dp))
             Surface3D(
                 cornerRadius = 10.dp,
-                topColor = Color(0xFF131926),
-                bottomColor = Color(0xFF080B12),
-                borderColor = BorderColor,
-                lipColor = Color(0xFF04060A),
+                topColor = clubPalette.surfaceTop,
+                bottomColor = clubPalette.surfaceBottom,
+                borderColor = clubPalette.borderAccent.copy(alpha = 0.6f),
+                lipColor = clubPalette.lipShadow,
                 lipDepth = 2.dp,
                 elevation = 5.dp,
                 modifier = Modifier.fillMaxWidth()
@@ -227,6 +290,8 @@ fun MatchSimulationModal(
                             sim = sim,
                             simSpeed = simSpeed,
                             isBatter = state.player.role == "batter",
+                            clubPalette = clubPalette,
+                            onManualPlay = onManualPlay,
                             onSetSpeed = onSetSpeed,
                             onToggleAutoPlay = onToggleAutoPlay,
                             onSkipToEnd = onSkipToEnd

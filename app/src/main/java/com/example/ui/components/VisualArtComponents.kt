@@ -1,10 +1,17 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -15,13 +22,22 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.R
 import com.example.data.GameCatalog
 import com.example.data.OwnedSkill
+import com.example.data.TriggeredSkillInfo
 import com.example.ui.theme.*
 import kotlin.math.PI
 import kotlin.math.cos
@@ -63,73 +79,105 @@ private fun gradePalette(grade: String): Pair<Color, Color> = when (grade) {
 fun SkillCardArtCanvas(
     grade: String,
     iconType: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    motif: String = "diamond"
 ) {
     val (cLight, cDark) = gradePalette(grade)
     val textMeasurer = rememberTextMeasurer()
 
-    Canvas(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(skillBannerBrush(grade))
     ) {
-        val w = size.width
-        val h = size.height
-        val cx = w * 0.5f
-        val cy = h * 0.52f
-
-        // 3D Studio Radial Spotlight & Perspective Floor Grid
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(cLight.copy(alpha = 0.45f), cDark.copy(alpha = 0.16f), Color.Transparent),
-                center = Offset(cx, cy),
-                radius = w * 0.50f
-            )
+        Image(
+            painter = painterResource(id = R.drawable.img_skill_card_backdrop_1797461949487),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(0.30f)
         )
-        for (gx in 1..3) {
-            val px = w * (gx / 4f)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.52f
+
+            // Grade-tinted dark scrim + 3D Studio Radial Spotlight
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(cDark.copy(alpha = 0.42f), Color(0x8A070A12))
+                )
+            )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(cLight.copy(alpha = 0.48f), cDark.copy(alpha = 0.18f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = w * 0.54f
+                )
+            )
+            // Baseball diamond corner markers & seam arcs
+            drawArc(
+                color = AccentRed.copy(alpha = 0.34f),
+                startAngle = -55f,
+                sweepAngle = 110f,
+                useCenter = false,
+                topLeft = Offset(-w * 0.14f, h * 0.12f),
+                size = Size(w * 0.28f, h * 0.76f),
+                style = Stroke(width = 1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f), 0f))
+            )
+            drawArc(
+                color = AccentRed.copy(alpha = 0.34f),
+                startAngle = 125f,
+                sweepAngle = 110f,
+                useCenter = false,
+                topLeft = Offset(w * 0.86f, h * 0.12f),
+                size = Size(w * 0.28f, h * 0.76f),
+                style = Stroke(width = 1.6f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f), 0f))
+            )
             drawLine(
-                color = Color.White.copy(alpha = 0.05f),
-                start = Offset(cx + (px - cx) * 0.65f, 0f),
-                end = Offset(px, h),
-                strokeWidth = 1f
+                color = cLight.copy(alpha = 0.28f),
+                start = Offset(0f, h * 0.88f),
+                end = Offset(w, h * 0.14f),
+                strokeWidth = 2.6f
             )
-        }
-        drawLine(
-            color = cLight.copy(alpha = 0.24f),
-            start = Offset(0f, h * 0.88f),
-            end = Offset(w, h * 0.14f),
-            strokeWidth = 2.6f
-        )
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent, Color.Black.copy(alpha = 0.36f)),
-                start = Offset(0f, 0f),
-                end = Offset(w, h)
+            // Metallic outer bevel & embossed corner rivets
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.58f), cLight.copy(alpha = 0.78f), cDark)
+                ),
+                topLeft = Offset(1.5f, 1.5f),
+                size = Size((w - 3f).coerceAtLeast(4f), (h - 3f).coerceAtLeast(4f)),
+                style = Stroke(width = 2.2f)
             )
-        )
-        drawRect(
-            color = cLight.copy(alpha = 0.58f),
-            topLeft = Offset(1.5f, 1.5f),
-            size = Size(w - 3f, h - 3f),
-            style = Stroke(width = 2.0f)
-        )
-        drawRect(
-            color = Color.White.copy(alpha = 0.30f),
-            topLeft = Offset(4.5f, 4.5f),
-            size = Size((w - 9f).coerceAtLeast(4f), (h - 9f).coerceAtLeast(4f)),
-            style = Stroke(
-                width = 1.2f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)
+            drawRect(
+                color = Color.White.copy(alpha = 0.26f),
+                topLeft = Offset(4.5f, 4.5f),
+                size = Size((w - 9f).coerceAtLeast(4f), (h - 9f).coerceAtLeast(4f)),
+                style = Stroke(
+                    width = 1.1f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f)
+                )
             )
-        )
+            // Subtle trigger-motif watermark at center-bottom
+            if (motif == "diamond") {
+                val dPath = Path().apply {
+                    moveTo(cx, h * 0.16f)
+                    lineTo(cx + h * 0.36f, cy)
+                    lineTo(cx, h * 0.86f)
+                    lineTo(cx - h * 0.36f, cy)
+                    close()
+                }
+                drawPath(dPath, color = cLight.copy(alpha = 0.14f), style = Stroke(width = 1.6f))
+            }
 
-        // Contact floor shadow under emblem
-        drawOval(
-            color = Color(0x9904060B),
-            topLeft = Offset(cx - h * 0.28f, h * 0.80f),
-            size = Size(h * 0.56f, h * 0.12f)
-        )
+            // Contact floor shadow under emblem
+            drawOval(
+                color = Color(0x9904060B),
+                topLeft = Offset(cx - h * 0.28f, h * 0.80f),
+                size = Size(h * 0.56f, h * 0.12f)
+            )
 
         when (iconType) {
             "fireball", "flame" -> {
@@ -326,6 +374,7 @@ fun SkillCardArtCanvas(
                 drawPath(star, brush = Brush.verticalGradient(listOf(Color.White, cLight, cDark)))
                 drawPath(star, color = Color.White, style = Stroke(width = 1.5f))
             }
+        }
         }
     }
 }
@@ -549,22 +598,35 @@ fun FacilityArtCanvas(
 ) {
     val accents = listOf(AccentCyan, AccentLime, GradeSS, GradeS, GradeB, AccentSky, AccentTeal, AccentGold, AccentIndigo, AccentRose)
     val c = accents[index % accents.size]
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        val cx = w * 0.5f
-        val cy = h * 0.52f
+    val bgRes = when (index % 4) {
+        0 -> R.drawable.img_facility_batting_cage_1797461950514
+        1 -> R.drawable.img_facility_pitching_lab_1797461950205
+        2 -> R.drawable.img_facility_strength_gym_1797461950255
+        else -> R.drawable.img_facility_agility_track_1797461950859
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = bgRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().alpha(0.36f)
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w * 0.5f
+            val cy = h * 0.52f
 
-        drawRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF182235), Color(0xFF0A0E17)))
-        )
-        drawRect(
-            brush = Brush.radialGradient(
-                colors = listOf(c.copy(alpha = 0.26f), Color.Transparent),
-                center = Offset(cx, cy * 0.85f),
-                radius = w * 0.45f
+            drawRect(
+                brush = Brush.verticalGradient(listOf(Color(0x99182235), Color(0xCC0A0E17)))
             )
-        )
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(c.copy(alpha = 0.26f), Color.Transparent),
+                    center = Offset(cx, cy * 0.85f),
+                    radius = w * 0.45f
+                )
+            )
         drawRect(
             color = c.copy(alpha = 0.42f),
             topLeft = Offset(1.5f, 1.5f),
@@ -668,6 +730,7 @@ fun FacilityArtCanvas(
                 drawRect(color = c.copy(alpha = 0.78f), topLeft = Offset(cx - w * 0.06f, h * 0.42f), size = Size(w * 0.12f, h * 0.40f))
                 drawCircle(color = GradeSS, radius = h * 0.08f, center = Offset(cx, h * 0.28f))
             }
+        }
         }
     }
 }
@@ -880,3 +943,321 @@ fun BondAvatarCanvas(
         )
     }
 }
+
+@Composable
+fun SkillTriggerBadge(
+    triggerLabel: String,
+    motif: String,
+    activeNow: Boolean = false,
+    compact: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val badgeColor = when (triggerLabel) {
+        "상시" -> Color(0xFF10B981)
+        "상황" -> Color(0xFFF59E0B)
+        "코스/구종" -> Color(0xFF38BDF8)
+        else -> Color(0xFFE879F9)
+    }
+    Surface3D(
+        cornerRadius = if (compact) 4.dp else 5.dp,
+        topColor = if (activeNow) badgeColor.copy(alpha = 0.34f) else Color(0xDD131A27),
+        bottomColor = Color(0xEE080B12),
+        borderColor = if (activeNow) badgeColor else badgeColor.copy(alpha = 0.72f),
+        lipDepth = if (compact) 0.5.dp else 1.dp,
+        elevation = if (activeNow) 3.dp else 1.dp,
+        glowColor = if (activeNow) badgeColor else null,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact) 3.dp else 5.dp,
+                vertical = if (compact) 1.dp else 2.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            SkillMotifIcon3D(
+                motif = motif,
+                primary = badgeColor,
+                size = if (compact) 9.dp else 11.dp
+            )
+            Text(
+                text = triggerLabel,
+                fontSize = if (compact) 6.8.sp else 8.sp,
+                lineHeight = if (compact) 8.sp else 9.5.sp,
+                fontWeight = FontWeight.Black,
+                color = if (activeNow) Color.White else badgeColor,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
+fun FacilityTierVisualCanvas(
+    facilityKey: String,
+    level: Int,
+    clubPalette: ClubHudPalette? = null,
+    modifier: Modifier = Modifier
+) {
+    val safeLv = level.coerceIn(1, 5)
+    val bgRes = when (facilityKey) {
+        "batting" -> R.drawable.img_facility_batting_cage_1797461950514
+        "pitching" -> R.drawable.img_facility_pitching_lab_1797461950205
+        "defense" -> R.drawable.img_facility_agility_track_1797461950859
+        else -> R.drawable.img_facility_strength_gym_1797461950255
+    }
+    val tierAccent = when (safeLv) {
+        5 -> GradeSS
+        4 -> GradeS
+        3 -> AccentCyan
+        2 -> AccentLime
+        else -> clubPalette?.rimBright ?: AccentSky
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF0A0E17))
+    ) {
+        Image(
+            painter = painterResource(id = bgRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .alpha(0.58f + safeLv * 0.06f)
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // Broadcast dark gradient scrim for crisp stat/button legibility
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0x44080B12), Color(0x99070B12), Color(0xDD05070C))
+                )
+            )
+            // Progressive stadium floodlights & telemetry overlays by facility level (Lv.1~5)
+            val beamCount = safeLv.coerceAtMost(4)
+            for (i in 0 until beamCount) {
+                val fx = w * (0.18f + i * 0.21f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(tierAccent.copy(alpha = 0.28f), Color.Transparent),
+                        center = Offset(fx, 0f),
+                        radius = w * 0.34f
+                    ),
+                    radius = w * 0.34f,
+                    center = Offset(fx, 0f)
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.14f + safeLv * 0.03f),
+                    start = Offset(fx, 0f),
+                    end = Offset(fx + (i - 1.5f) * w * 0.12f, h),
+                    strokeWidth = 1.6f + safeLv * 0.3f
+                )
+            }
+            if (safeLv >= 3) {
+                // Telemetry radar arc overlay
+                drawArc(
+                    color = tierAccent.copy(alpha = 0.42f),
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(w * 0.15f, h * 0.22f),
+                    size = Size(w * 0.70f, h * 0.70f),
+                    style = Stroke(width = 1.4f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 4f), 0f))
+                )
+            }
+            if (safeLv >= 5) {
+                // Legend-tier metallic bezel & spotlight sheen
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(GradeSS.copy(alpha = 0.24f), Color.Transparent, GradeSS.copy(alpha = 0.20f))
+                    )
+                )
+            }
+            drawRect(
+                color = tierAccent.copy(alpha = 0.55f + safeLv * 0.06f),
+                topLeft = Offset(1.5f, 1.5f),
+                size = Size((w - 3f).coerceAtLeast(4f), (h - 3f).coerceAtLeast(4f)),
+                style = Stroke(width = if (safeLv >= 4) 2.2f else 1.5f)
+            )
+        }
+    }
+}
+
+@Composable
+fun SkillCardTooltipDialog(
+    skill: OwnedSkill,
+    isActivatedNow: Boolean = skill.equipped,
+    onDismiss: () -> Unit
+) {
+    val grade = GameCatalog.normalizeSkillGrade(skill.grade)
+    val cat = GameCatalog.resolveSkillTriggerCategory(skill)
+    SkillCardTooltipDialog(
+        title = skill.name,
+        grade = grade,
+        triggerLabel = cat.label,
+        motif = cat.motif,
+        iconType = skill.icon,
+        effectText = getSkillStatPillText(skill),
+        condition = skill.condition,
+        isEquipped = skill.equipped,
+        isActivatedNow = isActivatedNow,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun SkillCardTooltipDialog(
+    info: TriggeredSkillInfo,
+    isEquipped: Boolean = true,
+    onDismiss: () -> Unit
+) {
+    SkillCardTooltipDialog(
+        title = info.name,
+        grade = info.grade,
+        triggerLabel = info.triggerLabel,
+        motif = info.motif,
+        iconType = info.icon,
+        effectText = info.effectText,
+        condition = info.condition,
+        isEquipped = isEquipped,
+        isActivatedNow = info.isActivatedNow,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+fun SkillCardTooltipDialog(
+    title: String,
+    grade: String,
+    triggerLabel: String,
+    motif: String,
+    iconType: String,
+    effectText: String,
+    condition: String,
+    isEquipped: Boolean,
+    isActivatedNow: Boolean,
+    onDismiss: () -> Unit
+) {
+    val (cLight, _) = gradePalette(grade)
+    Dialog(onDismissRequest = onDismiss) {
+        Surface3D(
+            cornerRadius = 16.dp,
+            topColor = Color(0xFF1E2538),
+            bottomColor = Color(0xFF0A0D15),
+            borderColor = cLight,
+            lipColor = Color(0xFF04060A),
+            lipDepth = 4.dp,
+            elevation = 12.dp,
+            glowColor = cLight,
+            metallicStitch = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("skill_tooltip_dialog")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    GradeBadge(grade)
+                    SkillTriggerBadge(
+                        triggerLabel = triggerLabel,
+                        motif = motif,
+                        activeNow = isActivatedNow
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(106.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                ) {
+                    SkillCardArtCanvas(grade = grade, iconType = iconType, motif = motif)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                    ) {
+                        Surface3D(
+                            cornerRadius = 6.dp,
+                            topColor = if (isActivatedNow) Color(0xE0183512) else Color(0xDD141B29),
+                            bottomColor = Color(0xEE080B12),
+                            borderColor = if (isActivatedNow) AccentLime else BorderColor,
+                            lipDepth = 1.dp,
+                            elevation = 2.dp
+                        ) {
+                            Text(
+                                text = when {
+                                    isActivatedNow -> "⚡ 실시간 발동 중"
+                                    isEquipped -> "✔ 장착 중 (조건 대기)"
+                                    else -> "미장착 보유"
+                                },
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Black,
+                                color = if (isActivatedNow) AccentLime else TextSecondary,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = title,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+
+                Surface3D(
+                    cornerRadius = 9.dp,
+                    topColor = Color(0xFF141C2B),
+                    bottomColor = Color(0xFF0A0E16),
+                    borderColor = cLight.copy(alpha = 0.55f),
+                    lipDepth = 2.dp,
+                    elevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "적용 효과: $effectText",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = AccentLime
+                        )
+                        Text(
+                            text = "발동 유형: $triggerLabel · 조건: $condition",
+                            fontSize = 11.sp,
+                            color = Color(0xFFE2E8F0),
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+
+                PrimaryLimeButton(
+                    text = "확인",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("skill_tooltip_close"),
+                    onClick = onDismiss
+                )
+            }
+        }
+    }
+}
+

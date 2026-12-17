@@ -131,4 +131,35 @@ class UiPolishRobolectricTest {
         composeTestRule.onNodeWithTag("sort_pit_so").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
     }
+
+    @Test
+    fun skillCardsCoreFacilitiesAndHomeHudIconsWorkEndToEnd() {
+        waitForTag("home_sound_toggle")
+        composeTestRule.onNodeWithTag("home_sound_toggle").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("home_sound_toggle").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+
+        // Navigate to Info -> Stats tab -> verify equipped skill strip and open tooltip dialog
+        composeTestRule.onNodeWithTag("nav_info").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("info_stats_lazy_column").performScrollToNode(hasTestTag("info_equipped_skills_strip"))
+        composeTestRule.onNodeWithTag("info_equipped_skills_strip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("info_equipped_skill_u_1").assertIsDisplayed().performClick()
+        waitForTag("skill_tooltip_dialog")
+        composeTestRule.onNodeWithTag("skill_tooltip_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("skill_tooltip_close").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(0, composeTestRule.onAllNodesWithTag("skill_tooltip_dialog").fetchSemanticsNodes().size)
+
+        // Navigate to 아이템 -> 훈련 시설 (20종) -> verify core 3D facilities & trigger training
+        composeTestRule.onNodeWithText("아이템").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("훈련 시설 (20종)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("core_facility_card_batting").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("core_facility_train_batting").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("core_facility_upgrade_batting").assertIsDisplayed()
+    }
 }

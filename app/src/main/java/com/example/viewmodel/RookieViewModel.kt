@@ -299,6 +299,13 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     private fun openCareerNegotiationInternal(forceOpen: Boolean) {
         soundEngine.playLevelUp()
         val st = _uiState.value.gameState
+        if (!forceOpen) {
+            val window = BaseballEngine.getTransferWindowStatus(st)
+            if (!window.isOpen) {
+                showToast(window.reason)
+                return
+            }
+        }
         val isDraft = st.player.leagueIdx <= 2
         val offers = if (isDraft) {
             BaseballEngine.buildDraftOffers(st)
@@ -1135,20 +1142,26 @@ class RookieViewModel(application: Application) : AndroidViewModel(application) 
     fun requestTradeOrRelease() {
         val current = _uiState.value.gameState
         soundEngine.playClick()
-        if (current.player.leagueIdx < 4) {
-            showToast("고교/대학 아마추어 리그는 시즌 종료 후 드래프트를 통해 프로 이적이 진행됩니다.")
+        val window = BaseballEngine.getTransferWindowStatus(current)
+        if (!window.isOpen) {
+            showToast(window.reason)
             return
         }
-        val offers = BaseballEngine.buildFreeAgentOffers(current)
+        val isDraft = current.player.leagueIdx <= 2 || current.player.worldLeagueId in listOf("kr_hs", "kr_col", "jp_hs", "jp_col", "us_hs", "us_col")
+        val offers = if (isDraft) {
+            BaseballEngine.buildDraftOffers(current)
+        } else {
+            BaseballEngine.buildFreeAgentOffers(current)
+        }
         _uiState.update {
             it.copy(
-                careerModalMode = "FA",
+                careerModalMode = if (isDraft) "DRAFT" else "FA",
                 careerModalForceOpen = true,
                 activeOffers = offers,
                 lastClauseProposal = null
             )
         }
-        showToast("🔄 구단 프런트에 트레이드 및 이적 시장 개방을 공식 요청했습니다!")
+        showToast(window.reason)
     }
 
     fun startManagerMode() {

@@ -288,11 +288,13 @@ fun LeagueSchedulePopupDialog(
                             }
                         }
 
-                        // League milestone hint
-                        val milestoneHint = when {
-                            p.leagueIdx <= 2 && track.id == "kr_hs" -> "🎓 고교 3학년 9월 신인 드래프트 개최 (현재 드래프트 D-${d.draftDday})"
-                            BaseballEngine.isAmateurLeague(state) -> "🏫 아마추어 정규시즌(단일 로스터) · 시즌 12경기 이상 시 상위 토너먼트/드래프트 평가 반영"
-                            else -> "🏟️ 11월 스토브리그 FA 개장 · 정규 12경기 이상 소화 시 포스트시즌 진출 심사"
+                        // League milestone hint (국가·리그 등급별 포스트시즌/월드시리즈 안내)
+                        val tournamentConfig = GameCatalog.getLeagueTournamentConfig(track.id)
+                        val milestoneHint = buildString {
+                            append(tournamentConfig.milestoneHint)
+                            state.pendingContract?.let { pc ->
+                                append("\n✍️ ${pc.effectiveYear}시즌 ${pc.team} 합류 예약 완료")
+                            }
                         }
                         Surface3D(
                             cornerRadius = 9.dp,

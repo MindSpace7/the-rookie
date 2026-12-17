@@ -3,6 +3,7 @@ package com.example.ui.modals
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,6 +16,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,22 +39,30 @@ import com.example.data.GameState
 import com.example.data.LineupPlayer
 import com.example.data.MatchSimState
 import com.example.data.PlateHistoryPill
+import com.example.data.TriggeredSkillInfo
+import com.example.ui.components.ClubHudPalette
 import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.CrestVariant
+import com.example.ui.components.GradeBadge
+import com.example.ui.components.HudActionIcon3D
 import com.example.ui.components.ProgressBar3D
+import com.example.ui.components.SkillMotifIcon3D
 import com.example.ui.components.Surface3D
 import com.example.ui.theme.*
 import java.util.Locale
 
 @Composable
-internal fun InningLinescoreTable(sim: MatchSimState) {
+internal fun InningLinescoreTable(
+    sim: MatchSimState,
+    clubPalette: ClubHudPalette? = null
+) {
     val maxCols = maxOf(9, sim.awayInnings.size, sim.homeInnings.size).coerceAtMost(12)
     Surface3D(
         cornerRadius = 9.dp,
-        topColor = Color(0xFF151C2C),
-        bottomColor = Color(0xFF090D16),
-        borderColor = Color(0xFF283750),
-        lipColor = Color(0xFF04060A),
+        topColor = clubPalette?.panelTop ?: Color(0xFF151C2C),
+        bottomColor = clubPalette?.panelBottom ?: Color(0xFF090D16),
+        borderColor = clubPalette?.borderAccent?.copy(alpha = 0.55f) ?: Color(0xFF283750),
+        lipColor = clubPalette?.lipShadow ?: Color(0xFF04060A),
         lipDepth = 2.dp,
         elevation = 4.dp,
         modifier = Modifier.fillMaxWidth().testTag("linescore_table")
@@ -216,7 +226,11 @@ internal fun PlayBadgePill(pill: PlateHistoryPill) {
 }
 
 @Composable
-internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = null) {
+internal fun WinProbabilityAndBsoHud(
+    sim: MatchSimState,
+    state: GameState? = null,
+    clubPalette: ClubHudPalette? = null
+) {
     val awayWinPct = (50 + (sim.oppScore - sim.myScore) * 11 + (sim.oppTeamOvr - sim.myTeamOvr) / 2).coerceIn(4, 96)
     val homeWinPct = 100 - awayWinPct
     val numStyle = androidx.compose.ui.text.TextStyle(
@@ -226,10 +240,10 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
 
     Surface3D(
         cornerRadius = 9.dp,
-        topColor = Color(0xFF182236),
-        bottomColor = Color(0xFF090D16),
-        borderColor = Color(0xFF2C3F5E),
-        lipColor = Color(0xFF04060A),
+        topColor = clubPalette?.surfaceTop ?: Color(0xFF182236),
+        bottomColor = clubPalette?.surfaceBottom ?: Color(0xFF090D16),
+        borderColor = clubPalette?.borderAccent?.copy(alpha = 0.6f) ?: Color(0xFF2C3F5E),
+        lipColor = clubPalette?.lipShadow ?: Color(0xFF04060A),
         lipDepth = 2.dp,
         elevation = 4.dp,
         metallicStitch = false,
@@ -372,17 +386,110 @@ internal fun WinProbabilityAndBsoHud(sim: MatchSimState, state: GameState? = nul
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "⚾ 투구 정보 · ${sim.lastPitchType} ${sim.lastPitchSpeedKmh}km/h · ${sim.lastPitchCourse}",
-                            style = numStyle,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = AccentCyan,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(end = 6.dp).testTag("pitch_telemetry_label")
-                        )
+                        Row(
+                            modifier = Modifier.weight(1f).padding(end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            HudActionIcon3D(kind = "pitch", tint = AccentCyan, size = 12.dp)
+                            Text(
+                                text = "투구 정보 · ${sim.lastPitchType} ${sim.lastPitchSpeedKmh}km/h · ${sim.lastPitchCourse}",
+                                style = numStyle,
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AccentCyan,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).testTag("pitch_telemetry_label")
+                            )
+                        }
                         MiniStrikeZoneGrid3D(zoneIdx = sim.lastPitchZoneIdx)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LiveTriggeredSkillsBar(
+    skills: List<TriggeredSkillInfo>,
+    clubPalette: ClubHudPalette? = null,
+    onInspectSkill: (TriggeredSkillInfo) -> Unit
+) {
+    if (skills.isEmpty()) return
+    Surface3D(
+        cornerRadius = 8.dp,
+        topColor = clubPalette?.panelTop ?: Color(0xFF131B2B),
+        bottomColor = clubPalette?.panelBottom ?: Color(0xFF080C15),
+        borderColor = clubPalette?.borderAccent?.copy(alpha = 0.58f) ?: Color(0xFF283750),
+        lipColor = clubPalette?.lipShadow ?: Color(0xFF04060A),
+        lipDepth = 1.5.dp,
+        elevation = 3.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("match_active_skills_bar")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                HudActionIcon3D(kind = "diamond", tint = AccentGold, size = 12.dp)
+                Text(
+                    text = "스킬",
+                    fontSize = 8.5.sp,
+                    fontWeight = FontWeight.Black,
+                    color = AccentGold,
+                    maxLines = 1
+                )
+            }
+            skills.forEach { sk ->
+                val active = sk.isActivatedNow
+                val triggerAccent = when (sk.triggerLabel) {
+                    "상시" -> Color(0xFF10B981)
+                    "상황" -> Color(0xFFF59E0B)
+                    "코스/구종" -> AccentCyan
+                    else -> Color(0xFFE879F9)
+                }
+                Surface3D(
+                    onClick = { onInspectSkill(sk) },
+                    cornerRadius = 6.dp,
+                    topColor = if (active) Color(0xFF233814) else Color(0xFF161D2C),
+                    bottomColor = if (active) Color(0xFF101C08) else Color(0xFF0B0F18),
+                    borderColor = if (active) AccentLime else triggerAccent.copy(alpha = 0.55f),
+                    lipDepth = 1.dp,
+                    elevation = if (active) 3.dp else 1.dp,
+                    glowColor = if (active) AccentLime else null,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("match_skill_chip_${sk.uid}")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        SkillMotifIcon3D(
+                            motif = sk.motif,
+                            primary = if (active) AccentLime else triggerAccent,
+                            size = 11.dp
+                        )
+                        GradeBadge(sk.grade)
+                        Text(
+                            text = if (active) "⚡${sk.name}" else sk.name,
+                            fontSize = 8.5.sp,
+                            fontWeight = if (active) FontWeight.Black else FontWeight.SemiBold,
+                            color = if (active) AccentLime else Color.White,
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -527,6 +634,8 @@ private fun MiniDiamondGraphic(bases: List<Boolean>) {
 internal fun MatchLineupSplitPanel(
     sim: MatchSimState,
     isPitcherRole: Boolean = false,
+    equippedSkills: List<TriggeredSkillInfo> = emptyList(),
+    clubPalette: ClubHudPalette? = null,
     modifier: Modifier = Modifier.fillMaxWidth()
 ) {
     val oppPitcherShort = sim.oppPitcherName.substringAfterLast(" ").ifBlank { sim.oppPitcherName }
@@ -548,10 +657,10 @@ internal fun MatchLineupSplitPanel(
 
     Surface3D(
         cornerRadius = 10.dp,
-        topColor = Color(0xFF121928),
-        bottomColor = Color(0xFF080C14),
-        borderColor = Color(0xFF25324B),
-        lipColor = Color(0xFF04060A),
+        topColor = clubPalette?.panelTop ?: Color(0xFF121928),
+        bottomColor = clubPalette?.panelBottom ?: Color(0xFF080C14),
+        borderColor = clubPalette?.borderAccent?.copy(alpha = 0.55f) ?: Color(0xFF25324B),
+        lipColor = clubPalette?.lipShadow ?: Color(0xFF04060A),
         lipDepth = 2.dp,
         elevation = 4.dp,
         modifier = modifier
@@ -570,6 +679,7 @@ internal fun MatchLineupSplitPanel(
                 pitchCount = sim.oppPitcherPitches,
                 isPitchingNow = sim.isBottom && !sim.finished,
                 pitcherFooterTag = "away_pitcher_footer",
+                heroSkills = emptyList(),
                 modifier = Modifier.weight(1f)
             )
             LineupColumn(
@@ -580,6 +690,7 @@ internal fun MatchLineupSplitPanel(
                 pitchCount = myActivePitchCount,
                 isPitchingNow = !sim.isBottom && !sim.finished,
                 pitcherFooterTag = "home_pitcher_footer",
+                heroSkills = equippedSkills,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -595,6 +706,7 @@ private fun LineupColumn(
     pitchCount: Int,
     isPitchingNow: Boolean,
     pitcherFooterTag: String,
+    heroSkills: List<TriggeredSkillInfo> = emptyList(),
     modifier: Modifier
 ) {
     val numStyle = androidx.compose.ui.text.TextStyle(
@@ -670,6 +782,23 @@ private fun LineupColumn(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(horizontal = 2.dp)
                     )
+                    if (lp.isHero && heroSkills.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .padding(end = 2.dp)
+                                .testTag("lineup_hero_skills"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(1.5.dp)
+                        ) {
+                            heroSkills.take(3).forEach { sk ->
+                                SkillMotifIcon3D(
+                                    motif = sk.motif,
+                                    primary = if (sk.isActivatedNow) AccentLime else AccentCyan,
+                                    size = 8.5.dp
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = "${lp.todayAb}-${lp.todayHits}",
                         style = numStyle,
@@ -753,6 +882,7 @@ private fun LineupColumn(
 internal fun TextBroadcastSection(
     sim: MatchSimState,
     isPitcherRole: Boolean,
+    clubPalette: ClubHudPalette? = null,
     modifier: Modifier = Modifier
 ) {
     val activeCommentary = when {
@@ -773,10 +903,10 @@ internal fun TextBroadcastSection(
 
     Surface3D(
         cornerRadius = 11.dp,
-        topColor = Color(0xFF121928),
-        bottomColor = Color(0xFF080C14),
-        borderColor = Color(0xFF25324B),
-        lipColor = Color(0xFF04060A),
+        topColor = clubPalette?.panelTop ?: Color(0xFF121928),
+        bottomColor = clubPalette?.panelBottom ?: Color(0xFF080C14),
+        borderColor = clubPalette?.borderAccent?.copy(alpha = 0.55f) ?: Color(0xFF25324B),
+        lipColor = clubPalette?.lipShadow ?: Color(0xFF04060A),
         lipDepth = 3.dp,
         elevation = 5.dp,
         modifier = modifier
@@ -793,13 +923,19 @@ internal fun TextBroadcastSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "📡 실시간 문자 중계",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = AccentCyan,
-                    maxLines = 1
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    HudActionIcon3D(kind = "news", tint = AccentCyan, size = 12.dp)
+                    Text(
+                        text = "실시간 문자 중계",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = AccentCyan,
+                        maxLines = 1
+                    )
+                }
                 Surface3D(
                     cornerRadius = 5.dp,
                     topColor = Color(0xFF1A253D),
@@ -883,6 +1019,8 @@ internal fun MyRecordAndSpeedControls(
     sim: MatchSimState,
     simSpeed: Int,
     isBatter: Boolean,
+    clubPalette: ClubHudPalette? = null,
+    onManualPlay: ((String) -> Unit)? = null,
     onSetSpeed: (Int) -> Unit,
     onToggleAutoPlay: () -> Unit,
     onSkipToEnd: () -> Unit
@@ -890,10 +1028,10 @@ internal fun MyRecordAndSpeedControls(
     Column(modifier = Modifier.fillMaxWidth()) {
         Surface3D(
             cornerRadius = 8.dp,
-            topColor = Color(0xFF131926),
-            bottomColor = Color(0xFF0A0D15),
-            borderColor = Color(0xFF25324B),
-            lipColor = Color(0xFF04060A),
+            topColor = clubPalette?.panelTop ?: Color(0xFF131926),
+            bottomColor = clubPalette?.panelBottom ?: Color(0xFF0A0D15),
+            borderColor = clubPalette?.borderAccent?.copy(alpha = 0.55f) ?: Color(0xFF25324B),
+            lipColor = clubPalette?.lipShadow ?: Color(0xFF04060A),
             lipDepth = 2.dp,
             elevation = 3.dp,
             modifier = Modifier.fillMaxWidth()
@@ -930,6 +1068,66 @@ internal fun MyRecordAndSpeedControls(
                 )
             }
         }
+        if (onManualPlay != null && !sim.finished) {
+            Spacer(Modifier.height(2.dp))
+            val tactics = if (isBatter) {
+                listOf(
+                    Triple("power", "스윙(파워)", "swing" to AccentOrange),
+                    Triple("contact", "컨택(작전)", "tactic" to AccentCyan),
+                    Triple("steal", "도루/진루", "steal" to AccentLime)
+                )
+            } else {
+                listOf(
+                    Triple("fastball", "강속구", "flame" to AccentOrange),
+                    Triple("slider", "결정구", "curve" to AccentSky),
+                    Triple("changeup", "유인구", "pitch" to AccentLime)
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("match_tactic_controls_row"),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tactics.forEach { (modeKey, label, iconPair) ->
+                    val (iconKind, tint) = iconPair
+                    Surface3D(
+                        onClick = { onManualPlay(modeKey) },
+                        cornerRadius = 7.dp,
+                        topColor = clubPalette?.panelTop ?: Color(0xFF1A2233),
+                        bottomColor = clubPalette?.panelBottom ?: Color(0xFF0B101A),
+                        borderColor = tint.copy(alpha = 0.65f),
+                        lipColor = clubPalette?.lipShadow ?: Color(0xFF04060A),
+                        lipDepth = 1.5.dp,
+                        elevation = 2.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .testTag("match_tactic_${modeKey}_button")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            HudActionIcon3D(kind = iconKind, tint = tint, size = 12.dp)
+                            Spacer(Modifier.width(3.dp))
+                            Text(
+                                text = label,
+                                fontSize = 8.8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(3.dp))
         Row(
             modifier = Modifier.fillMaxWidth().testTag("match_speed_controls_row"),
@@ -939,6 +1137,7 @@ internal fun MyRecordAndSpeedControls(
             listOf(1, 2, 5).forEach { spd ->
                 MatchSpeedButton(
                     text = "x$spd",
+                    iconKind = "speed",
                     active = sim.autoPlay && simSpeed == spd,
                     enabled = !sim.finished,
                     modifier = Modifier.weight(1f).testTag("speed_${spd}_button"),
@@ -946,7 +1145,8 @@ internal fun MyRecordAndSpeedControls(
                 )
             }
             MatchSpeedButton(
-                text = if (sim.autoPlay) "||" else "▶",
+                text = if (sim.autoPlay) "정지" else "자동",
+                iconKind = if (sim.autoPlay) "pause" else "play",
                 active = !sim.autoPlay,
                 enabled = !sim.finished,
                 modifier = Modifier.weight(1f).testTag("auto_play_button"),
@@ -954,6 +1154,7 @@ internal fun MyRecordAndSpeedControls(
             )
             MatchSpeedButton(
                 text = "SKIP",
+                iconKind = "skip",
                 active = false,
                 enabled = !sim.finished,
                 modifier = Modifier.weight(1.25f).testTag("skip_match_button"),
@@ -966,6 +1167,7 @@ internal fun MyRecordAndSpeedControls(
 @Composable
 private fun MatchSpeedButton(
     text: String,
+    iconKind: String,
     active: Boolean,
     enabled: Boolean,
     modifier: Modifier = Modifier,
@@ -982,12 +1184,20 @@ private fun MatchSpeedButton(
         lipDepth = if (enabled) 1.5.dp else 1.dp,
         elevation = if (enabled) 3.dp else 1.dp
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 2.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
+            HudActionIcon3D(
+                kind = iconKind,
+                tint = if (!enabled) TextMuted else if (active) AccentLime else Color.White,
+                size = 11.dp,
+                active = enabled
+            )
+            Spacer(Modifier.width(3.dp))
             Text(
                 text = text,
                 fontSize = 10.sp,

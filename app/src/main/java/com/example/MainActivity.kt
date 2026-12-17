@@ -178,6 +178,8 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
         BaseballEngine.getGoalAlertStatus(state).any
     }
 
+    val clubPalette = com.example.ui.components.rememberClubHudPalette(state)
+
     Box(modifier = Modifier.fillMaxSize().background(BgMain)) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -187,6 +189,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                 RookieBottomNav(
                     activeTab = uiState.activeTab,
                     hasGoalBadge = hasClaimableGoal,
+                    clubPalette = clubPalette,
                     onSelectTab = viewModel::switchMainTab
                 )
             }
@@ -280,7 +283,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                             onRestRotation = viewModel::restPitchingRotation,
                             onCyclePitchingRole = viewModel::cyclePitchingRole,
                             onToggleTwoWay = viewModel::toggleTwoWayMode,
-                            onOpenNatRankPopup = viewModel::openNatRankPopup
+                            onOpenNatRankPopup = viewModel::openNatRankPopup,
+                            onUpgradeCoreFacility = viewModel::upgradeCoreFacility,
+                            onRunCoreFacilityTraining = viewModel::runCoreFacilityTraining
                         )
                         MainTab.SETTINGS -> SettingsScreen(
                             state = state,
@@ -317,7 +322,9 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
                 onToggleAutoPlay = viewModel::toggleMatchAutoPlay,
                 onSetSpeed = viewModel::setSimSpeed,
                 onSkipToEnd = viewModel::skipToEndMatch,
-                onClose = viewModel::closeMatchModal
+                onClose = viewModel::closeMatchModal,
+                onManualPlay = viewModel::executeManualMatchPlay,
+                onToggleSound = viewModel::toggleSound
             )
         }
 
@@ -479,6 +486,7 @@ fun TheRookieApp(viewModel: RookieViewModel = viewModel()) {
 private fun RookieBottomNav(
     activeTab: MainTab,
     hasGoalBadge: Boolean,
+    clubPalette: com.example.ui.components.ClubHudPalette,
     onSelectTab: (MainTab) -> Unit
 ) {
     val navItems: List<Triple<MainTab, ImageVector, String>> = listOf(
@@ -493,10 +501,10 @@ private fun RookieBottomNav(
         modifier = Modifier
             .fillMaxWidth()
             .shadow(12.dp, spotColor = Color.Black)
-            .background(Brush.verticalGradient(listOf(Color(0xFF171B26), Color(0xFF0A0C12))))
+            .background(Brush.verticalGradient(listOf(clubPalette.surfaceTop, clubPalette.surfaceBottom)))
             .drawBehind {
                 drawLine(
-                    color = Color.White.copy(alpha = 0.14f),
+                    color = clubPalette.rimBright.copy(alpha = 0.28f),
                     start = Offset(0f, 1f),
                     end = Offset(size.width, 1f),
                     strokeWidth = 1.5f

@@ -16,7 +16,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,16 +33,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.GameCatalog
 import com.example.data.GameState
+import com.example.data.OwnedSkill
 import com.example.data.StatDefinition
 import com.example.engine.BaseballEngine
 import com.example.ui.components.ClubLogoBadge
 import com.example.ui.components.CrestVariant
+import com.example.ui.components.GradeBadge
+import com.example.ui.components.HudActionIcon3D
 import com.example.ui.components.ProgressBar3D
 import com.example.ui.components.SectionBox
+import com.example.ui.components.SkillCardArtCanvas
+import com.example.ui.components.SkillCardTooltipDialog
+import com.example.ui.components.SkillTriggerBadge
 import com.example.ui.components.SportsEmblemCrestCanvas
+import com.example.ui.components.StatIcon3D
 import com.example.ui.components.SubTabsBar
 import com.example.ui.components.Surface3D
 import com.example.ui.components.YearlySegmentedBar3D
+import com.example.ui.components.getSkillStatPillText
+import com.example.ui.components.rememberClubHudPalette
 import com.example.ui.theme.*
 import com.example.viewmodel.InfoSubTab
 import com.example.viewmodel.ItemSubMode
@@ -78,7 +89,9 @@ fun InfoScreen(
     onRestRotation: () -> Unit = {},
     onCyclePitchingRole: () -> Unit = {},
     onToggleTwoWay: () -> Unit = {},
-    onOpenNatRankPopup: () -> Unit = {}
+    onOpenNatRankPopup: () -> Unit = {},
+    onUpgradeCoreFacility: (String) -> Unit = {},
+    onRunCoreFacilityTraining: (String) -> Unit = {}
 ) {
     Column(
         modifier = Modifier
@@ -98,6 +111,7 @@ fun InfoScreen(
         when (subTab) {
             InfoSubTab.STATS -> StatsSubContent(
                 state = state,
+                onOpenSkillsTab = { onSelectSubTab(InfoSubTab.SKILLS) },
                 onRunMentoring = onRunMentoring,
                 onToggleFuturesCallup = onToggleFuturesCallup,
                 onReinforceRoster = onReinforceRoster,
@@ -129,7 +143,9 @@ fun InfoScreen(
                 onBuyEquipment = onBuyEquipment,
                 onToggleEquipItem = onToggleEquipItem,
                 onBuyFacility = onBuyFacility,
-                onRunFanEvent = onRunFanEvent
+                onRunFanEvent = onRunFanEvent,
+                onUpgradeCoreFacility = onUpgradeCoreFacility,
+                onRunCoreFacilityTraining = onRunCoreFacilityTraining
             )
         }
     }
@@ -138,6 +154,7 @@ fun InfoScreen(
 @Composable
 private fun StatsSubContent(
     state: GameState,
+    onOpenSkillsTab: () -> Unit,
     onRunMentoring: () -> Unit,
     onToggleFuturesCallup: () -> Unit,
     onReinforceRoster: () -> Unit,
@@ -148,6 +165,16 @@ private fun StatsSubContent(
     onOpenNatRankPopup: () -> Unit
 ) {
     val p = state.player
+    val clubPalette = rememberClubHudPalette(state)
+    var inspectedSkill by remember { mutableStateOf<OwnedSkill?>(null) }
+    val equippedSkills = remember(state.skills) { state.skills.filter { it.equipped }.take(4) }
+    inspectedSkill?.let { target ->
+        SkillCardTooltipDialog(
+            skill = target,
+            isActivatedNow = target.equipped,
+            onDismiss = { inspectedSkill = null }
+        )
+    }
     val effStatsMap = remember(state.stats, state.equippedItems, state.skills, state.activeBuffId) {
         BaseballEngine.computeEffectiveStatsMap(state)
     }
@@ -186,7 +213,7 @@ private fun StatsSubContent(
     ) {
         // 1. v18 재구성된 컴팩트 기본정보 카드 (profile-compact-card)
         item {
-            SectionBox(borderColor = Color(0xFF283044)) {
+            SectionBox(borderColor = clubPalette.borderAccent.copy(alpha = 0.72f)) {
                 Column(modifier = Modifier.fillMaxWidth().testTag("info_compact_profile_card")) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -431,6 +458,149 @@ private fun StatsSubContent(
             }
         }
 
+        // 장착 중인 스킬카드 실시간 3D 스트립 (터치 시 상세 툴팁)
+        item {
+            SectionBox(
+                borderColor = clubPalette.borderAccent.copy(alpha = 0.65f),
+                modifier = Modifier.testTag("info_equipped_skills_strip")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        HudActionIcon3D(kind = "diamond", tint = AccentGold, size = 14.dp)
+                        Text(
+                            text = "장착 스킬카드 (${equippedSkills.size}/4)",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                    }
+                    Surface3D(
+                        onClick = onOpenSkillsTab,
+                        cornerRadius = 6.dp,
+                        topColor = clubPalette.panelTop,
+                        bottomColor = clubPalette.panelBottom,
+                        borderColor = clubPalette.borderAccent.copy(alpha = 0.75f),
+                        lipDepth = 1.dp,
+                        elevation = 2.dp,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("info_manage_skills_button")
+                    ) {
+                        Text(
+                            text = "스킬 관리 ▸",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = clubPalette.rimBright,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                if (equippedSkills.isEmpty()) {
+                    Text(
+                        text = "장착된 스킬카드가 없습니다. 스킬 탭에서 카드를 장착하세요.",
+                        fontSize = 10.sp,
+                        color = TextSecondary
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        equippedSkills.forEach { sk ->
+                            val grade = remember(sk.grade) { GameCatalog.normalizeSkillGrade(sk.grade) }
+                            val cat = remember(sk) { GameCatalog.resolveSkillTriggerCategory(sk) }
+                            val borderTint = when (grade) {
+                                "레전드" -> GradeSS
+                                "플래티넘" -> GradeS
+                                "골드" -> Color(0xFFF59E0B)
+                                else -> clubPalette.borderAccent
+                            }
+                            Surface3D(
+                                onClick = { inspectedSkill = sk },
+                                cornerRadius = 8.dp,
+                                topColor = clubPalette.panelTop,
+                                bottomColor = clubPalette.panelBottom,
+                                borderColor = borderTint,
+                                lipColor = clubPalette.lipShadow,
+                                lipDepth = 2.dp,
+                                elevation = 3.dp,
+                                metallicStitch = grade == "레전드" || grade == "플래티넘",
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("info_equipped_skill_${sk.uid}")
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(62.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                ) {
+                                    SkillCardArtCanvas(
+                                        grade = grade,
+                                        iconType = sk.icon,
+                                        motif = cat.motif,
+                                        modifier = Modifier.matchParentSize()
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Color(0x7806080D))
+                                            .padding(horizontal = 3.dp, vertical = 3.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween,
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            GradeBadge(grade)
+                                            SkillTriggerBadge(
+                                                triggerLabel = cat.label,
+                                                motif = cat.motif,
+                                                activeNow = true,
+                                                compact = true
+                                            )
+                                        }
+                                        Text(
+                                            text = sk.name,
+                                            fontSize = 8.6.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            text = getSkillStatPillText(sk),
+                                            fontSize = 7.6.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = AccentLime,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        repeat((4 - equippedSkills.size).coerceAtLeast(0)) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
         // v15 세부 능력치 8항목 (홈화면에서 정보 탭으로 이동)
         item {
             val subItems = remember(subStats) {
@@ -451,11 +621,24 @@ private fun StatsSubContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🔬 세부 능력치 (8항목 정밀 수치)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        HudActionIcon3D(kind = "target", tint = AccentSky, size = 14.dp)
+                        Text("세부 능력치 (8항목 정밀 수치)", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                    }
                     Text("실시간 반영", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF38BDF8))
                 }
                 Spacer(Modifier.height(4.dp))
                 subItems.chunked(2).forEachIndexed { idx, pair ->
+                    val subIconKeys = mapOf(
+                        "타구 속도" to "exitVelo",
+                        "선구안" to "eyeDiscipline",
+                        "직구 구속/위력" to "fastballVelo",
+                        "변화구 커맨드" to "breakingBall",
+                        "수비 범위" to "rangeFactor",
+                        "어깨 송구력" to "armStrength",
+                        "도루 센스" to "stealSense",
+                        "승부처 집중력" to "clutchFocus"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(bottom = if (idx < 3) 3.dp else 0.dp),
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -468,9 +651,17 @@ private fun StatsSubContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(label, fontSize = 10.5.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        StatIcon3D(statKey = subIconKeys[label] ?: "clutchFocus", size = 12.dp)
+                                        Text(label, fontSize = 10.5.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                     Text(
                                         text = "$value",
                                         fontSize = 10.5.sp,
@@ -685,13 +876,13 @@ private fun StatGroupBox(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
-                        modifier = Modifier.width(100.dp),
+                        modifier = Modifier.width(108.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 32.dp, height = 19.dp)
+                                .size(width = 30.dp, height = 19.dp)
                                 .background(gradeBadge.bgColor, RoundedCornerShape(5.dp))
                                 .border(1.5.dp, gradeBadge.color, RoundedCornerShape(5.dp)),
                             contentAlignment = Alignment.Center
@@ -711,6 +902,7 @@ private fun StatGroupBox(
                                 softWrap = false
                             )
                         }
+                        StatIcon3D(statKey = def.key, size = 12.dp)
                         Text(
                             text = def.name,
                             fontSize = 11.sp,

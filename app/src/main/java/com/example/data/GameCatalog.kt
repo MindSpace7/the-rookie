@@ -364,6 +364,37 @@ object GameCatalog {
         else -> "브론즈"
     }
 
+    enum class SkillTriggerCategory(
+        val label: String,
+        val motif: String,
+        val badgeColorHex: Long
+    ) {
+        ALWAYS("상시", "diamond", 0xFF10B981L),
+        SITUATION("상황", "bat", 0xFFF59E0BL),
+        COURSE_PITCH("코스/구종", "seam", 0xFF38BDF8L),
+        MATCHUP("상성", "shield", 0xFFE879F9L)
+    }
+
+    fun resolveSkillTriggerCategory(skill: OwnedSkill): SkillTriggerCategory {
+        val name = skill.name
+        val cond = skill.condition
+        return when {
+            skill.stat == "vsLHP" || skill.stat == "vsRHP" ||
+                name.contains("우완킬러") || name.contains("좌완킬러") || name.contains("스위치") ->
+                SkillTriggerCategory.MATCHUP
+            skill.stat in listOf("breaking", "movement", "control", "gbRate") ||
+                name.contains("팔색조") || name.contains("라이징") || name.contains("패스트볼") ||
+                name.contains("그라운드볼러") || name.contains("패기") || name.contains("포지션") ->
+                SkillTriggerCategory.COURSE_PITCH
+            skill.stat in listOf("clutch", "kRate", "launchAngle", "power", "patience", "mental") ||
+                name.contains("수호신") || name.contains("해결사") || name.contains("위압감") ||
+                name.contains("대포") || name.contains("리드오프") || name.contains("저니맨") ||
+                cond.contains("위기") || cond.contains("득점권") || cond.contains("접전") ->
+                SkillTriggerCategory.SITUATION
+            else -> SkillTriggerCategory.ALWAYS
+        }
+    }
+
     private data class SkillCore(
         val name: String,
         val type: String,
@@ -1582,6 +1613,215 @@ object GameCatalog {
         MultiUniversePreset("us_col", "미국 NCAA D1 대학 (56G)", "us_col"),
         MultiUniversePreset("us_pro", "미국 MLB 메이저리그 (30구단 · 162G)", "us_pro")
     )
+
+    data class LeagueTournamentConfig(
+        val trackId: String,
+        val regularGames: Int,
+        val offseasonStartMonth: Int,
+        val topRankCut: Int,
+        val stages: List<String>,
+        val championshipStage: String,
+        val milestoneHint: String
+    ) {
+        fun stageForSeed(rank: Int): String = when (trackId) {
+            "kr_pro" -> when {
+                rank <= 1 -> "한국시리즈"
+                rank == 2 -> "KBO 플레이오프"
+                else -> "KBO 준플레이오프"
+            }
+            "jp_pro" -> if (rank <= 2) "클라이맥스 파이널" else "클라이맥스 퍼스트"
+            "us_pro" -> if (rank <= 2) "MLB 디비전 시리즈" else "MLB 와일드카드"
+            else -> stages.firstOrNull() ?: championshipStage
+        }
+
+        fun nextStageAfter(currentStage: String): String? {
+            val idx = stages.indexOf(currentStage)
+            return if (idx in 0 until stages.lastIndex) stages[idx + 1] else null
+        }
+    }
+
+    private val TOURNAMENT_CONFIGS: Map<String, LeagueTournamentConfig> = listOf(
+        LeagueTournamentConfig(
+            trackId = "kr_hs",
+            regularGames = 10,
+            offseasonStartMonth = 9,
+            topRankCut = 4,
+            stages = listOf("전국고교 4강 준결승", "청룡기 전국고교 결승"),
+            championshipStage = "청룡기 전국고교 결승",
+            milestoneHint = "🎓 고3 정규·전국대회 종료 후 9월 신인 드래프트 개최 → 계약 시 다음 연도 정식 입단!"
+        ),
+        LeagueTournamentConfig(
+            trackId = "kr_col",
+            regularGames = 10,
+            offseasonStartMonth = 10,
+            topRankCut = 4,
+            stages = listOf("대학 U-리그 4강 PO", "대학 U-리그 왕중왕전"),
+            championshipStage = "대학 U-리그 왕중왕전",
+            milestoneHint = "🎓 대학 리그 종료 후 드래프트·프로 진출 협상 개방 → 다음 연도 입단 및 성적 반영!"
+        ),
+        LeagueTournamentConfig(
+            trackId = "kr_2",
+            regularGames = 12,
+            offseasonStartMonth = 11,
+            topRankCut = 2,
+            stages = listOf("퓨처스 챔피언십"),
+            championshipStage = "퓨처스 챔피언십",
+            milestoneHint = "🏟️ KBO 2군 시즌(12경기) 및 퓨처스 챔피언십 종료 후 스토브리그·이적시장 개방!"
+        ),
+        LeagueTournamentConfig(
+            trackId = "kr_pro",
+            regularGames = 12,
+            offseasonStartMonth = 11,
+            topRankCut = 5,
+            stages = listOf("KBO 준플레이오프", "KBO 플레이오프", "한국시리즈"),
+            championshipStage = "한국시리즈",
+            milestoneHint = "🏆 정규시즌(12경기) 상위 5강 시 준PO→PO→한국시리즈 진행! 포스트시즌 종료 후 FA·이적 개방 (익년 입단)"
+        ),
+        LeagueTournamentConfig(
+            trackId = "jp_hs",
+            regularGames = 10,
+            offseasonStartMonth = 9,
+            topRankCut = 4,
+            stages = listOf("고시엔 준결승", "고시엔 결승"),
+            championshipStage = "고시엔 결승",
+            milestoneHint = "⚾ 지방예선·고시엔 일정(10경기) 종료 후 드래프트 개방 → 다음 연도 입단!"
+        ),
+        LeagueTournamentConfig(
+            trackId = "jp_col",
+            regularGames = 10,
+            offseasonStartMonth = 10,
+            topRankCut = 4,
+            stages = listOf("전일본 대학 4강", "전일본 대학선수권 결승"),
+            championshipStage = "전일본 대학선수권 결승",
+            milestoneHint = "🎓 도쿄6대학 리그 종료 후 NPB 드래프트 협상 개방 → 다음 연도 입단!"
+        ),
+        LeagueTournamentConfig(
+            trackId = "jp_pro",
+            regularGames = 12,
+            offseasonStartMonth = 11,
+            topRankCut = 6,
+            stages = listOf("클라이맥스 퍼스트", "클라이맥스 파이널", "일본시리즈"),
+            championshipStage = "일본시리즈",
+            milestoneHint = "🏆 NPB 정규시즌(12경기) 상위권 시 클라이맥스 시리즈→일본시리즈 진행! 종료 후 스토브리그 개방"
+        ),
+        LeagueTournamentConfig(
+            trackId = "us_hs",
+            regularGames = 10,
+            offseasonStartMonth = 9,
+            topRankCut = 4,
+            stages = listOf("리저널 결승", "전미 고교 내셔널 결승"),
+            championshipStage = "전미 고교 내셔널 결승",
+            milestoneHint = "🎓 미국 고교 바시티 일정(10경기) 종료 후 MLB 드래프트·진학 오퍼 개방 (익년 합류)"
+        ),
+        LeagueTournamentConfig(
+            trackId = "us_col",
+            regularGames = 10,
+            offseasonStartMonth = 10,
+            topRankCut = 4,
+            stages = listOf("NCAA 수퍼 리저널", "NCAA 전국 챔피언십"),
+            championshipStage = "NCAA 전국 챔피언십",
+            milestoneHint = "🎓 NCAA D1 토너먼트 종료 후 프로 드래프트 개방! (월드시리즈는 MLB 최상위 리그 전용)"
+        ),
+        LeagueTournamentConfig(
+            trackId = "us_aaa",
+            regularGames = 12,
+            offseasonStartMonth = 11,
+            topRankCut = 4,
+            stages = listOf("트리플A 리그 챔피언십", "트리플A 내셔널 챔피언십"),
+            championshipStage = "트리플A 내셔널 챔피언십",
+            milestoneHint = "🏟️ 트리플A 정규시즌(12경기) 및 챔피언십 종료 후 FA·콜업 시장 개방! (월드시리즈는 MLB 전용)"
+        ),
+        LeagueTournamentConfig(
+            trackId = "us_pro",
+            regularGames = 12,
+            offseasonStartMonth = 11,
+            topRankCut = 6,
+            stages = listOf("MLB 와일드카드", "MLB 디비전 시리즈", "MLB 챔피언십 시리즈", "월드시리즈"),
+            championshipStage = "월드시리즈",
+            milestoneHint = "🏆 MLB 정규시즌(12경기) 상위 6강 시 디비전·LCS→대망의 월드시리즈 진행! 종료 후 FA·이적 개방"
+        )
+    ).associateBy { it.trackId }
+
+    fun getLeagueTournamentConfig(trackId: String): LeagueTournamentConfig =
+        TOURNAMENT_CONFIGS[trackId] ?: TOURNAMENT_CONFIGS.getValue("kr_pro")
+
+    fun resolveTeamCountry(teamName: String, fallbackCountry: String = "KR"): String {
+        return when {
+            teamName.contains("일본") -> "JP"
+            teamName.contains("미국") -> "US"
+            teamName.contains("대만") -> "TW"
+            teamName.contains("대한민국") -> "KR"
+            else -> {
+                val trackHit = (WORLD_LEAGUE_ROADMAP + listOf(KBO_FUTURES_TRACK, MILB_AAA_TRACK))
+                    .firstOrNull { tr -> tr.teams.any { it == teamName } }
+                if (trackHit != null) return trackHit.country
+                val leagueHit = LEAGUES.firstOrNull { lg -> lg.teams.any { it == teamName } }
+                if (leagueHit != null) return leagueHit.country
+                fallbackCountry
+            }
+        }
+    }
+
+    private val KR_SURNAMES = listOf("김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍")
+    private val KR_GIVEN_1 = listOf("도", "지", "민", "태", "현", "성", "준", "우", "재", "시", "영", "승", "경", "범", "진", "선", "원", "동", "주", "규")
+    private val KR_GIVEN_2 = listOf("윤", "훈", "우", "현", "호", "진", "서", "원", "혁", "빈", "성", "석", "규", "환", "욱", "태", "영", "민", "수", "준")
+
+    private val JP_SURNAMES = listOf(
+        "사토", "스즈키", "다카하시", "다나카", "와타나베", "이토", "야마모토", "나카무라",
+        "고바야시", "가토", "요시다", "야마다", "사사키", "야마구치", "마쓰모토", "이노우에",
+        "기무라", "하야시", "시미즈", "야마자키", "모리", "아베", "이케다", "하시모토"
+    )
+    private val JP_GIVEN = listOf(
+        "렌", "유토", "소타", "하루토", "쇼타", "유키", "고타", "다이스케",
+        "료스케", "켄타", "가즈키", "다쿠야", "유다이", "세이야", "무네타카", "마사타카",
+        "신노스케", "하야토", "코지", "리쿠", "소라", "슈토", "다이키", "게이타"
+    )
+
+    private val US_SURNAMES = listOf(
+        "밀러", "잭슨", "스미스", "존슨", "윌리엄스", "브라운", "데이비스", "가르시아",
+        "마르티네스", "로드리게스", "윌슨", "앤더슨", "토마스", "테일러", "무어", "마틴",
+        "터너", "카터", "베넷", "콜린스", "에드워즈", "스튜어트", "머피", "로저스", "워커", "해리스"
+    )
+    private val US_GIVEN = listOf(
+        "메이슨", "칼렙", "딜런", "로건", "헌터", "콜", "브라이스", "오스틴",
+        "타일러", "블레이크", "놀란", "게릿", "코디", "제이콥", "잭", "루카스",
+        "트레이", "코리", "바비", "거너", "라이더", "이선", "노아", "리암", "제이크", "맷"
+    )
+
+    private val TW_SURNAMES = listOf(
+        "린", "천", "왕", "장", "리", "황", "우", "차이", "류", "양", "쉬", "정", "셰", "궈", "쩡", "주"
+    )
+    private val TW_GIVEN = listOf(
+        "즈웨이", "제셴", "보룽", "위청", "자하오", "밍쉬안", "정위", "커량",
+        "하오위", "쓰하오", "위안정", "지아쥔", "웨이청", "즈하오", "관위", "이청"
+    )
+
+    fun generateLocalizedPlayerName(country: String, seed: Int): String {
+        val s = (seed and 0x7fffffff)
+        return when (country.uppercase()) {
+            "JP" -> {
+                val sur = JP_SURNAMES[s % JP_SURNAMES.size]
+                val giv = JP_GIVEN[(s / 13 + s / 7) % JP_GIVEN.size]
+                "$sur $giv"
+            }
+            "US" -> {
+                val giv = US_GIVEN[s % US_GIVEN.size]
+                val sur = US_SURNAMES[(s / 17 + s / 5) % US_SURNAMES.size]
+                "$giv $sur"
+            }
+            "TW" -> {
+                val sur = TW_SURNAMES[s % TW_SURNAMES.size]
+                val giv = TW_GIVEN[(s / 11 + s / 3) % TW_GIVEN.size]
+                "$sur $giv"
+            }
+            else -> {
+                val sur = KR_SURNAMES[s % KR_SURNAMES.size]
+                val g1 = KR_GIVEN_1[(s / 7) % KR_GIVEN_1.size]
+                val g2 = KR_GIVEN_2[(s / 13) % KR_GIVEN_2.size]
+                "$sur$g1$g2"
+            }
+        }
+    }
 
     fun formatNumber(value: Number): String =
         NumberFormat.getNumberInstance(Locale.KOREA).format(value)

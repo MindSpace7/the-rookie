@@ -140,7 +140,24 @@ data class GameState(
     val legends20Index: Int = 0,
     val selectedUniverseOrigin: String = "kr_hs",
     val yearStartStats: Map<String, Int> = emptyMap(),
-    val yearlyStatHistory: List<YearlyStatSnapshot> = emptyList()
+    val yearlyStatHistory: List<YearlyStatSnapshot> = emptyList(),
+    val pendingContract: PendingContractOffer? = null,
+    val seasonCompletedYear: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class PendingContractOffer(
+    val effectiveYear: Int,
+    val leagueIdx: Int,
+    val worldLeagueId: String,
+    val team: String,
+    val contractYears: Int,
+    val salary: Long,
+    val contractOptions: List<String> = emptyList(),
+    val isFuturesLeague: Boolean = false,
+    val battingOrder: Int = 4,
+    val isDraft: Boolean = false,
+    val bonus: Long = 0L
 )
 
 @JsonClass(generateAdapter = true)
@@ -830,7 +847,21 @@ data class MatchSimState(
     val raisedStats: List<String> = emptyList(),
     val matchPay: Long = 0L,
     val manualBoost: String? = null, // "power" | "contact" | "fastball" | "slider"
-    val postMatchInterviewMsg: String? = null
+    val postMatchInterviewMsg: String? = null,
+    val activeTriggeredSkills: List<TriggeredSkillInfo> = emptyList()
+)
+
+data class TriggeredSkillInfo(
+    val uid: String,
+    val id: String,
+    val name: String,
+    val grade: String,
+    val triggerLabel: String, // "상시" | "상황" | "코스/구종" | "상성"
+    val motif: String,        // "diamond" | "bat" | "seam" | "shield"
+    val icon: String,
+    val effectText: String,
+    val condition: String,
+    val isActivatedNow: Boolean = false
 )
 
 data class MajorEventAlert(
@@ -841,4 +872,5 @@ data class MajorEventAlert(
     val emoji: String = "📢",
     val accentHex: Long = 0xFFB4F51EL
 )
+
 

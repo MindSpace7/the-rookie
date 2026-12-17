@@ -1092,6 +1092,15 @@ object BaseballEngine {
         var nextCareerArchive = state.careerArchive
         var nextInjuryWeeks = state.injuryWeeks
         var nextIntlEvent = state.activeIntlEvent
+        var nextPostseasonStage = state.activePostseasonStage
+        var nextPendingContract = state.pendingContract
+        var nextSeasonCompletedYear = state.seasonCompletedYear
+        var nextWorldRankings = state.worldRankings
+        var nextIsFutures = state.isFuturesLeague
+        var nextBattingOrder = state.battingOrder
+        var nextOpp = d.nextOpponent
+        var nextDaysToMatch = nextMatchDays
+        var nextMatchDateStr = d.nextMatchDateStr
         var nextNewsArchive = state.newsArchive
         var nextNewsHeadline = state.newsHeadline
         var nextYearStartStats = state.yearStartStats.ifEmpty { state.stats.toMap() }
@@ -1160,13 +1169,80 @@ object BaseballEngine {
                     gains = completedYearGains
                 )).takeLast(25)
 
+                val (updatedRanks, rankArticle) = updateAnnualWorldRankings(
+                    state = state.copy(
+                        player = nextPlayer,
+                        stats = nextStats,
+                        seasonStats = nextSeasonStats,
+                        worldRankings = nextWorldRankings
+                    ),
+                    completedYear = d.year,
+                    random = random
+                )
+                nextWorldRankings = updatedRanks
+                if (rankArticle != null) {
+                    nextNewsHeadline = rankArticle.title
+                    nextNewsArchive = (listOf(rankArticle) + nextNewsArchive).take(25)
+                }
+
                 nextMonth = 1
                 nextYear++
                 nextRivalOvr = (state.rivalOvr + random.nextInt(2, 4)).coerceAtMost(96)
-                if (nextPlayer.leagueIdx >= 3) {
-                    nextPlayer = nextPlayer.copy(age = nextPlayer.age + 1)
+                nextPostseasonStage = null
+                nextSeasonCompletedYear = null
+
+                val pending = nextPendingContract
+                if (pending != null && pending.effectiveYear <= nextYear) {
+                    val pendingProbe = state.copy(
+                        player = nextPlayer.copy(
+                            leagueIdx = pending.leagueIdx,
+                            worldLeagueId = pending.worldLeagueId,
+                            team = pending.team
+                        )
+                    )
+                    val newTrack = GameCatalog.resolveWorldLeagueTrack(pendingProbe)
+                    val oppPool = newTrack.teams.filter { it != pending.team }
+                    nextOpp = if (oppPool.isNotEmpty()) oppPool[random.nextInt(oppPool.size)] else pending.team
+                    nextPlayer = nextPlayer.copy(
+                        leagueIdx = pending.leagueIdx,
+                        worldLeagueId = pending.worldLeagueId,
+                        team = pending.team,
+                        contractYears = pending.contractYears,
+                        salary = pending.salary,
+                        contractOptions = pending.contractOptions,
+                        gradeYear = if (pending.worldLeagueId == "kr_hs") max(1, nextPlayer.gradeYear) else 0,
+                        age = nextPlayer.age + 1
+                    )
+                    nextIsFutures = pending.isFuturesLeague
+                    nextBattingOrder = pending.battingOrder
                     nextSeasonStats = PlayerSeasonStats()
-                    nextStandings = buildInitialStandings(nextPlayer.leagueIdx, nextPlayer.team)
+                    nextStandings = buildInitialStandingsForTeams(newTrack.teams, pending.team)
+                    nextDaysToMatch = 6
+                    nextMatchDateStr = "1/7 · 개막전"
+                    nextPendingContract = null
+
+                    val joinHeadline = "🆕 [${nextYear}시즌 개막 입단] ${nextPlayer.name}, ${pending.team}(${newTrack.shortName}) 공식 합류!"
+                    val joinArticle = NewsArticle(
+                        category = "개막 입단",
+                        title = joinHeadline,
+                        body = "${nextYear}년 새 시즌을 맞아 ${pending.team} 소속으로 정식 등록되었습니다. 새 일정과 새 시즌 성적 기록이 시작됩니다.",
+                        dateStr = "$nextMonth/$nextDay"
+                    )
+                    nextNewsHeadline = joinHeadline
+                    nextNewsArchive = (listOf(joinArticle) + nextNewsArchive).take(25)
+                    notice = joinHeadline
+                } else if (nextPlayer.leagueIdx >= 3 || nextPlayer.worldLeagueId != "kr_hs") {
+                    val curTrack = GameCatalog.resolveWorldLeagueTrack(state.copy(player = nextPlayer))
+                    val oppPool = curTrack.teams.filter { it != nextPlayer.team }
+                    nextOpp = if (oppPool.isNotEmpty()) oppPool[random.nextInt(oppPool.size)] else nextPlayer.team
+                    nextPlayer = nextPlayer.copy(
+                        age = nextPlayer.age + 1,
+                        contractYears = max(1, nextPlayer.contractYears - 1)
+                    )
+                    nextSeasonStats = PlayerSeasonStats()
+                    nextStandings = buildInitialStandingsForTeams(curTrack.teams, nextPlayer.team)
+                    nextDaysToMatch = 6
+                    nextMatchDateStr = "1/7 · 개막전"
                 }
 
                 // v13 38세 이후 에이징 커브 자동 적용
@@ -1181,18 +1257,16 @@ object BaseballEngine {
                 nextYearStartStats = nextStats.toMap()
             }
 
-            if (p.leagueIdx == 2 && nextMonth == 9 && state.draftedYear != nextYear) {
-                triggerDraft = true
-            } else if (state.mode == "PLAYER" && p.leagueIdx >= 3 && nextMonth == 11 && nextPlayer.age >= 38) {
-                triggerRetirement = true
-            } else if (p.leagueIdx >= 3 && nextMonth == 11 && state.draftedYear != nextYear && state.lastFaProcessedYear != nextYear) {
-                triggerFA = true
-            } else if (p.leagueIdx < 2 && nextMonth == 3) {
-                val newGrade = p.gradeYear + 1
-                val newLeagueIdx = p.leagueIdx + 1
-                nextPlayer = p.copy(gradeYear = newGrade, age = p.age + 1, leagueIdx = newLeagueIdx)
+            if (nextPlayer.worldLeagueId == "kr_hs" && nextPlayer.leagueIdx < 2 && nextMonth == 3) {
+                val newGrade = nextPlayer.gradeYear + 1
+                val newLeagueIdx = nextPlayer.leagueIdx + 1
+                nextPlayer = nextPlayer.copy(gradeYear = newGrade, age = nextPlayer.age + 1, leagueIdx = newLeagueIdx)
                 nextSeasonStats = PlayerSeasonStats()
                 nextStandings = buildInitialStandings(newLeagueIdx, nextPlayer.team)
+                nextSeasonCompletedYear = null
+                nextPostseasonStage = null
+                nextDaysToMatch = 6
+                nextMatchDateStr = "3/7 · 정규전"
                 notice = "축하합니다! 고교 ${newGrade}학년으로 진급했습니다."
             }
 
@@ -1221,6 +1295,33 @@ object BaseballEngine {
                     }
                 }
             }
+        }
+
+        // 리그/포스트시즌 일정 종료 후에만 드래프트 및 FA 시장 개방 (다음 연도 입단 예약)
+        val probeForWindow = state.copy(
+            player = nextPlayer,
+            seasonStats = nextSeasonStats,
+            activePostseasonStage = nextPostseasonStage,
+            activeIntlEvent = nextIntlEvent,
+            pendingContract = nextPendingContract,
+            seasonCompletedYear = nextSeasonCompletedYear
+        )
+        val activeTrack = GameCatalog.resolveWorldLeagueTrack(probeForWindow)
+        val activeConfig = GameCatalog.getLeagueTournamentConfig(activeTrack.id)
+        val isDraftTrack = (nextPlayer.worldLeagueId == "kr_hs" && nextPlayer.gradeYear >= 3 && nextPlayer.leagueIdx <= 2) ||
+            (nextPlayer.worldLeagueId in listOf("kr_col", "jp_hs", "jp_col", "us_hs", "us_col"))
+        val isProTrack = !isDraftTrack && nextPlayer.leagueIdx >= 3
+        val scheduleCompletedForYear = (nextSeasonCompletedYear == nextYear || nextSeasonStats.games >= activeConfig.regularGames) &&
+            nextPostseasonStage == null &&
+            nextIntlEvent == null &&
+            nextPendingContract == null
+
+        if (isDraftTrack && nextMonth >= activeConfig.offseasonStartMonth && scheduleCompletedForYear && state.draftedYear != nextYear) {
+            triggerDraft = true
+        } else if (state.mode == "PLAYER" && isProTrack && nextMonth >= activeConfig.offseasonStartMonth && nextPlayer.age >= 38 && nextPendingContract == null) {
+            triggerRetirement = true
+        } else if (isProTrack && nextMonth >= activeConfig.offseasonStartMonth && scheduleCompletedForYear && state.draftedYear != nextYear && state.lastFaProcessedYear != nextYear) {
+            triggerFA = true
         }
 
         val (nextCond, nextMot) = if (applyDailyFormSwing) {
@@ -1271,7 +1372,9 @@ object BaseballEngine {
                 dow = nextDow,
                 timeSlot = "주간",
                 draftDday = nextDraftDday,
-                daysToNextMatch = nextMatchDays
+                daysToNextMatch = nextDaysToMatch,
+                nextOpponent = nextOpp,
+                nextMatchDateStr = nextMatchDateStr
             ),
             resources = state.resources.copy(
                 rerollLeft = nextReroll,
@@ -1283,11 +1386,17 @@ object BaseballEngine {
             missions = nextMissions,
             seasonStats = nextSeasonStats,
             teamStandings = nextStandings,
+            worldRankings = nextWorldRankings,
             rivalOvr = nextRivalOvr,
             fans = nextFans,
             injuryWeeks = nextInjuryWeeks,
             managerProspectOvr = nextProspectOvr,
             activeIntlEvent = nextIntlEvent,
+            activePostseasonStage = nextPostseasonStage,
+            pendingContract = nextPendingContract,
+            seasonCompletedYear = nextSeasonCompletedYear,
+            isFuturesLeague = nextIsFutures,
+            battingOrder = nextBattingOrder,
             newsHeadline = nextNewsHeadline,
             newsArchive = nextNewsArchive,
             careerArchive = nextCareerArchive,
@@ -1300,6 +1409,60 @@ object BaseballEngine {
         val (milestoneChecked, milestoneNotice) = checkDynamicFanMilestone(rolled)
         val (rareFanChecked, rareFanNotice) = rollRareHomeFanEvent(milestoneChecked, random)
         return TimeAdvanceOutcome(rareFanChecked, triggerDraft, triggerFA, notice ?: rareFanNotice ?: milestoneNotice, triggerRetirement)
+    }
+
+    fun updateAnnualWorldRankings(
+        state: GameState,
+        completedYear: Int,
+        random: Random = Random.Default
+    ): Pair<Map<String, Int>, NewsArticle?> {
+        val baseMap = if (state.worldRankings.isEmpty()) {
+            mutableMapOf("일본" to 5420, "미국" to 5180, "한국" to 4890, "대만" to 4610)
+        } else {
+            state.worldRankings.toMutableMap()
+        }
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val s = state.seasonStats
+        val ovr = calculateOVR(state)
+
+        // 선수 해당 연도 성적 기여도 산출
+        val playerYearImpact = if (state.player.role == "batter") {
+            val avg = if (s.ab > 0) s.hits.toDouble() / s.ab else 0.250
+            val avgBonus = ((avg - 0.260) * 320.0).roundToInt()
+            (s.hr * 3 + s.hits / 3 + avgBonus + (ovr - 65).coerceAtLeast(0) * 2).coerceIn(-60, 220)
+        } else {
+            val era = if (s.ipOuts > 0) (s.er * 27.0) / s.ipOuts else 4.20
+            val eraBonus = ((4.00 - era) * 35.0).roundToInt()
+            (s.wins * 10 + s.saves * 4 + s.soPit / 4 + eraBonus + (ovr - 65).coerceAtLeast(0) * 2).coerceIn(-60, 220)
+        }
+        val yearTitleBonus = state.titles.count { it.contains("$completedYear") } * 65
+        val koreaPerfDelta = 40 + (playerYearImpact * 0.65).roundToInt() + yearTitleBonus + random.nextInt(-35, 55)
+
+        val krTrackBoost = if (track.country == "KR") 25 else 0
+        val jpDelta = (if (track.country == "JP") 45 + (playerYearImpact * 0.4).roundToInt() else 15) + random.nextInt(-45, 70)
+        val usDelta = (if (track.country == "US") 45 + (playerYearImpact * 0.4).roundToInt() else 15) + random.nextInt(-45, 70)
+        val twDelta = random.nextInt(-40, 75) + (if (completedYear % 2 == 0) 20 else 5)
+
+        val nextKr = ((baseMap["한국"] ?: 4890) + koreaPerfDelta + krTrackBoost).coerceIn(3500, 7600)
+        val nextJp = ((baseMap["일본"] ?: 5420) + jpDelta).coerceIn(3500, 7600)
+        val nextUs = ((baseMap["미국"] ?: 5180) + usDelta).coerceIn(3500, 7600)
+        val nextTw = ((baseMap["대만"] ?: 4610) + twDelta).coerceIn(3500, 7600)
+
+        baseMap["한국"] = nextKr
+        baseMap["일본"] = nextJp
+        baseMap["미국"] = nextUs
+        baseMap["대만"] = nextTw
+
+        val sorted = baseMap.entries.sortedByDescending { it.value }
+        val topSummary = sorted.joinToString(" · ") { "${it.key} ${GameCatalog.formatNumber(it.value)}pt" }
+        val headline = "🌐 [${completedYear}년 WBSC 세계랭킹 결산] 1위 ${sorted.first().key} (${GameCatalog.formatNumber(sorted.first().value)}pt)"
+        val article = NewsArticle(
+            category = "세계랭킹",
+            title = headline,
+            body = "${completedYear}시즌 국내외 리그 및 국제 성적을 반영해 국대 세계랭킹 포인트가 갱신되었습니다. ($topSummary)",
+            dateStr = "12/30"
+        )
+        return baseMap to article
     }
 
     private fun rollRareHomeFanEvent(state: GameState, random: Random): Pair<GameState, String?> {
@@ -1508,31 +1671,74 @@ object BaseballEngine {
     }
 
     fun getTransferWindowStatus(state: GameState): TransferWindowStatus {
-        val leagueIdx = state.player.leagueIdx
-        val league = GameCatalog.LEAGUES.getOrElse(leagueIdx) { GameCatalog.LEAGUES[0] }
-        return if (leagueIdx <= 2) {
-            if (leagueIdx >= 2 && state.seasonStats.games >= 11 && state.date.daysToNextMatch > 0) {
-                TransferWindowStatus(
-                    isOpen = true,
-                    reason = "📢 [공식 일정] 고3 정규시즌 종료! KBO 신인 드래프트 및 해외 직행 협상 기간입니다."
-                )
-            } else {
-                TransferWindowStatus(
-                    isOpen = false,
-                    reason = "⛔ 현재 [고${state.player.gradeYear} · ${state.seasonStats.games}경기] 진행 중이므로 이적 협상이 불가합니다. (고3 시즌 종료 후 드래프트 개방)"
-                )
+        val p = state.player
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val config = GameCatalog.getLeagueTournamentConfig(track.id)
+        if (state.pendingContract != null) {
+            return TransferWindowStatus(
+                isOpen = false,
+                reason = "✍️ 이미 ${state.pendingContract.effectiveYear}년 [${state.pendingContract.team}] 입단 계약이 확정되어 다음 연도 합류를 기다리고 있습니다."
+            )
+        }
+        if (state.activePostseasonStage != null) {
+            return TransferWindowStatus(
+                isOpen = false,
+                reason = "⛔ 현재 [${state.activePostseasonStage}] 포스트시즌 일정이 진행 중입니다. 토너먼트 종료 후에만 드래프트·FA 시장이 열립니다."
+            )
+        }
+        if (state.activeIntlEvent != null) {
+            return TransferWindowStatus(
+                isOpen = false,
+                reason = "⛔ 현재 [${state.activeIntlEvent}] 국제대회 일정 진행 중입니다. 대회 종료 후 다시 시도하세요."
+            )
+        }
+        if (state.date.daysToNextMatch <= 0) {
+            return TransferWindowStatus(
+                isOpen = false,
+                reason = "⛔ 오늘은 공식 경기일입니다! 경기를 먼저 완료해야 이적 협상을 진행할 수 있습니다."
+            )
+        }
+
+        val scheduleCompleted = state.seasonCompletedYear == state.date.year || state.seasonStats.games >= config.regularGames
+        return when {
+            track.id == "kr_hs" || (p.leagueIdx <= 2 && p.worldLeagueId == "kr_hs") -> {
+                if (p.gradeYear >= 3 && scheduleCompleted) {
+                    TransferWindowStatus(
+                        isOpen = true,
+                        reason = "📢 [공식 일정] 고3 정규·전국대회 종료! 신인 드래프트 및 해외 직행 협상 기간입니다. (계약 시 다음 연도 입단)"
+                    )
+                } else {
+                    TransferWindowStatus(
+                        isOpen = false,
+                        reason = "⛔ 현재 [고${p.gradeYear} · ${state.seasonStats.games}/${config.regularGames}경기] 진행 중이므로 이적 협상이 불가합니다. (고3 시즌 및 포스트시즌 종료 후 드래프트 개방)"
+                    )
+                }
             }
-        } else {
-            if (state.seasonStats.games >= 12 && state.date.daysToNextMatch > 0) {
-                TransferWindowStatus(
-                    isOpen = true,
-                    reason = "📢 [공식 이적시장 오픈] ${league.name} 스토브리그 · FA · 포스팅 협상 기간입니다!"
-                )
-            } else {
-                TransferWindowStatus(
-                    isOpen = false,
-                    reason = "⛔ 현재 [${league.name} 정규시즌 ${state.seasonStats.games}/12경기] 진행 중입니다. 시즌 종료 후 공식 이적시장 기간에만 협상할 수 있습니다."
-                )
+            p.worldLeagueId in AMATEUR_WORLD_TRACK_IDS -> {
+                if (scheduleCompleted) {
+                    TransferWindowStatus(
+                        isOpen = true,
+                        reason = "📢 [공식 드래프트 오픈] ${track.fullName} 일정 종료! 프로 드래프트 협상 기간입니다. (계약 시 다음 연도 입단)"
+                    )
+                } else {
+                    TransferWindowStatus(
+                        isOpen = false,
+                        reason = "⛔ 현재 [${track.fullName} ${state.seasonStats.games}/${config.regularGames}경기] 진행 중입니다. 시즌·토너먼트 종료 후 드래프트가 개방됩니다."
+                    )
+                }
+            }
+            else -> {
+                if (scheduleCompleted) {
+                    TransferWindowStatus(
+                        isOpen = true,
+                        reason = "📢 [공식 이적시장 오픈] ${track.fullName} 시즌·포스트시즌 종료! FA · 포스팅 협상 기간입니다. (계약 시 다음 연도 합류)"
+                    )
+                } else {
+                    TransferWindowStatus(
+                        isOpen = false,
+                        reason = "⛔ 현재 [${track.fullName} 정규시즌 ${state.seasonStats.games}/${config.regularGames}경기] 진행 중입니다. 리그·포스트시즌 종료 후 공식 이적시장에만 협상할 수 있습니다."
+                    )
+                }
             }
         }
     }
@@ -1925,8 +2131,6 @@ object BaseballEngine {
         val finalBonus = (offer.bonus * bonusRatio * incentiveBoost * (if (agentExtraOption) 1.15 else 1.0)).roundToLong()
 
         val newLeague = GameCatalog.LEAGUES[offer.leagueIdx]
-        val oppList = newLeague.teams.filter { it != offer.team }
-        val opp = if (oppList.isNotEmpty()) oppList[random.nextInt(oppList.size)] else offer.team
         val clauseSummary = selectedClauses.joinToString(", ").ifBlank { "기본 조항" }
         val effCon = getEffectiveStat(state, "contact")
         val enterFutures = offer.leagueIdx in 3..4 && effCon < 60 && state.player.role == "batter"
@@ -1937,15 +2141,16 @@ object BaseballEngine {
         }
         val squadTag = when {
             offer.leagueIdx <= 2 -> ""
-            enterFutures -> " (2군 퓨처스리그에서 1군 콜업 도전!)"
-            else -> " (1군 주전 합류)"
+            enterFutures -> " (익년 2군 퓨처스리그에서 1군 콜업 도전)"
+            else -> " (익년 1군 주전 합류 예정)"
         }
+        val effectiveYear = state.date.year + 1
         val brand = GameCatalog.getTeamBrand(offer.team)
-        val headline = "[오피셜] ${brand.icon} #${state.player.jerseyNumber} ${state.player.name}, ${offer.team} 입단! (${contractYears}년 계약)"
+        val headline = "[오피셜] ${brand.icon} #${state.player.jerseyNumber} ${state.player.name}, ${offer.team} 입단 합의! (${effectiveYear}시즌 합류 · ${contractYears}년)"
         val article = NewsArticle(
             category = "대형 계약",
             title = headline,
-            body = "${state.player.name} 선수가 ${offer.team}(${newLeague.name})과 계약기간 ${contractYears}년, 연봉 ${GameCatalog.formatNumber(requestedSalary)}원(계약금 ${GameCatalog.formatNumber(finalBonus)}원)에 공식 합의했습니다.$squadTag 세부 조항: [$clauseSummary]",
+            body = "${state.player.name} 선수가 ${offer.team}(${newLeague.name})과 계약기간 ${contractYears}년, 연봉 ${GameCatalog.formatNumber(requestedSalary)}원(계약금 ${GameCatalog.formatNumber(finalBonus)}원)에 공식 합의했습니다.$squadTag ${effectiveYear}년 새 시즌부터 새 구단 일정 및 성적이 시작됩니다. 세부 조항: [$clauseSummary]",
             dateStr = "${state.date.month}/${state.date.day}"
         )
 
@@ -1958,32 +2163,37 @@ object BaseballEngine {
             7 -> "us_pro"
             else -> "kr_hs"
         }
+        val pending = PendingContractOffer(
+            effectiveYear = effectiveYear,
+            leagueIdx = offer.leagueIdx,
+            worldLeagueId = updatedWorldId,
+            team = offer.team,
+            contractYears = contractYears.coerceIn(1, 10),
+            salary = requestedSalary.coerceAtLeast(0L),
+            contractOptions = selectedClauses,
+            isFuturesLeague = if (offer.leagueIdx <= 2 || updatedWorldId in AMATEUR_WORLD_TRACK_IDS) false else enterFutures,
+            battingOrder = nextOrder,
+            isDraft = isDraft,
+            bonus = finalBonus
+        )
         val updated = state.copy(
-            player = state.player.copy(
-                leagueIdx = offer.leagueIdx,
-                team = offer.team,
-                contractYears = contractYears.coerceIn(1, 10),
-                salary = requestedSalary.coerceAtLeast(0L),
-                contractOptions = selectedClauses,
-                gradeYear = 0,
-                worldLeagueId = updatedWorldId
-            ),
             resources = state.resources.copy(money = state.resources.money + finalBonus),
             seasonStats = state.seasonStats.copy(moneyEarned = state.seasonStats.moneyEarned + finalBonus),
             careerStats = state.careerStats.copy(moneyEarned = state.careerStats.moneyEarned + finalBonus),
-            date = state.date.copy(nextOpponent = opp),
+            date = state.date.copy(
+                nextMatchDateStr = "${state.date.month}/${state.date.day} · ✍️ ${effectiveYear}년 ${offer.team} 합류 대기"
+            ),
             newsHeadline = headline,
             newsArchive = (listOf(article) + state.newsArchive).take(25),
-            teamStandings = buildInitialStandings(offer.leagueIdx, offer.team),
             draftedYear = if (isDraft) state.date.year else state.draftedYear,
             lastFaProcessedYear = if (!isDraft) state.date.year else state.lastFaProcessedYear,
-            isFuturesLeague = if (offer.leagueIdx <= 2 || updatedWorldId in AMATEUR_WORLD_TRACK_IDS) false else enterFutures,
-            battingOrder = nextOrder
+            seasonCompletedYear = state.date.year,
+            pendingContract = pending
         )
         return NegotiationResult(
             accepted = true,
             state = updated,
-            message = "${offer.team} ${contractYears}년 계약 체결!$squadTag 계약금 +${GameCatalog.formatNumber(finalBonus)}원 지급!"
+            message = "${offer.team} ${contractYears}년 입단 합의! (${effectiveYear}시즌 합류·성적 반영 시작)$squadTag 계약금 +${GameCatalog.formatNumber(finalBonus)}원 지급!"
         )
     }
 
@@ -2318,33 +2528,54 @@ object BaseballEngine {
         isDraft: Boolean
     ): Pair<GameState, String> {
         val teamListStr = rejectedTeams.distinct().joinToString(", ").ifBlank { "제안 구단" }
-        val headline = "[스토브리그] ${state.player.name}, ${teamListStr} 오퍼 거절 후 시장 재탐색"
+        val effectiveYear = state.date.year + 1
+        val headline = "[스토브리그] ${state.player.name}, ${teamListStr} 오퍼 거절 후 차기 시즌 준비"
         val article = NewsArticle(
             category = "스토브리그",
             title = headline,
-            body = "${state.player.name} 선수가 도착한 구단 제안을 모두 거절하고 원소속팀 잔류 및 차기 시즌 재도전을 선택했습니다.",
+            body = "${state.player.name} 선수가 도착한 구단 제안을 모두 거절하고 ${effectiveYear}시즌 새로운 출발을 선택했습니다.",
             dateStr = "${state.date.month}/${state.date.day}"
         )
         val fallbackLeagueIdx = if (isDraft && state.player.leagueIdx <= 2) 3 else state.player.leagueIdx
         val fallbackLeague = GameCatalog.LEAGUES[fallbackLeagueIdx]
         val fallbackTeam = if (state.player.leagueIdx != fallbackLeagueIdx) fallbackLeague.teams.first() else state.player.team
+        val fallbackWorldId = when (fallbackLeagueIdx) {
+            in 0..2 -> "kr_hs"
+            3 -> "kr_2"
+            4 -> "kr_pro"
+            5 -> "jp_pro"
+            6 -> "us_aaa"
+            7 -> "us_pro"
+            else -> state.player.worldLeagueId
+        }
+        val pending = PendingContractOffer(
+            effectiveYear = effectiveYear,
+            leagueIdx = fallbackLeagueIdx,
+            worldLeagueId = fallbackWorldId,
+            team = fallbackTeam,
+            contractYears = 1,
+            salary = max(state.player.salary, fallbackLeague.salary),
+            contractOptions = emptyList(),
+            isFuturesLeague = fallbackLeagueIdx == 3,
+            battingOrder = state.battingOrder.coerceIn(1, 9),
+            isDraft = isDraft,
+            bonus = 0L
+        )
         val updated = state.copy(
-            player = state.player.copy(
-                leagueIdx = fallbackLeagueIdx,
-                team = fallbackTeam,
-                contractYears = 1,
-                salary = max(state.player.salary, fallbackLeague.salary)
+            date = state.date.copy(
+                nextMatchDateStr = "${state.date.month}/${state.date.day} · ✍️ ${effectiveYear}년 ${fallbackTeam} 합류 대기"
             ),
             newsHeadline = headline,
             newsArchive = (listOf(article) + state.newsArchive).take(25),
-            teamStandings = if (state.player.leagueIdx != fallbackLeagueIdx) buildInitialStandings(fallbackLeagueIdx, fallbackTeam) else state.teamStandings,
             draftedYear = if (isDraft) state.date.year else state.draftedYear,
-            lastFaProcessedYear = if (!isDraft) state.date.year else state.lastFaProcessedYear
+            lastFaProcessedYear = if (!isDraft) state.date.year else state.lastFaProcessedYear,
+            seasonCompletedYear = state.date.year,
+            pendingContract = pending
         )
         val msg = if (isDraft) {
-            "모든 지명 오퍼를 거절하고 ${fallbackTeam}(육성) 소속으로 새 시즌을 시작합니다."
+            "모든 지명 오퍼를 거절했습니다. ${effectiveYear}시즌부터 ${fallbackTeam}(육성) 소속으로 새 시즌이 시작됩니다."
         } else {
-            "모든 FA 오퍼를 거절하고 원소속팀(${fallbackTeam}) 1년 단년 조건으로 잔류합니다."
+            "모든 FA 오퍼를 거절하고 ${effectiveYear}시즌 원소속팀(${fallbackTeam}) 1년 단년 잔류를 예약했습니다."
         }
         return updated to msg
     }
@@ -3111,9 +3342,6 @@ object BaseballEngine {
     ): List<LeagueBatterLeader> {
         val track = GameCatalog.resolveWorldLeagueTrack(state)
         val teams = track.teams.ifEmpty { GameCatalog.LEAGUES[0].teams }
-        val surnames = listOf("김", "이", "박", "최", "정", "강", "조", "윤", "장", "임", "한", "오", "서", "신", "권", "황", "안", "송", "류", "홍")
-        val givenFirst = listOf("도", "자", "백", "혜", "성", "동", "지", "민", "태", "현", "시", "영", "준", "우", "재", "찬", "수", "승", "경", "범")
-        val givenSecond = listOf("윤", "운", "훈", "민", "우", "준", "현", "호", "진", "서", "원", "혁", "빈", "성", "석", "규", "환", "욱", "태", "영")
         val poss = listOf("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH")
         val gamesScale = max(12, state.seasonStats.games).coerceAtMost(144)
         val tierBias = when (state.player.leagueIdx) {
@@ -3125,12 +3353,13 @@ object BaseballEngine {
         }
 
         val rawList = mutableListOf<LeagueBatterLeader>()
-        // 내 리그의 모든 구단 타자들을 빠짐없이 생성하여 구분 표시
+        // 내 리그의 모든 구단 타자들을 국적에 맞는 선수명으로 생성하여 구분 표시
         teams.forEachIndexed { tIdx, team ->
             val battersPerTeam = if (team == state.player.team && (state.player.role == "batter" || state.twoWayEnabled)) 2 else 3
+            val teamCountry = GameCatalog.resolveTeamCountry(team, track.country)
             for (slot in 0 until battersPerTeam) {
                 val seed = (team.hashCode() * 31 + tIdx * 17 + slot * 53 + track.id.hashCode()).let { if (it < 0) -it else it }
-                val nm = "${surnames[seed % surnames.size]}${givenFirst[(seed / 7) % givenFirst.size]}${givenSecond[(seed / 13) % givenSecond.size]}"
+                val nm = GameCatalog.generateLocalizedPlayerName(teamCountry, seed)
                 val pos = poss[(tIdx * 3 + slot) % poss.size]
                 val avgNum = (0.345 - ((seed % 11) * 0.011) + tierBias).coerceIn(0.215, 0.398)
                 val ab = max(24, (gamesScale * (3.9 - slot * 0.22)).roundToInt())
@@ -3229,19 +3458,17 @@ object BaseballEngine {
     ): List<LeaguePitcherLeader> {
         val track = GameCatalog.resolveWorldLeagueTrack(state)
         val teams = track.teams.ifEmpty { GameCatalog.LEAGUES[0].teams }
-        val surnames = listOf("류", "안", "원", "곽", "문", "박", "정", "손", "조", "김", "노", "유", "고", "양", "소", "배", "하", "장", "이", "최")
-        val givenFirst = listOf("현", "우", "태", "동", "영", "해", "주", "병", "원", "택", "경", "민", "성", "진", "재", "시", "선", "승", "윤", "호")
-        val givenSecond = listOf("민", "윤", "우", "훈", "완", "준", "진", "석", "호", "빈", "규", "혁", "영", "태", "성", "환", "욱", "서", "원", "수")
         val roles = listOf("SP", "RP", "CL")
         val gamesScale = max(12, state.seasonStats.games).coerceAtMost(144)
 
         val rawList = mutableListOf<LeaguePitcherLeader>()
-        // 내 리그의 모든 구단 투수들을 선발/중계/마무리 구분하여 모두 생성
+        // 내 리그의 모든 구단 투수들을 구단 국적에 맞는 선수명으로 생성
         teams.forEachIndexed { tIdx, team ->
             val pitchersPerTeam = if (team == state.player.team && (state.player.role == "pitcher" || state.twoWayEnabled)) 2 else 3
+            val teamCountry = GameCatalog.resolveTeamCountry(team, track.country)
             for (slot in 0 until pitchersPerTeam) {
                 val seed = (team.hashCode() * 37 + tIdx * 23 + slot * 61 + track.id.hashCode() + 991).let { if (it < 0) -it else it }
-                val nm = "${surnames[seed % surnames.size]}${givenFirst[(seed / 5) % givenFirst.size]}${givenSecond[(seed / 11) % givenSecond.size]}"
+                val nm = GameCatalog.generateLocalizedPlayerName(teamCountry, seed)
                 val role = roles[slot % roles.size]
                 val eraVal = (2.15 + (seed % 15) * 0.22 + if (role == "SP") 0.15 else 0.0).coerceIn(1.40, 5.80)
                 val wins = max(1, ((if (role == "SP") 15 - (seed % 10) else 6 - (seed % 4)) * (gamesScale / 120.0)).roundToInt())
@@ -3576,10 +3803,16 @@ object BaseballEngine {
                     leagueBonus -
                     ((idx % 5) * 9_500)
                 val teamLabel = if (track.country == "KR") star.team else teams.getOrElse(idx % teams.size) { star.team }
+                val displayName = if (track.country == "KR") {
+                    star.name
+                } else {
+                    val country = GameCatalog.resolveTeamCountry(teamLabel, track.country)
+                    GameCatalog.generateLocalizedPlayerName(country, idx * 41 + star.name.hashCode() + track.id.hashCode())
+                }
                 raw.add(
                     AllStarFanVoteEntry(
                         rank = 0,
-                        name = star.name,
+                        name = displayName,
                         team = teamLabel,
                         pos = star.pos,
                         votes = starVotes.coerceAtLeast(5_000),
@@ -4070,6 +4303,29 @@ object BaseballEngine {
         }.ifEmpty { listOf("상대팀") }
         val firstOpp = state.date.nextOpponent.ifBlank { pool.first() }
         val firstOppIdx = pool.indexOf(firstOpp).let { if (it >= 0) it else 0 }
+        val pending = state.pendingContract
+        val isOffseasonWait = state.seasonCompletedYear == state.date.year &&
+            state.activePostseasonStage == null &&
+            state.activeIntlEvent == null
+
+        if (isOffseasonWait) {
+            val waitOpp = pending?.team ?: "${track.shortName} 스토브리그"
+            val waitTag = if (pending != null) {
+                "✍️ ${pending.effectiveYear}년 ${pending.team} 합류 대기"
+            } else {
+                "📣 시즌 종료 · 드래프트/FA 협상 가능"
+            }
+            return listOf(
+                LeagueScheduleEntry(
+                    round = state.seasonStats.games,
+                    dateStr = "${state.date.month}/${state.date.day}",
+                    opponent = waitOpp,
+                    venue = state.venue.ifBlank { "${state.player.team} 홈구장" },
+                    isNextMatch = true,
+                    stageTag = waitTag
+                )
+            )
+        }
 
         var curMonth = state.date.month
         var curDay = state.date.day + max(0, state.date.daysToNextMatch)
@@ -4085,9 +4341,7 @@ object BaseballEngine {
             val stageTag = when {
                 i == 0 && state.activeIntlEvent != null -> "🇰🇷 ${state.activeIntlEvent}"
                 i == 0 && state.activePostseasonStage != null -> "🏆 ${state.activePostseasonStage}"
-                track.id.endsWith("_hs") -> "고교 리그 ${roundNum}차전"
-                track.id.endsWith("_col") -> "대학 U-리그 ${roundNum}차전"
-                else -> "정규시즌 ${roundNum}차전"
+                else -> "${track.shortName} ${roundNum}차전"
             }
             val venueName = if (i % 2 == 0) state.venue.ifBlank { "${state.player.team} 홈구장" } else "$opp 원정구장"
             entries.add(
@@ -4307,12 +4561,10 @@ object BaseballEngine {
     }
 
     fun playPostseasonSeriesGame(state: GameState, random: Random = Random.Default): Pair<GameState, String> {
-        val finalName = when (state.player.leagueIdx) {
-            5 -> "일본시리즈"
-            6, 7 -> "월드시리즈"
-            else -> "한국시리즈"
-        }
-        val stages = listOf("와일드카드", "플레이오프", finalName)
+        val track = GameCatalog.resolveWorldLeagueTrack(state)
+        val config = GameCatalog.getLeagueTournamentConfig(track.id)
+        val stages = config.stages
+        val finalName = config.championshipStage
         var stage = if (state.postseasonStage in stages) state.postseasonStage else stages.first()
         var wins = state.postseasonWins
         var losses = state.postseasonLosses
